@@ -142,3 +142,12 @@ def test_trades_endpoint(client):
     assert client.get("/api/trades?mode=REAL").status_code == 422
     c = client.get("/api/chart?symbol=XAUUSD&tf=15m").json()
     assert "robot_trades" in c and "alerts" in c
+
+
+def test_dashboard_page_is_never_cached(client):
+    from app.main import DIST
+    if not (DIST / "index.html").exists():
+        pytest.skip("dashboard not built")
+    r = client.get("/approvals")
+    assert r.status_code == 200 and "no-store" in r.headers.get("cache-control", "")
+    assert "no-store" in client.get("/").headers.get("cache-control", "")

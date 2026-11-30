@@ -30,12 +30,28 @@ if not exist ".env" (
   if errorlevel 1 goto :fail
 )
 
-if not exist "frontend\dist\index.html" (
-  echo Building the dashboard once, this takes a minute ...
+rem build the dashboard when it is missing or its source changed (a new download): a fingerprint of
+rem frontend\src, package.json and index.html is kept in frontend\dist\.sparkz-build
+set "SPARKZ_FP="
+for /f "usebackq delims=" %%H in (`powershell -NoProfile -Command "$f = @(Get-ChildItem frontend\src -Recurse -File | Sort-Object FullName) + @(Get-Item frontend\package.json, frontend\index.html); $s = ($f | ForEach-Object { $_.FullName.Substring((Get-Location).Path.Length) + ':' + (Get-FileHash $_.FullName -Algorithm SHA256).Hash }) -join ';'; $b = [Text.Encoding]::UTF8.GetBytes($s); ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))).Replace('-', '')"`) do set "SPARKZ_FP=%%H"
+set "SPARKZ_OLD="
+if exist "frontend\dist\.sparkz-build" set /p SPARKZ_OLD=<"frontend\dist\.sparkz-build"
+set "SPARKZ_BUILD="
+if not exist "frontend\dist\index.html" set "SPARKZ_BUILD=1"
+if not "%SPARKZ_FP%"=="%SPARKZ_OLD%" set "SPARKZ_BUILD=1"
+if defined SPARKZ_BUILD (
+  echo Building the dashboard for this version, this takes a minute ...
+  set "SPARKZ_BUILD_FAILED="
   pushd frontend
   call npm install
   call npm run build
+  if errorlevel 1 set "SPARKZ_BUILD_FAILED=1"
   popd
+  if defined SPARKZ_BUILD_FAILED (
+    echo The dashboard build failed: read the messages above. SPARKZ starts with the previous dashboard.
+  ) else (
+    if defined SPARKZ_FP > "frontend\dist\.sparkz-build" echo %SPARKZ_FP%
+  )
 )
 
 powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8010/api/bridge/status -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
