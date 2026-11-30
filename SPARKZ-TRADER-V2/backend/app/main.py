@@ -100,5 +100,8 @@ if DIST.exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
-        f = DIST / path
-        return FileResponse(f if path and f.is_file() else DIST / "index.html")
+        f = (DIST / path).resolve()
+        if path and f.is_file() and DIST.resolve() in f.parents and f.name != "index.html":
+            return FileResponse(f)
+        # the page itself is never kept by the browser, so a new version of the dashboard shows at once
+        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
