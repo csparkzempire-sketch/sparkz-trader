@@ -42,6 +42,7 @@ from datetime import datetime, timedelta, timezone
 CHUNK = 2000
 HTF = {"1h": ("TIMEFRAME_H1", 2000), "4h": ("TIMEFRAME_H4", 1000), "1d": ("TIMEFRAME_D1", 600)}
 HTF_EVERY = 15 * 60          # seconds between higher-timeframe refreshes
+CONNECT_TRIES, CONNECT_WAIT = 13, 10.0   # wait up to 2 minutes for MT5 to start and log in
 WATCH_TF = {"5m": ("TIMEFRAME_M5", 2000), "15m": ("TIMEFRAME_M15", 1500), "1h": ("TIMEFRAME_H1", 1500),
             "4h": ("TIMEFRAME_H4", 1000), "1d": ("TIMEFRAME_D1", 600)}
 WATCH_EVERY = 5              # seconds between chart updates (the latest candles of each watched market)
@@ -108,9 +109,25 @@ class Bridge:
         self.watch_tries: dict[str, int] = {}
         self.watch_at: float | None = None
 
+    def attach(self, tries: int = CONNECT_TRIES, wait: float = CONNECT_WAIT) -> None:
+        """Attach to MT5, waiting while it starts up (IPC timeout, not logged in yet) instead of stopping."""
+        for k in range(1, tries + 1):
+            if self.mt5.initialize():
+                return
+            err = self.mt5.last_error()
+            if k == tries:
+                raise RuntimeError(f"cannot attach to the MetaTrader 5 terminal: {err}. Open MT5 and log in (the "
+                                   "bottom-right corner shows a connection speed), run it NOT as administrator, "
+                                   "keep only one MT5 open, then start again")
+            self.log(f"MT5 is not ready ({err}); trying again in {wait:g} s ({k}/{tries - 1})")
+            try:
+                self.mt5.shutdown()
+            except Exception:
+                pass
+            self.sleep(wait)
+
     def connect(self) -> None:
-        if not self.mt5.initialize():
-            raise RuntimeError(f"cannot attach to the MetaTrader 5 terminal: {self.mt5.last_error()}")
+        self.attach()
         if not self.mt5.symbol_select(self.symbol, True):
             raise RuntimeError(f"symbol {self.symbol!r} not available in this terminal (check the broker's name for it)")
         info = self.mt5.symbol_info(self.symbol)
