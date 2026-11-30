@@ -332,3 +332,28 @@ def test_server_env_reader_keeps_quoted_values_and_reads_utf16(tmp_path, monkeyp
     assert (os.environ["SPARKZ_TEST_A"], os.environ["SPARKZ_TEST_B"], os.environ["SPARKZ_TEST_C"]) == ("x # y", "plain", "a#b")
     for k in ("SPARKZ_TEST_A", "SPARKZ_TEST_B", "SPARKZ_TEST_C"):
         monkeypatch.delenv(k, raising=False)
+
+
+def test_bridge_waits_for_mt5_to_start_then_gives_a_clear_reason():
+    class Starting(FakeMT5):
+        def __init__(self, fail):
+            super().__init__(minutes=10)
+            self.fail, self.shutdowns = fail, 0
+
+        def initialize(self):
+            self.fail -= 1
+            return self.fail < 0
+
+        def last_error(self):
+            return (-10005, "IPC timeout")
+
+        def shutdown(self):
+            self.shutdowns += 1
+    logs, sleeps = [], []
+    m = Starting(fail=3)
+    b = mb.Bridge(m, "XAUUSDm", "XAUUSD", "http://x", "t", sleep=sleeps.append, log=logs.append, utc_offset=3.0)
+    b.connect()
+    assert sleeps == [mb.CONNECT_WAIT] * 3 and m.shutdowns == 3 and "IPC timeout" in logs[0]
+    b2 = mb.Bridge(Starting(fail=99), "XAUUSDm", "XAUUSD", "http://x", "t", sleep=lambda s: None, log=lambda s: None)
+    with pytest.raises(RuntimeError, match="NOT as administrator"):
+        b2.connect()
