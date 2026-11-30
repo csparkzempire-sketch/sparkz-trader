@@ -276,3 +276,36 @@ def test_approvals_api(monkeypatch):
         assert c.post("/api/approvals/99/approve").status_code == 409
         assert c.post("/api/approvals/scan").json() == {"new": []}
     os.environ.pop("MARKET_DATA_PROVIDER", None)
+
+
+def test_automatic_mode_places_the_trade_with_the_same_checks(setup):
+    s = setup
+    s.m.set_mode("eurusd", "auto")
+    p = s.m.scan()[0]
+    assert p["status"] == "SENT" and p["approved_via"] == "automatic mode"
+    assert len(s.book.fetch()) == 1 and not any(t[0] == "proposal" for t in s.told)
+    assert any("automatic BUY EURUSD" in t[1] for t in s.told if t[0] == "msg")
+
+
+def test_automatic_mode_refused_by_a_check_is_recorded_and_told(setup):
+    s = setup
+    s.m.set_mode("EURUSD", "auto")
+    s.ex.problem = "daily loss stop: equity 3.1% below today's start"
+    p = s.m.scan()[0]
+    assert p["status"] == "FAILED" and "daily loss stop" in p["events"][-1]["note"] and s.book.fetch() == []
+    assert any("not placed" in t[1] for t in s.told if t[0] == "msg")
+
+
+def test_off_markets_are_not_scanned_and_modes_are_saved(setup, tmp_path):
+    s = setup
+    s.m.set_mode("EURUSD", "off")
+    assert s.m.markets() == [] and s.m.scan() == []
+    with pytest.raises(ApprovalError):
+        s.m.set_mode("EURUSD", "sometimes")
+    s.m.path = tmp_path / "a.json"
+    s.m.set_mode("BTCUSD", "auto")
+    again = ApprovalManager(ApprovalConfig(), book=s.book, watch=s.w, path=tmp_path / "a.json")
+    assert again.mode("BTCUSD") == "auto" and again.mode("EURUSD") == "off" and again.mode("NEW") == "ask"
+    assert again.mode("XAUUSD") == "off"                          # the gold robot's own market, unless switched on
+    snap = again.snapshot()
+    assert {m["symbol"]: m["mode"] for m in snap["market_modes"]} == {"EURUSD": "off"}

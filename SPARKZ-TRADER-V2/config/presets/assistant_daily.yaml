@@ -1,7 +1,8 @@
 # Assistant on the DAILY chart: the slowest assistant, the only version whose history study came out positive
 # after costs (reports, section 21: 2008-2026, 488 trades, +0.13 R per trade at a 0.24 spread, t = 2.38; not yet
-# proven, see the report). One position at most, decided once a day when the daily candle closes (22:00 UTC with
-# an Exness-style feed), a loss limit near the study's typical stop and a target near 2 R. Paper / MT5 demo only.
+# proven, see the report). One position at most, decided once a day when the daily candle closes. It trades the
+# plan as the study did: the plan's stop loss and take profit (set in MT5 on the order) and a 20-day time limit.
+# risk.max_basket_loss_usd only sizes the protective stop used if MT5 refuses the plan's levels.
 name: assistant_daily
 market: {symbol: XAUUSD, timeframe: 1d, history_bars: 600}
 entry: {mode: ASSISTANT}
@@ -9,4 +10,4 @@ grid: {mode: NONE}
 sizing: {mode: FIXED, base_lot: 0.01}
 target: {mode: ATR_TARGET, atr_multiplier: 2.0}
 risk: {max_positions: 1, max_basket_loss_usd: 60, max_basket_loss_percent: 6.0}
-assistant: {gate_entries: true, min_confidence: 0.55}
+assistant: {gate_entries: true, min_confidence: 0.55, use_plan_exits: true, max_hold_hours: 480}

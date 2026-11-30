@@ -234,6 +234,11 @@ class AssistantCfg(BaseModel):
     # the top `top_strategies` that has a setup; see app/assistant/engine.py
     decision: Literal["VOTE", "TOP_STRATEGY"] = "VOTE"
     top_strategies: int = Field(default=1, ge=1, le=9)
+    # entry mode ASSISTANT: the plan's stop loss and take profit are the trade's exits (as in the history studies)
+    # and are set in MT5 on the order itself; max_hold_hours closes a trade that reached neither (studies: 8 h on
+    # 15m, 480 h = 20 days on the daily chart). Off: the robot's own loss limit and target (risk / target sections).
+    use_plan_exits: bool = True
+    max_hold_hours: float | None = Field(default=None, gt=0)
 
 
 class Settings(BaseModel):

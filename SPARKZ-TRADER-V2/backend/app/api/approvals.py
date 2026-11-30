@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from app.api.state import STATE
 from app.approvals.manager import ApprovalError
@@ -46,6 +47,19 @@ def reject(pid: int):
 @router.post("/{pid}/close")
 def close(pid: int):
     return _act(_m().close, pid)
+
+
+class ModeIn(BaseModel):
+    mode: str
+
+
+@router.post("/markets/{symbol}")
+def set_mode(symbol: str, body: ModeIn):
+    """off / ask / auto for one watched market."""
+    try:
+        return {"symbol": symbol.upper(), "mode": _m().set_mode(symbol, body.mode)}
+    except ApprovalError as e:
+        raise HTTPException(422, str(e))
 
 
 @router.post("/scan")

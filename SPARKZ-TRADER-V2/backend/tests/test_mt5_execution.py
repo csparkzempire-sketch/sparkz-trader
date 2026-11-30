@@ -414,3 +414,17 @@ def test_mixed_direction_positions_are_not_taken_over(client, book):
         bridge.step()
         r.poll_executor()
     assert r.strategy.basket is None and "both directions" in r.log.tail(3)[-1]["message"]
+
+
+def test_a_restarted_assistant_robot_keeps_the_sl_and_tp_set_in_mt5(client, book):
+    mt5, trader, bridge = setup(client)
+    mt5.positions.append(SimpleNamespace(ticket=700, type=0, volume=0.01, price_open=2650.40, sl=2600.0, tp=2750.0,
+                                         profit=0.0, magic=mt.MAGIC))
+    s = load_settings("assistant_daily", env={"MARKET_DATA_PROVIDER": "BRIDGE", "EXECUTION_MODE": "MT5_DEMO"})
+    r = Robot(s, mode="PAPER")
+    r.last_tick = tick()
+    for _ in range(2):
+        bridge.step()
+        r.poll_executor()
+    b = r.strategy.basket
+    assert b is not None and (b.plan_stop, b.plan_target) == (2600.0, 2750.0)

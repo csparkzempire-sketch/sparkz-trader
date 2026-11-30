@@ -240,6 +240,13 @@ class Robot:
                       None, "taken over from MT5") for k, p in enumerate(sorted(pos, key=lambda p: p["ticket"]))]
         self._apply(fills)
         b = self.strategy.basket
+        if b is not None and self.s.entry.mode.value == "ASSISTANT" and self.s.assistant.use_plan_exits:
+            sl, tp = float(pos[0].get("sl") or 0), float(pos[0].get("tp") or 0)    # the levels set in MT5
+            sign = 1 if side == "BUY" else -1
+            if sl > 0 and (b.avg_entry - sl) * sign > 0:
+                b.plan_stop = sl
+            if tp > 0 and (tp - b.avg_entry) * sign > 0:
+                b.plan_target = tp
         self.log.add(tick.time, "ADOPTED", f"Took over {len(pos)} SPARKZ position(s) open in MT5: {side} "
                      f"{sum(float(p['volume']) for p in pos):g} lots, average {b.avg_entry if b else 0:.2f}; the robot "
                      "now manages them (target and loss limit)", {"tickets": [p["ticket"] for p in pos]})

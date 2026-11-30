@@ -3,6 +3,7 @@ import { num, signedMoney, when } from "../components/format";
 import { Button, Empty, ErrorBox, Page, PageHeader, Panel, StatCard, StatGrid, Table } from "../components/ui";
 import { Dict, get, post } from "../services/api";
 
+const MODE_NAMES: Record<string, string> = { off: "Off", ask: "Ask me", auto: "Automatic" };
 const STATUS: Record<string, string> = { PENDING: "waiting for you", SENT: "sent to MT5", OPEN: "open in MT5", CLOSING: "closing",
   CLOSED: "closed", REJECTED: "rejected", EXPIRED: "expired", FAILED: "not placed" };
 
@@ -60,12 +61,19 @@ export default function ApprovalsPage() {
     catch (e) { setError((e as Error).message); }
     finally { setBusy(false); load(); }
   };
+  const setMode = async (sym: string, mode: string) => {
+    if (mode === "auto" && !confirm(`Automatic mode for ${sym}: the robot will place its trades on ${sym} without asking you. It has not been proven on this market. Continue?`)) return;
+    setBusy(true);
+    try { await post(`/api/approvals/markets/${encodeURIComponent(sym)}`, { mode }); setNote(`${sym}: ${MODE_NAMES[mode]}`); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); load(); }
+  };
   const scan = async () => { setBusy(true); try { const r = await post("/api/approvals/scan"); setNote(r.new?.length ? `${r.new.length} new proposal(s).` : "No new setup: the assistant waits for each candle close."); } catch (e) { setError((e as Error).message); } finally { setBusy(false); load(); } };
 
   const c: Dict = d?.config ?? {};
   return (
     <>
-      <PageHeader title="Trade approvals" subtitle="The assistant scans every market your MT5 bridge watches (forex, crypto, indices, stocks, commodities) and proposes trades. Nothing is placed until you approve, here or with the Approve button on Telegram." />
+      <PageHeader title="Multi-market robot" subtitle="The assistant scans every market your MT5 bridge watches (forex, crypto, indices, stocks, commodities). Choose per market: Off, Ask me (a proposal you approve here or on Telegram) or Automatic (placed by itself, with the same checks). Stop loss and take profit are set inside MT5." />
       <Page>
         {error && <ErrorBox error={error} />}
         {note && <div className="text-sm text-accent-up">{note}</div>}
@@ -74,7 +82,8 @@ export default function ApprovalsPage() {
             {!d.trading && <ErrorBox error="Approved trades can't be placed: the server runs in paper simulation. Run SETUP_SPARKZ.bat and choose the MT5 demo account." />}
             {d.trading && d.problem && <ErrorBox error={`MT5 is not ready to trade: ${d.problem}`} />}
             <StatGrid cols={4}>
-              <StatCard label="Markets scanned" value={String(d.markets?.length ?? 0)} hint={(d.markets ?? []).join(" · ") || "none: add markets to the bridge's watch list"} />
+              <StatCard label="Markets scanned" value={String(d.markets?.length ?? 0)}
+                hint={`${(d.market_modes ?? []).filter((m: Dict) => m.mode === "auto").length} automatic · ${(d.market_modes ?? []).filter((m: Dict) => m.mode === "ask").length} ask me`} />
               <StatCard label="Timeframe" value={c.timeframe ?? "—"} hint={`a proposal after each ${c.timeframe} close · expires in ${num(c.expiry_minutes, 0)} min`} />
               <StatCard label="Risk per approved trade" value={`≈ ${num(c.risk, 0)}`} hint={`at most ${c.max_open} open at once`} />
               <StatCard label="Approved trades closed" value={String(d.summary?.closed ?? 0)}
@@ -86,6 +95,27 @@ export default function ApprovalsPage() {
                 {d.telegram?.last_error ? ` (last error: ${d.telegram.last_error})` : ""}</span>
               {Object.keys(d.scan_errors ?? {}).length > 0 && <span className="text-accent-warn">scan errors: {Object.entries(d.scan_errors).map(([k, v]) => `${k}: ${v}`).join("; ")}</span>}
             </div>
+
+            <Panel title="Markets" right="from the MT5 bridge's watch list (SETUP_SPARKZ.bat)">
+              {!(d.market_modes ?? []).length ? <Empty>No market yet: add your MT5 names in SETUP_SPARKZ.bat (e.g. BTCUSDm, ETHUSDm, USOILm, EURUSDm, EURJPYm, GBPJPYm) and restart.</Empty> : (
+                <div className="grid gap-2">
+                  {d.market_modes.map((m: Dict) => (
+                    <div key={m.symbol} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-base-border/60 pb-2">
+                      <span className="w-28 font-semibold">{m.symbol}</span>
+                      <span className="text-xs text-base-muted w-40">{m.broker_symbol}{m.age_seconds != null ? ` · prices ${m.age_seconds < 60 ? "live" : `${Math.round(m.age_seconds)} s old`}` : ""}</span>
+                      <div className="flex border border-base-border" role="group" aria-label={`${m.symbol} mode`}>
+                        {["off", "ask", "auto"].map((k) => (
+                          <button key={k} disabled={busy} onClick={() => setMode(m.symbol, k)}
+                            className={`px-3 py-1.5 text-sm ${m.mode === k ? (k === "auto" ? "bg-accent-up text-black font-semibold" : k === "ask" ? "bg-accent-brand text-white font-semibold" : "bg-base-tint text-base-text font-semibold") : "text-base-muted hover:text-base-text"}`}>
+                            {MODE_NAMES[k]}</button>
+                        ))}
+                      </div>
+                      {m.robot_market && <span className="text-xs text-accent-warn">the gold robot already trades this market: switching it on here can double the position</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
 
             <Panel title={`Waiting for your approval (${d.pending?.length ?? 0})`}>
               {!(d.pending ?? []).length ? <Empty>No proposal now. The assistant only proposes when a {c.timeframe} candle closes with a clear setup; most closes give none.</Empty> : (
@@ -114,7 +144,7 @@ export default function ApprovalsPage() {
                   <span className="text-xs text-base-muted">{p.events?.at(-1)?.note}</span>])}
                 empty="Nothing yet." />
             </Panel>
-            <p className="text-xs text-base-muted">Tested so far: gold daily (positive, not yet proven) and EURUSD, GBPUSD, USDJPY daily (see the technical report). Other markets are untested. Each approved trade is sized by MT5 so its stop loss costs about the risk shown, never above the bridge's --max-approval-lots; stop loss and take profit are set inside MT5.</p>
+            <p className="text-xs text-base-muted">Weekends: gold and forex are closed, crypto trades every day, so set the crypto markets you want and the robot works on whatever is open. Tested so far: gold daily (positive, not yet proven) and EURUSD, GBPUSD, USDJPY daily (see the technical report). Other markets are untested. Each approved trade is sized by MT5 so its stop loss costs about the risk shown, never above the bridge's --max-approval-lots; stop loss and take profit are set inside MT5.</p>
           </>
         )}
       </Page>

@@ -69,6 +69,7 @@ class PositionIn(BaseModel):
     volume: float = Field(ge=0)
     price_open: float = Field(ge=0)
     sl: float = 0.0
+    tp: float = 0.0
     profit: float = 0.0
 
 
