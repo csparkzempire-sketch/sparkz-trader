@@ -4,6 +4,19 @@ rem Settings come from .env (made by SETUP_SPARKZ.bat on the first run). Keep MT
 setlocal
 cd /d "%~dp0"
 title SPARKZ launcher
+rem only .env counts: a SPARKZ setting left in Windows (or in this window) would override it
+for %%V in (SPARKZ_PRESET MARKET_DATA_PROVIDER EXECUTION_MODE SPARKZ_BRIDGE_TOKEN TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID BRIDGE_SYMBOL BRIDGE_WATCH BRIDGE_SERVER BRIDGE_TRADE APPROVAL_RISK) do set "%%V="
+
+if exist ".env" (
+  findstr /R /C:"^SPARKZ_PRESET=" ".env" >nul
+  if not errorlevel 1 (
+    powershell -NoProfile -Command "$p = ((Get-Content .env | Where-Object { $_ -match '^SPARKZ_PRESET=' } | Select-Object -First 1) -replace '^SPARKZ_PRESET=','').Trim().Trim([char]34).Trim([char]39); if (Test-Path ('config\presets\' + $p + '.yaml')) { exit 0 } else { Write-Host ('Your .env says SPARKZ_PRESET=' + $p + ', which is not a robot. Answer the robot question with assistant_daily.') -ForegroundColor Yellow; exit 1 }"
+    if errorlevel 1 (
+      powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup_sparkz.ps1"
+      if errorlevel 1 goto :fail
+    )
+  )
+)
 
 where python >nul 2>nul
 if errorlevel 1 (
