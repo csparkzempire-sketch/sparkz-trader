@@ -115,6 +115,7 @@ class ApprovalManager:
         self.scan_errors: dict[str, str] = {}
         self._stop = False
         self._thread: threading.Thread | None = None
+        self.portfolio = None                     # app.risk.portfolio.PortfolioRisk: the total risk limit
         self._load()
 
     # ------------------------------------------------------------------ persistence
@@ -289,6 +290,10 @@ class ApprovalManager:
             busy = sum(q["status"] in ("SENT", "OPEN", "CLOSING") for q in self.proposals.values())
             if busy >= self.cfg.max_open:
                 raise ApprovalError(f"{busy} approved trades are already open (limit {self.cfg.max_open}, APPROVAL_MAX_OPEN)")
+            if self.portfolio is not None:
+                why = self.portfolio.check(float(p.get("risk_per_trade") or self.cfg.risk), f"#{pid} {p['side']} {p['symbol']}")
+                if why:
+                    raise ApprovalError(why)
             age = self.watch.age(p["symbol"])
             tick = self.watch.tick(p["symbol"])
             if tick is None or age is None or age > self.cfg.quote_max_age:
@@ -435,6 +440,7 @@ class ApprovalManager:
             closed = [p for p in ps if p["status"] == "CLOSED" and p.get("profit") is not None]
             watched = self.watch.symbols()
             return {"config": self.cfg.__dict__, "markets": self.markets(), "robot_symbol": self.robot_symbol,
+                    "total_risk": None if self.portfolio is None else self.portfolio.snapshot(),
                     "market_modes": [{"symbol": w["symbol"], "broker_symbol": w["broker_symbol"], "mode": self.mode(w["symbol"]),
                                       "robot_market": w["symbol"] == self.robot_symbol,
                                       "age_seconds": w.get("age_seconds")} for w in watched],

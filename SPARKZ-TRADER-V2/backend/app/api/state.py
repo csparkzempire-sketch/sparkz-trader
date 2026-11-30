@@ -24,6 +24,7 @@ class AppState:
         self.lock = threading.Lock()
         self.approvals = None          # app.approvals.manager.ApprovalManager
         self.approval_bot = None       # app.approvals.telegram_bot.TelegramApprovals
+        self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
 
     def build(self, preset: str | None = None, overrides: dict | None = None) -> None:
         self.settings = load_settings(preset or os.getenv("SPARKZ_PRESET") or None, overrides=overrides)
@@ -47,6 +48,14 @@ class AppState:
                                          else None, robot_symbol=self.settings.market.symbol)
         self.approval_bot = TelegramApprovals.from_env(self.approvals) if cfg.enabled else None
         self.approvals.notify = self.approval_bot
+        from app.execution.mt5_executor import ORDERS
+        from app.risk.portfolio import PortfolioRisk, total_risk_percent
+        live = getattr(r.robot, "live", False)
+        self.portfolio = PortfolioRisk(total_risk_percent(), ORDERS, robot_fn=lambda: r.robot if live else None,
+                                       approvals_fn=lambda: self.approvals)
+        self.approvals.portfolio = self.portfolio
+        if live:
+            r.robot.executor.portfolio_check = self.portfolio.check_robot_intent
 
     async def start_loop(self) -> None:
         if self.runner and (self.task is None or self.task.done()):

@@ -221,6 +221,14 @@ Each market the bridge watches has a mode on the **Multi-market robot** page: **
 and you are told on Telegram). The gold robot's own market is Off here unless you switch it on (that could double
 the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE` sets new markets' mode.
 
+### Total risk limit
+
+Before any new trade, of the gold robot or the multi-market robot, the server adds up what every open SPARKZ trade
+would lose at its stop loss (the gold robot's basket to its stop; each multi-market trade at its `APPROVAL_RISK`)
+and refuses the new trade if the total would go above `TOTAL_RISK_PERCENT` (default 3 %) of the MT5 equity. Closing
+is never blocked. Shown on the Multi-market robot page. Separate from the daily loss stop, which counts losses
+already made today. See `backend/app/risk/portfolio.py`.
+
 ### Stop loss and take profit in MT5
 
 The assistant robot (`assistant`, `assistant_daily` presets) trades its plan as the history studies did: the
