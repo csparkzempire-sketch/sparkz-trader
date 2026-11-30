@@ -9,7 +9,7 @@ import { Dict, get } from "../services/api";
 const TFS = ["5m", "15m", "1h", "4h", "1d"];
 const LAYERS: [string, string][] = [["structure", "BOS / CHoCH"], ["swings", "HH / HL / LH / LL"], ["sweeps", "Liquidity sweeps"],
   ["signals", "Strategy setups"], ["levels", "Support / resistance"], ["zones", "Supply / demand"], ["trendlines", "Trendlines"],
-  ["plan", "Entry / stop / target"], ["robot", "SPARKZ trades"]];
+  ["plan", "Plan (analysis only)"], ["robot", "SPARKZ trades"]];
 const NAMES: Record<string, string> = {
   trend_following: "Trend following", market_structure: "Market structure", support_resistance: "Support & resistance",
   supply_demand: "Supply & demand", trendline_break: "Trendline break", sr_flip: "S/R flip", range_trading: "Range trading",
@@ -176,13 +176,13 @@ export default function ChartPage() {
     const ro = data.robot_open;
     if (layers.robot && ro?.average_entry != null) {
       line(ro.average_entry, C.entry, `SPARKZ ${ro.direction} ${ro.total_lots ?? ""}`, LineStyle.Solid, 2);
-      if (ro.target_price != null) line(ro.target_price, C.up, "SPARKZ TARGET", LineStyle.Dashed);
-      if (ro.stop_price != null) line(ro.stop_price, C.down, "SPARKZ LOSS LIMIT", LineStyle.Dashed);
+      if (ro.target_price != null) line(ro.target_price, C.up, "SPARKZ TP (in MT5)", LineStyle.Solid, 2);
+      if (ro.stop_price != null) line(ro.stop_price, C.down, "SPARKZ SL (in MT5)", LineStyle.Solid, 2);
     }
     if (layers.plan && plan) {
-      line(plan.entry, C.entry, `${plan.action} ENTRY`, LineStyle.Solid, 2);
-      line(plan.stop, C.down, "STOP LOSS", LineStyle.Solid, 2);
-      line(plan.target, C.up, "TAKE PROFIT", LineStyle.Solid, 2);
+      line(plan.entry, C.entry, `PLAN ${plan.action}`, LineStyle.Dashed);
+      line(plan.stop, C.down, "PLAN SL", LineStyle.Dashed);
+      line(plan.target, C.up, "PLAN TP", LineStyle.Dashed);
     }
     const key = `${data.symbol}|${data.timeframe}`;
     if (fitted.current !== key) { const n = (box.current?.clientWidth ?? 1000) < 600 ? 60 : 150;

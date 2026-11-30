@@ -16,6 +16,10 @@ proposal on the dashboard (Trade approvals page) or with the Approve button on T
   manage    the trade lives in MT5 with its stop loss and take profit; it is followed through the bridge's
             account reports until it closes. You can close it early from the dashboard.
 
+Per market (Trade approvals page): off (not scanned), ask (a proposal you approve: the default) or auto (placed
+automatically, with every check of a manual approval; you are told on Telegram). The robot's own market is off
+unless you switch it on. Saved in data/approvals.json. APPROVAL_DEFAULT_MODE sets the mode of new markets.
+
 Settings (environment / .env): APPROVALS=on|off, APPROVAL_TF, APPROVAL_RISK (default 10), APPROVAL_MAX_OPEN (3),
 APPROVAL_MIN_CONFIDENCE (0.55), APPROVAL_EXPIRY_MINUTES (default by timeframe), APPROVAL_MAX_DRIFT_R (0.5),
 APPROVAL_INCLUDE_ROBOT_SYMBOL (false: the gold robot already trades its own market).
@@ -43,6 +47,7 @@ from app.execution.mt5_executor import ORDERS, OrderBook
 from app.market.watch import WATCH, WATCH_TFS, WatchStore
 
 OPEN_STATES = ("PENDING", "SENT", "OPEN", "CLOSING")
+MODES = ("off", "ask", "auto")        # per market: not scanned / proposals you approve / placed automatically
 EXPIRY_DEFAULT = {"5m": 10, "15m": 20, "1h": 45, "4h": 120, "1d": 360}
 ORDER_BASE = 2_000_000_000            # order ids of approved trades (the robot's ids stay far below)
 
@@ -62,6 +67,7 @@ class ApprovalConfig:
     max_drift_r: float = 0.5
     include_robot_symbol: bool = False
     quote_max_age: float = 120.0
+    default_mode: str = "ask"
 
     @classmethod
     def from_env(cls, env=os.environ) -> "ApprovalConfig":
@@ -80,7 +86,9 @@ class ApprovalConfig:
                    min_confidence=num("APPROVAL_MIN_CONFIDENCE", 0.55, 0.0, 1.0),
                    expiry_minutes=num("APPROVAL_EXPIRY_MINUTES", EXPIRY_DEFAULT[tf], 1, 10080),
                    max_drift_r=num("APPROVAL_MAX_DRIFT_R", 0.5, 0.0, 2.0),
-                   include_robot_symbol=env.get("APPROVAL_INCLUDE_ROBOT_SYMBOL", "").strip().lower() in ("1", "true", "yes", "on"))
+                   include_robot_symbol=env.get("APPROVAL_INCLUDE_ROBOT_SYMBOL", "").strip().lower() in ("1", "true", "yes", "on"),
+                   default_mode=env.get("APPROVAL_DEFAULT_MODE", "ask").strip().lower()
+                   if env.get("APPROVAL_DEFAULT_MODE", "ask").strip().lower() in MODES else "ask")
 
 
 def _iso(t: float) -> str:
@@ -100,6 +108,7 @@ class ApprovalManager:
         self.proposals: dict[int, dict] = {}
         self.orders: dict[int, tuple[int, str]] = {}      # order id -> (proposal id, kind)
         self.scanned: dict[str, str] = {}                 # symbol -> last closed candle analysed
+        self.modes: dict[str, str] = {}                   # symbol -> off / ask / auto (your choice, saved)
         self.seq = 0
         self.order_seq = 0
         self.last_scan: float | None = None
@@ -117,6 +126,7 @@ class ApprovalManager:
             self.proposals = {int(p["id"]): p for p in data.get("proposals", [])}
             self.seq = int(data.get("seq", max(self.proposals, default=0)))
             self.order_seq = int(data.get("order_seq", 0))
+            self.modes = {k: v for k, v in (data.get("modes") or {}).items() if v in MODES}
             for p in self.proposals.values():         # orders in flight when the server stopped are gone
                 if p["status"] == "SENT":
                     self._set(p, "FAILED", "the server restarted before MT5 answered; check MT5")
@@ -130,7 +140,8 @@ class ApprovalManager:
             keep = sorted(self.proposals.values(), key=lambda p: p["id"])[-300:]
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"seq": self.seq, "order_seq": self.order_seq, "proposals": keep}, default=str))
+            tmp.write_text(json.dumps({"seq": self.seq, "order_seq": self.order_seq, "modes": self.modes,
+                                       "proposals": keep}, default=str))
             tmp.replace(self.path)
         except Exception:
             pass
@@ -148,13 +159,26 @@ class ApprovalManager:
                 pass
 
     # ------------------------------------------------------------------ scanning
+    def mode(self, symbol: str) -> str:
+        """off / ask / auto. The robot's own market is off unless you switch it on (the robot trades it already)."""
+        if symbol in self.modes:
+            return self.modes[symbol]
+        if symbol == self.robot_symbol and not self.cfg.include_robot_symbol:
+            return "off"
+        return self.cfg.default_mode
+
+    def set_mode(self, symbol: str, mode: str) -> str:
+        symbol, mode = symbol.upper(), mode.lower()
+        if mode not in MODES:
+            raise ApprovalError(f"mode must be one of {', '.join(MODES)}")
+        with self.lock:
+            self.modes[symbol] = mode
+            self._save()
+        return mode
+
     def markets(self) -> list[str]:
-        out = []
-        for w in self.watch.symbols():
-            if w["symbol"] == self.robot_symbol and not self.cfg.include_robot_symbol:
-                continue
-            out.append(w["symbol"])
-        return out
+        """The watched markets that are scanned (mode ask or auto)."""
+        return [w["symbol"] for w in self.watch.symbols() if self.mode(w["symbol"]) != "off"]
 
     def scan(self) -> list[dict]:
         """Analyse each watched market whose APPROVAL_TF candle closed since the last look."""
@@ -215,12 +239,27 @@ class ApprovalManager:
             self._set(p, "PENDING", f"{side} setup on the {tf} close ({rep.get('confidence_pct')}% confidence)")
             self.proposals[p["id"]] = p
             self._save()
-        if self.notify is not None:
+        if self.mode(sym) == "auto":
+            self._auto(p)
+        elif self.notify is not None:
             try:
                 self.notify.proposal(p)
             except Exception:
                 pass
         return p
+
+    def _auto(self, p: dict) -> None:
+        """Automatic mode: the proposal is approved at once, with every check of a manual approval."""
+        try:
+            self.approve(p["id"], via="automatic mode")
+            self._tell(f"🤖 #{p['id']} automatic {p['side']} {p['symbol']} ({p['timeframe']}): sent to MT5 at about "
+                       f"{p.get('approved_price')}, SL {p['stop']}, TP {p['target']}, confidence {p.get('confidence_pct')}%")
+        except ApprovalError as e:
+            with self.lock:
+                if p["status"] == "PENDING":
+                    self._set(p, "FAILED", f"automatic mode did not place it: {e}")
+                    self._save()
+            self._tell(f"🤖 #{p['id']} automatic {p['side']} {p['symbol']} not placed: {e}")
 
     # ------------------------------------------------------------------ your decisions
     def approve(self, pid: int, via: str = "dashboard") -> dict:
@@ -394,7 +433,11 @@ class ApprovalManager:
             acc = self.book.account_report()
             tracked = {p.get("ticket") for p in ps}
             closed = [p for p in ps if p["status"] == "CLOSED" and p.get("profit") is not None]
+            watched = self.watch.symbols()
             return {"config": self.cfg.__dict__, "markets": self.markets(), "robot_symbol": self.robot_symbol,
+                    "market_modes": [{"symbol": w["symbol"], "broker_symbol": w["broker_symbol"], "mode": self.mode(w["symbol"]),
+                                      "robot_market": w["symbol"] == self.robot_symbol,
+                                      "age_seconds": w.get("age_seconds")} for w in watched],
                     "trading": ex is not None, "problem": None if ex is None else ex.account_problem(),
                     "last_scan": None if self.last_scan is None else _iso(self.last_scan),
                     "scan_errors": dict(self.scan_errors),

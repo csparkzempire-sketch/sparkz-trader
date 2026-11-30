@@ -73,6 +73,7 @@ class AdaptiveGridBasketStrategy:
         self.target_announced = False
         self.assistant_report: dict | None = None   # latest market-assistant report
         self.assistant_fn = None                     # set by the paper runner: () -> report, called before a decision
+        self.pending_plan: dict | None = None        # the plan's stop / target for the basket being opened
 
     # ---------------------------------------------------------------- helpers
     @property
@@ -132,12 +133,32 @@ class AdaptiveGridBasketStrategy:
                         {"direction": d.action, "reasons": d.reasons}))
         self.pending_open = True
         meta = {"atr": state.atr, "regime": state.regime, "analysis": a.to_dict()}
+        self.pending_plan = None
         if rep is not None:
             meta["assistant"] = {"action": rep.get("action"), "confidence_pct": rep.get("confidence_pct"),
                                  "plan": rep.get("plan")}
+            exits = self._plan_exits(d.action, rep.get("plan"), state.close)
+            if exits is not None:
+                meta["exits"] = exits               # stop loss / take profit for MT5 (app/execution/mt5_executor.py)
+                self.pending_plan = exits
         it = OrderIntent(IntentType.OPEN_BASKET, self.inst.symbol, d.action, lots, "; ".join(d.reasons), now,
                          None, None, None, meta)
         return [it], ev
+
+    def _plan_exits(self, side: str, plan: dict | None, price: float) -> dict | None:
+        """Entry mode ASSISTANT with assistant.use_plan_exits: the plan's stop and target, if they are on the right
+        sides of the current price."""
+        if (self.s.entry.mode != EntryMode.ASSISTANT or not self.s.assistant.use_plan_exits or not plan
+                or plan.get("action", side) != side):
+            return None
+        try:
+            stop, target = float(plan["stop"]), float(plan["target"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        sign = 1 if side == "BUY" else -1
+        if (price - stop) * sign <= 0 or (target - price) * sign <= 0:
+            return None
+        return {"side": side, "stop": stop, "target": target}
 
     def _with_assistant(self, d: EntryDecision) -> EntryDecision:
         """Entry mode ASSISTANT: the assistant's decision is the entry decision. Other modes: with
@@ -169,6 +190,14 @@ class AdaptiveGridBasketStrategy:
         pnl = b.pnl(exit_now, self.inst, mid, self.comm)
         b.mark(pnl, mid, self.inst)
         sg = b.sign
+        hold = self.s.assistant.max_hold_hours
+        if (hold and self.s.entry.mode == EntryMode.ASSISTANT and b.opened_at is not None
+                and (now - b.opened_at).total_seconds() >= hold * 3600):
+            ev.append(Event("TIME_STOP", f"{b.uid}: open for {hold:g} hours without reaching the target or the stop"))
+            ev.append(Event("CLOSING", f"Closing {b.uid} at the time limit"))
+            self.pending_close = True
+            return [self._intent(IntentType.CLOSE_BASKET, b.direction, b.total_lots, "time limit reached",
+                                 now, None, "TIME_STOP")], ev
 
         cands: list[tuple[float, str, float | None]] = []   # (distance from prev along the path, kind, trigger)
 
@@ -276,10 +305,16 @@ class AdaptiveGridBasketStrategy:
                        st.regime if st else "", (self.last_analysis.to_dict() if self.last_analysis else {}))
             b.positions.append(Position(1, f.direction, f.lots, f.time, f.price, f.reference_mid, f.commission, f.reason))
             b.last_add_bar = self.bar
+            plan, self.pending_plan = self.pending_plan, None
+            if plan is not None and plan["side"] == f.direction:
+                sign = 1 if f.direction == "BUY" else -1
+                if (f.price - plan["stop"]) * sign > 0 and (plan["target"] - f.price) * sign > 0:
+                    b.plan_stop, b.plan_target = plan["stop"], plan["target"]
             self.baskets.open(b)
             self.target_announced = False
-            ev.append(Event("POSITION_OPENED", f"{b.uid}: {f.direction} {f.lots:g} lots opened at {f.price:.5g}",
-                            {"fill": f.to_dict()}))
+            exits = (f"; stop loss {b.plan_stop:.5g}, take profit {b.plan_target:.5g}" if b.plan_stop is not None else "")
+            ev.append(Event("POSITION_OPENED", f"{b.uid}: {f.direction} {f.lots:g} lots opened at {f.price:.5g}{exits}",
+                            {"fill": f.to_dict(), "stop_loss": b.plan_stop, "take_profit": b.plan_target}))
             return ev, None
         b = self.basket
         if f.type == IntentType.ADD_POSITION:

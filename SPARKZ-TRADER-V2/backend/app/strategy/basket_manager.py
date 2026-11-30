@@ -61,6 +61,8 @@ class Basket:
     last_add_bar: int = 0
     adds_blocked: str | None = None
     last_pnl: float = 0.0
+    plan_stop: float | None = None     # the assistant plan's stop loss / take profit (absolute prices), when used
+    plan_target: float | None = None
 
     @property
     def sign(self) -> int:
@@ -97,11 +99,15 @@ class Basket:
         return self.avg_entry + self.sign * (pnl + self.commissions(exit_comm_per_lot)) / k
 
     def target_exit_price(self, inst, fx, comm=0.0) -> float:
+        if self.plan_target is not None:
+            return self.plan_target
         if self.target_distance is not None:
             return self.avg_entry + self.sign * self.target_distance
         return self.exit_price_for_pnl(self.target_usd, inst, fx, comm)
 
     def stop_exit_price(self, inst, fx, comm=0.0) -> float:
+        if self.plan_stop is not None:
+            return self.plan_stop
         return self.exit_price_for_pnl(-self.loss_limit_usd, inst, fx, comm)
 
     def mark(self, pnl: float, price: float, inst: Instrument) -> None:

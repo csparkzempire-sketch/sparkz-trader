@@ -214,6 +214,22 @@ and the open trade's entry, target and loss limit).
 `STRUCTURE`), the Chart page and Telegram. Timeframes: `CHART_ALERT_TFS` (default `1h,4h,1d`; `off` disables).
 `GET /api/chart?symbol=EURUSD&tf=1h` returns the same data as JSON.
 
+### Multi-market robot: other markets, Off / Ask me / Automatic
+
+Each market the bridge watches has a mode on the **Multi-market robot** page: **Off** (not scanned), **Ask me**
+(a proposal you approve, the default) or **Automatic** (placed by itself, with every check of a manual approval,
+and you are told on Telegram). The gold robot's own market is Off here unless you switch it on (that could double
+the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE` sets new markets' mode.
+
+### Stop loss and take profit in MT5
+
+The assistant robot (`assistant`, `assistant_daily` presets) trades its plan as the history studies did: the
+plan's stop loss and take profit are the trade's exits AND are set in MT5 on the order, so MT5 closes the trade at
+them even if your PC is off (`assistant.use_plan_exits`, on by default). A trade that reaches neither closes after
+`assistant.max_hold_hours` (8 h on 15m, 20 days on the daily robot). If MT5 refuses the levels (too close to the
+price), the order is sent with the protective stop instead. After a restart the robot reads the levels back from
+MT5. On the Chart page, dashed PLAN lines are the assistant's analysis; solid SPARKZ SL / TP lines are a real trade.
+
 ### Trade approvals: other markets, only with your permission
 
 The **Trade approvals** page: the assistant scans every market the MT5 bridge watches (`BRIDGE_WATCH` /

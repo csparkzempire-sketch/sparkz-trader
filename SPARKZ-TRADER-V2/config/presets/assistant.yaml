@@ -10,4 +10,4 @@ grid: {mode: NONE}
 sizing: {mode: FIXED, base_lot: 0.01}
 target: {mode: ATR_TARGET, atr_multiplier: 2.0}
 risk: {max_positions: 1, max_basket_loss_usd: 15, max_basket_loss_percent: 2.0}
-assistant: {gate_entries: true, min_confidence: 0.55}
+assistant: {gate_entries: true, min_confidence: 0.55, use_plan_exits: true, max_hold_hours: 8}

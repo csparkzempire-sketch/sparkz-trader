@@ -10,8 +10,8 @@ Every couple of seconds the bridge:
   2. collects the robot's orders (GET /api/bridge/orders) and, for each one,
        - refuses it if MT5 is not on a DEMO account (unless --live was confirmed at start),
          if algo trading is off in MT5, if it is older than --max-age seconds, or above --max-lots;
-       - opens at market with a protective stop loss, or closes every SPARKZ position (magic number) of the
-         symbol;
+       - opens at market with its stop loss and take profit set in MT5 (the assistant plan's, or a protective
+         stop), or closes every SPARKZ position (magic number) of the symbol;
   3. reports MT5's result (POST /api/bridge/orders/result): the fill price and volume, or the refusal reason.
 
 SPARKZ positions carry magic number MAGIC and the comment "SPARKZ"; positions you open by hand are never touched.
@@ -34,6 +34,7 @@ MAGIC = 26_11_2026
 COMMENT = "SPARKZ"
 MAGIC_APPROVED = 26_11_2027
 DONE = (10009, 10010)            # TRADE_RETCODE_DONE, TRADE_RETCODE_DONE_PARTIAL
+INVALID_STOPS = 10016            # TRADE_RETCODE_INVALID_STOPS
 
 
 def http_get(url: str, token: str) -> dict:
@@ -93,7 +94,8 @@ class Trader:
                 "margin_free": float(info.margin_free), "leverage": int(info.leverage),
                 "positions": [{"ticket": int(p.ticket), "side": "BUY" if p.type == self._c("POSITION_TYPE_BUY", 0)
                                else "SELL", "volume": float(p.volume), "price_open": float(p.price_open),
-                               "sl": float(p.sl), "profit": float(p.profit)} for p in self._positions()],
+                               "sl": float(p.sl), "tp": float(getattr(p, "tp", 0.0)), "profit": float(p.profit)}
+                              for p in self._positions()],
                 "approved_positions": self._approved_payload(),
                 "features": ["approvals"]}           # this bridge understands OPEN_PLAN / CLOSE_TICKET
 
@@ -119,21 +121,38 @@ class Trader:
             return self._c("ORDER_FILLING_IOC", 1)
         return self._c("ORDER_FILLING_RETURN", 2)
 
-    def _deal(self, side: str, volume: float, position: int | None = None, sl: float | None = None):
+    def _deal(self, side: str, volume: float, position: int | None = None, sl: float | None = None,
+              sl_price: float | None = None, tp_price: float | None = None):
         tick = self.mt5.symbol_info_tick(self.symbol)
         if tick is None:
             return None, "no price from MT5"
         price = tick.ask if side == "BUY" else tick.bid
+        sign = 1 if side == "BUY" else -1
+        if sl_price is not None and (price - sl_price) * sign <= 0:
+            sl_price = None                          # the price already passed it: keep the protective stop
+        if tp_price is not None and (tp_price - price) * sign <= 0:
+            tp_price = None
         req = {"action": self._c("TRADE_ACTION_DEAL", 1), "symbol": self.symbol, "volume": float(volume),
                "type": self._c("ORDER_TYPE_BUY", 0) if side == "BUY" else self._c("ORDER_TYPE_SELL", 1),
                "price": price, "deviation": self.deviation, "magic": MAGIC, "comment": COMMENT,
                "type_time": self._c("ORDER_TIME_GTC", 0), "type_filling": self._filling()}
         if position is not None:
             req["position"] = position
-        if sl is not None:
-            digits = getattr(self.mt5.symbol_info(self.symbol), "digits", 2)
+        digits = getattr(self.mt5.symbol_info(self.symbol), "digits", 2)
+        if sl_price is not None:
+            req["sl"] = round(sl_price, digits)
+        elif sl is not None:
             req["sl"] = round(price - sl if side == "BUY" else price + sl, digits)
+        if tp_price is not None:
+            req["tp"] = round(tp_price, digits)
         res = self.mt5.order_send(req)
+        if res is not None and res.retcode == INVALID_STOPS and (sl_price is not None or tp_price is not None):
+            req.pop("tp", None)                      # MT5 refused the levels (too close): protective stop only
+            if sl is not None:
+                req["sl"] = round(price - sl if side == "BUY" else price + sl, digits)
+            else:
+                req.pop("sl", None)
+            res = self.mt5.order_send(req)
         if res is None:
             return None, f"order_send failed: {self.mt5.last_error()}"
         if res.retcode not in DONE:
@@ -242,7 +261,8 @@ class Trader:
         if o["kind"] == "CLOSE_TICKET":
             return self.close_ticket(o, now)
         if o["kind"] == "OPEN":
-            res, err = self._deal(o["side"], o["volume"], sl=o.get("protective_distance"))
+            res, err = self._deal(o["side"], o["volume"], sl=o.get("protective_distance"),
+                                  sl_price=o.get("sl_price"), tp_price=o.get("tp_price"))
             if res is None:
                 return {"id": o["id"], "status": "REJECTED", "message": err}
             return {"id": o["id"], "status": "FILLED", "price": float(res.price), "volume": float(res.volume),

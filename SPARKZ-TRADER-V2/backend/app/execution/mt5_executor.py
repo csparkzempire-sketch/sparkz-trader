@@ -20,8 +20,9 @@ Safety (each one is checked on its own; any one refuses the order):
 - daily loss stop: no new trade once the MT5 account's equity is execution.live_daily_loss_percent (default 3 %)
   below its first value of the UTC day (closing trades always goes through);
 - lots above execution.max_live_lots (default 0.01) are refused here and again by the bridge (--max-lots);
-- every opening order carries a protective stop loss in MT5 (twice the basket loss limit), so a position is
-  protected even if this server or the bridge stops;
+- every opening order carries a stop loss in MT5, so a position is protected even if this server or the bridge
+  stops: the assistant plan's stop loss AND take profit when the robot trades the plan (entry mode ASSISTANT,
+  assistant.use_plan_exits), otherwise a protective stop at twice the basket loss limit;
 - an order the bridge has not collected within ORDER_TTL seconds is dropped (never sent late), and the bridge
   refuses orders older than its own limit;
 - if MT5 reports no SPARKZ position while the robot holds a basket (the protective stop hit, or the user closed
@@ -212,7 +213,15 @@ class MT5BridgeExecutor(ExecutionAdapter):
                        "reason": intent.reason[:60],
                        "protective_distance": None if intent.type == IntentType.CLOSE_BASKET
                        else self.protective_distance(intent.lots),
+                       **self._exits(intent),
                        "created_at": now.isoformat()})
+
+    @staticmethod
+    def _exits(intent: OrderIntent) -> dict:
+        """The plan's stop loss and take profit, set in MT5 on the opening order (the bridge falls back to the
+        protective stop if MT5 refuses them)."""
+        ex = (intent.meta or {}).get("exits") if intent.type == IntentType.OPEN_BASKET else None
+        return {"sl_price": ex["stop"], "tp_price": ex["target"]} if ex else {}
 
     def pending(self) -> list[OrderIntent]:
         ids = {o["id"] for o in self.book.open_orders()}
