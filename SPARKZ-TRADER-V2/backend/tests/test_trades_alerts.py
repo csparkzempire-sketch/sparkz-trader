@@ -85,3 +85,18 @@ def test_assistant_backtest_job_on_stored_or_given_history(monkeypatch):
     if out["overall"]["trades"]:
         assert len(out["trades"]) <= 200 and out["trades"][0]["side"] in ("BUY", "SELL")
         assert len(out["equity_curve"]) == out["overall"]["trades"]
+
+
+def test_assistant_backtest_other_markets_use_their_own_costs(monkeypatch):
+    from app.api import backtest as bt
+    from app.market.providers.mock_provider import generate_candles
+    h1 = generate_candles("XAUUSD", "1h", 24 * 500, "normal", seed=6)
+    seen = {}
+    monkeypatch.setattr(bt, "market_1h", lambda sym, start, download, progress: seen.setdefault("sym", sym) and h1)
+    out = bt._assistant(bt.AssistantBody(symbol="BTCUSD", execution_tf="4h", start="2000-01-01", spread=0.9))
+    m = out["meta"]
+    assert seen["sym"] == "BTCUSD" and m["symbol"] == "BTCUSD" and m["label"] == "Bitcoin"
+    assert m["spread_pct"] == 0.0003 and m["spread"] == 0.0 and m["max_risk"] == 1e9      # % costs; typed spread ignored
+    import pytest as _p
+    with _p.raises(ValueError):
+        bt._assistant(bt.AssistantBody(symbol="DOGEUSD"))

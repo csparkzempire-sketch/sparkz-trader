@@ -154,6 +154,7 @@ class MT5BridgeExecutor(ExecutionAdapter):
         self.flat_reports = 0               # consecutive account reports with no SPARKZ position
         self._seen_seq = -1
         self.fill_seq = 0                    # account report number when the last fill arrived
+        self.portfolio_check = None          # (intent) -> reason or None: the total risk limit (app/risk/portfolio.py)
 
     # ---------------------------------------------------------------- checks
     def account_type(self) -> str:
@@ -200,6 +201,8 @@ class MT5BridgeExecutor(ExecutionAdapter):
         cap = self.s.execution.max_live_lots
         if problem is None and intent.type != IntentType.CLOSE_BASKET and intent.lots > cap + 1e-9:
             problem = f"{intent.lots:g} lots is above the live limit of {cap:g} (execution.max_live_lots)"
+        if problem is None and intent.type == IntentType.OPEN_BASKET and self.portfolio_check is not None:
+            problem = self.portfolio_check(intent)
         if problem:
             self.rejected.append((intent, problem))
             return

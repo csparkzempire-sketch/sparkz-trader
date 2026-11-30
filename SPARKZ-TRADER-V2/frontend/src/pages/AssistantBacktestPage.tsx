@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EquityChart } from "../charts/Charts";
 import { num, signedMoney, tone, when } from "../components/format";
 import { Button, Empty, ErrorBox, Field, Page, PageHeader, Panel, StatCard, StatGrid, Table } from "../components/ui";
@@ -12,7 +12,11 @@ const NAMES: Record<string, string> = {
 const input = "bg-base-panel border border-base-border px-3 py-2 text-sm w-full";
 
 export default function AssistantBacktestPage() {
-  const [f, setF] = useState({ execution_tf: "1d", start: "2008-01-01", spread: 0.24, min_confidence: 0.55, decision: "VOTE", top: 1, download: true });
+  const [f, setF] = useState<Dict>({ symbol: "XAUUSD", execution_tf: "1d", start: "2008-01-01", spread: 0.24, min_confidence: 0.55, decision: "VOTE", top: 1, download: true });
+  const [markets, setMarkets] = useState<Dict[]>([]);
+  useEffect(() => { get("/api/backtest/assistant/markets").then(setMarkets).catch(() => setMarkets([])); }, []);
+  const mk = markets.find((m) => m.symbol === f.symbol);
+  const pctCosts = !!mk && String(mk.costs).includes("%");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [r, setR] = useState<Dict | null>(null);
@@ -23,7 +27,8 @@ export default function AssistantBacktestPage() {
   const run = async () => {
     setBusy(true); setError(null); setR(null); setProgress("starting");
     try {
-      const { job } = await post<{ job: string }>("/api/backtest/assistant", f);
+      const body = { ...f, spread: f.symbol === "XAUUSD" ? f.spread : null };      // other markets: their typical costs
+      const { job } = await post<{ job: string }>("/api/backtest/assistant", body);
       for (;;) {
         await new Promise((res) => setTimeout(res, 1500));
         const j = await get(`/api/backtest/jobs/${job}`);
@@ -40,10 +45,15 @@ export default function AssistantBacktestPage() {
   const posYears = years.filter(([, v]) => v.net_usd > 0).length;
   return (
     <>
-      <PageHeader title="Assistant backtest" subtitle="Replays the assistant robot (the one your demo runs) over hourly gold history since 2008, deciding only on candles that had closed, and trades every BUY/SELL at your spread." />
+      <PageHeader title="Assistant backtest" subtitle="Replays the assistant robot over years of hourly history (gold, forex, crypto, oil, indices), deciding only on candles that had closed, and trades every BUY/SELL with the plan's stop loss and take profit after typical costs." />
       <Page>
         <Panel title="Setup">
           <div className="grid gap-3 md:grid-cols-4">
+            <Field label="Market" hint={mk ? `history from ${mk.from}` : undefined}>
+              <select className={input} value={f.symbol} onChange={(e) => set("symbol", e.target.value)}>
+                {(markets.length ? markets : [{ symbol: "XAUUSD", label: "Gold" }]).map((m) => <option key={m.symbol} value={m.symbol}>{m.label}</option>)}
+              </select>
+            </Field>
             <Field label="Robot timeframe" hint="your demo runs 1d">
               <select className={input} value={f.execution_tf} onChange={(e) => set("execution_tf", e.target.value)}>
                 <option value="1d">1d (daily)</option><option value="4h">4h</option><option value="1h">1h</option>
@@ -52,8 +62,10 @@ export default function AssistantBacktestPage() {
             <Field label="From" hint="the first year is warm-up">
               <input className={input} type="date" value={f.start} min="2008-01-01" onChange={(e) => set("start", e.target.value)} />
             </Field>
-            <Field label="Spread (USD)" hint="your Exness gold: about 0.22-0.24">
-              <input className={input} type="number" step="0.01" min="0" value={f.spread} onChange={(e) => set("spread", Number(e.target.value))} />
+            <Field label={f.symbol === "XAUUSD" ? "Spread (USD)" : "Costs"} hint={f.symbol === "XAUUSD" ? "your Exness gold: about 0.22-0.24" : pctCosts ? "grow with the price (it changed a lot over the years)" : "typical retail costs"}>
+              {f.symbol === "XAUUSD"
+                ? <input className={input} type="number" step="0.01" min="0" value={f.spread} onChange={(e) => set("spread", Number(e.target.value))} />
+                : <div className="text-sm py-2">{mk?.costs ?? "typical"}</div>}
             </Field>
             <Field label="Confidence needed" hint="0.55 = 55%, as live">
               <input className={input} type="number" step="0.05" min="0" max="1" value={f.min_confidence} onChange={(e) => set("min_confidence", Number(e.target.value))} />
@@ -70,7 +82,7 @@ export default function AssistantBacktestPage() {
                 </select>
               </Field>
             )}
-            <Field label="History" hint="free Dukascopy hourly gold, saved on this PC">
+            <Field label="History" hint="free Dukascopy hourly candles, saved on this PC">
               <label className="flex items-center gap-2 text-sm py-2"><input type="checkbox" checked={f.download} onChange={(e) => set("download", e.target.checked)} />download / update first</label>
             </Field>
           </div>
@@ -127,7 +139,7 @@ export default function AssistantBacktestPage() {
             </Panel>
           </>
         ) : <Empty>No trades in this period.</Empty>)}
-        {!r && !busy && !error && <p className="text-xs text-base-muted">Data: hourly gold bid/ask from Dukascopy (free), stored under data/candles on this computer.</p>}
+        {!r && !busy && !error && <p className="text-xs text-base-muted">Data: hourly bid/ask candles from Dukascopy (free), stored under data/candles on this computer. The first run of a market downloads its history (several minutes).</p>}
       </Page>
     </>
   );

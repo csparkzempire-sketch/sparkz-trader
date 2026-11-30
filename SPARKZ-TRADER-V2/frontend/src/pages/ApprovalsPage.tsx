@@ -89,6 +89,21 @@ export default function ApprovalsPage() {
               <StatCard label="Approved trades closed" value={String(d.summary?.closed ?? 0)}
                 hint={d.summary?.closed ? `${d.summary.won} won · net ${signedMoney(d.summary.net_profit)} ${d.summary.currency}` : "none yet"} />
             </StatGrid>
+            {d.total_risk && (
+              <Panel title="Total risk limit (all SPARKZ trades together)" right={d.total_risk.percent ? `${num(d.total_risk.percent, 1)}% of the MT5 equity` : "off"}>
+                {!d.total_risk.percent ? <Empty>Off (TOTAL_RISK_PERCENT=off).</Empty> : (
+                  <div className="grid gap-2">
+                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                      <span className="text-2xl">{num(d.total_risk.open_risk, 2)} <span className="text-base text-base-muted">of {d.total_risk.cap != null ? num(d.total_risk.cap, 2) : "—"} {d.summary?.currency}</span></span>
+                      <span className="text-sm text-base-muted">could be lost now if every open trade hit its stop loss</span>
+                    </div>
+                    <div className="h-2 bg-base-tint"><div className={`h-2 ${(d.total_risk.used_pct ?? 0) >= 90 ? "bg-accent-down" : "bg-accent-up"}`} style={{ width: `${Math.min(100, d.total_risk.used_pct ?? 0)}%` }} /></div>
+                    <div className="text-xs text-base-muted">{(d.total_risk.items ?? []).map((i: Dict) => `${i.symbol} ${i.side} ${num(i.risk, 2)} (${i.source})`).join(" · ") || "no open trade"}. A new trade that would go above the limit is not placed; closing is never blocked.</div>
+                  </div>
+                )}
+              </Panel>
+            )}
+
             <div className="flex flex-wrap items-center gap-3 text-xs text-base-muted">
               <Button kind="ghost" onClick={scan} disabled={busy}>Scan now</Button>
               <span>Last scan {d.last_scan ? when(d.last_scan) : "—"} · Telegram buttons {d.telegram ? (d.telegram.buttons ? "on" : "off") : "not set up"}

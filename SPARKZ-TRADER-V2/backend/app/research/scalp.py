@@ -46,6 +46,8 @@ class ScalpParams:
     session: tuple[int, int] = (7, 20)
     spread: float = 0.54
     slippage: float = 0.05
+    spread_pct: float = 0.0         # costs that grow with the price (crypto, indices, oil): share of the entry price,
+    slippage_pct: float = 0.0       # added to the fixed spread / slippage above
     risk_usd: float = 100.0
     equity: float = 10_000.0
 
@@ -102,7 +104,6 @@ def simulate(m1: pd.DataFrame, sig: pd.DataFrame, p: ScalpParams, one_at_a_time:
     Output rows keep the signal's row label in column `signal`."""
     ts = pd.to_datetime(m1["timestamp"], utc=True).to_numpy()
     o, h, l, c = (m1[k].to_numpy(float) for k in ("open", "high", "low", "close"))
-    half, slip = p.spread / 2, p.slippage
     hold = np.timedelta64(p.max_hold_min, "m")
     rows, busy_until = [], -1
     entry_idx = np.searchsorted(ts, pd.to_datetime(sig["time"], utc=True).to_numpy(), side="left")
@@ -110,9 +111,11 @@ def simulate(m1: pd.DataFrame, sig: pd.DataFrame, p: ScalpParams, one_at_a_time:
         if k0 >= len(ts) or (one_at_a_time and k0 <= busy_until):
             continue
         d = int(s["dir"])
+        spread = p.spread + p.spread_pct * o[k0]
+        half, slip = spread / 2, p.slippage + p.slippage_pct * o[k0]
         entry = o[k0] + d * (half + slip)
         risk = (entry - s["stop"]) * d
-        if not (p.min_risk_spreads * p.spread <= risk <= p.max_risk):
+        if not (p.min_risk_spreads * spread <= risk <= p.max_risk):
             continue
         stop, target = s["stop"], entry + d * p.rr * risk
         exit_px, reason, ambiguous, k = None, "", False, k0
@@ -139,7 +142,7 @@ def simulate(m1: pd.DataFrame, sig: pd.DataFrame, p: ScalpParams, one_at_a_time:
         if exit_px is None:
             exit_px, reason = c[k] - d * half - d * slip, "END_OF_DATA"
         r = (exit_px - entry) * d / risk
-        cost = p.spread + slip * (1 + (reason not in ("TARGET", "TARGET_GAP")))
+        cost = spread + slip * (1 + (reason not in ("TARGET", "TARGET_GAP")))
         rows.append({"signal": label, "entry_time": pd.Timestamp(ts[k0]), "exit_time": pd.Timestamp(ts[k]), "dir": d,
                      "entry": entry, "stop": stop, "target": target, "exit": exit_px, "risk": risk,
                      "r": r, "gross_r": r + cost / risk, "pnl_usd": r * p.risk_usd, "reason": reason,
