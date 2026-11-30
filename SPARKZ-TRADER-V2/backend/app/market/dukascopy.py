@@ -32,8 +32,13 @@ import pandas as pd
 from app.market.providers.base import ProviderError
 
 FEED = "https://datafeed.dukascopy.com/datafeed"
-DECIMAL_FACTOR = {"XAUUSD": 1000, "EURUSD": 100_000, "GBPUSD": 100_000, "USDJPY": 1000}
-PLAUSIBLE = {"XAUUSD": (500, 20_000), "EURUSD": (0.5, 2.5), "GBPUSD": (0.5, 3.0), "USDJPY": (50, 300)}
+DECIMAL_FACTOR = {"XAUUSD": 1000, "EURUSD": 100_000, "GBPUSD": 100_000, "USDJPY": 1000,
+                  # measured against Yahoo prices for October 2026 (raw / factor = price)
+                  "BTCUSD": 10, "ETHUSD": 10, "LIGHTCMDUSD": 1000, "EURJPY": 1000, "GBPJPY": 1000,
+                  "USA500IDXUSD": 1000, "USATECHIDXUSD": 1000}
+PLAUSIBLE = {"XAUUSD": (500, 20_000), "EURUSD": (0.5, 2.5), "GBPUSD": (0.5, 3.0), "USDJPY": (50, 300),
+             "BTCUSD": (100, 1_000_000), "ETHUSD": (5, 100_000), "LIGHTCMDUSD": (1, 500), "EURJPY": (80, 300),
+             "GBPJPY": (100, 350), "USA500IDXUSD": (500, 30_000), "USATECHIDXUSD": (1_000, 150_000)}
 RECORD = struct.Struct(">IIIIIf")
 COLUMNS = ["timestamp", "open", "high", "low", "close", "volume"]
 

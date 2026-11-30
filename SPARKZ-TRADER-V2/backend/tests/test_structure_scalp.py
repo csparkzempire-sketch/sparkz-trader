@@ -119,3 +119,16 @@ def test_signals_on_random_walk_respect_session_and_bias():
         assert len(sig) and ((hours >= 7) & (hours < 20)).all()
     with pytest.raises(ValueError):
         scalp.signals(m1, ScalpParams(variant="nope"))
+
+
+def test_percent_costs_equal_fixed_costs_at_the_same_price():
+    import pandas as pd
+    from app.research.scalp import ScalpParams, simulate
+    t = pd.date_range("2026-01-05 08:00", periods=300, freq="1min", tz="UTC")
+    px = 2000.0 + pd.Series(range(300), dtype=float) * 0.1
+    m1 = pd.DataFrame({"timestamp": t, "open": px, "high": px + 0.3, "low": px - 0.3, "close": px, "volume": 1.0})
+    sig = pd.DataFrame({"time": [t[10]], "dir": [1], "stop": [1995.0]})
+    fixed = simulate(m1, sig, ScalpParams(spread=0.4, slippage=0.1, max_risk=100, max_hold_min=60))
+    pct = simulate(m1, sig, ScalpParams(spread=0.0, slippage=0.0, spread_pct=0.4 / px[10], slippage_pct=0.1 / px[10],
+                                         max_risk=100, max_hold_min=60))
+    assert len(fixed) == 1 and fixed["r"].iloc[0] == pytest.approx(pct["r"].iloc[0])
