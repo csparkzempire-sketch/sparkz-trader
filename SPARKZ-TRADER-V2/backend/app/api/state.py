@@ -25,6 +25,7 @@ class AppState:
         self.approvals = None          # app.approvals.manager.ApprovalManager
         self.approval_bot = None       # app.approvals.telegram_bot.TelegramApprovals
         self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
+        self.weekly = None             # app.weekly_report.WeeklyReport
 
     def build(self, preset: str | None = None, overrides: dict | None = None) -> None:
         self.settings = load_settings(preset or os.getenv("SPARKZ_PRESET") or None, overrides=overrides)
@@ -56,6 +57,32 @@ class AppState:
         self.approvals.portfolio = self.portfolio
         if live:
             r.robot.executor.portfolio_check = self.portfolio.check_robot_intent
+        self._build_weekly()
+
+    def _build_weekly(self) -> None:
+        from app.utils.alerts import telegram_sender
+        from app.weekly_report import WeeklyReport
+
+        if self.weekly is not None:
+            self.weekly.stop()
+        token, chat = os.getenv("TELEGRAM_BOT_TOKEN", "").strip(), os.getenv("TELEGRAM_CHAT_ID", "").strip()
+
+        def send(text: str) -> None:
+            if not token or not chat:
+                raise RuntimeError("Telegram is not set up (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)")
+            telegram_sender(token, chat)(text)
+
+        def collect():
+            from app.api.trades import trades
+            r = self.runner
+            try:
+                t = trades(mode=r.s.execution.mode)
+            except Exception:
+                t = None
+            a = self.approvals.snapshot() if self.approvals is not None else None
+            risk = self.portfolio.snapshot() if self.portfolio is not None else None
+            return t, a, risk, r.s.market.timeframe
+        self.weekly = WeeklyReport(collect, send)
 
     async def start_loop(self) -> None:
         if self.runner and (self.task is None or self.task.done()):
@@ -64,12 +91,16 @@ class AppState:
             self.approvals.start()
             if self.approval_bot is not None:
                 self.approval_bot.start()
+        if self.weekly is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
+            self.weekly.start()
 
     async def stop_loop(self) -> None:
         if self.approvals is not None:
             self.approvals.stop()
         if self.approval_bot is not None:
             self.approval_bot.stop()
+        if self.weekly is not None:
+            self.weekly.stop()
         if self.runner:
             self.runner.stop_loop()
         if self.task:

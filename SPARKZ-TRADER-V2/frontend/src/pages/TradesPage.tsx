@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { EquityChart } from "../charts/Charts";
 import { money, num, pct, signedMoney, tone, when } from "../components/format";
-import { Empty, ErrorBox, Page, PageHeader, Panel, StatCard, StatGrid, Table } from "../components/ui";
-import { Dict, get } from "../services/api";
+import { Button, Empty, ErrorBox, Page, PageHeader, Panel, StatCard, StatGrid, Table } from "../components/ui";
+import { Dict, get, post } from "../services/api";
 
 const MODES: [string, string][] = [["MT5_DEMO", "MT5 demo"], ["MT5_LIVE", "MT5 real"], ["SIMULATION", "Paper simulation"]];
 const REASONS: Record<string, string> = { TARGET: "take profit", LOSS_LIMIT: "loss limit", BROKER_CLOSED: "closed in MT5",
@@ -84,10 +84,29 @@ export default function TradesPage() {
                   <span className={t.running_total >= 0 ? "text-accent-up" : "text-accent-down"}>{signedMoney(t.running_total)}</span>])}
                 empty="No closed SPARKZ trades on this account yet. The daily robot trades about twice a month." />
             </Panel>
+            <WeeklyReportPanel />
             <p className="text-xs text-base-muted">Results are the robot's own record of each SPARKZ trade. The MT5 balance also moves with anything else on the account, such as manual trades, deposits or swap.</p>
           </>
         )}
       </Page>
     </>
+  );
+}
+
+function WeeklyReportPanel() {
+  const [w, setW] = useState<Dict | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const preview = async () => { setBusy(true); try { setW(await get("/api/weekly-report")); setMsg(null); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const send = async () => { setBusy(true); try { await post("/api/weekly-report/send"); setMsg("Sent to your Telegram."); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return (
+    <Panel title="Weekly report on Telegram" right={w ? `${w.enabled ? `every ${w.when}` : "off (WEEKLY_REPORT=off)"}${w.last_sent ? ` · last sent ${when(w.last_sent)}` : ""}` : "every Sunday 18:00 UTC"}>
+      <div className="flex flex-wrap gap-2">
+        <Button kind="ghost" onClick={preview} disabled={busy}>Preview</Button>
+        <Button kind="ghost" onClick={send} disabled={busy}>Send it now</Button>
+      </div>
+      {msg && <p className="text-sm mt-2 text-base-muted">{msg}</p>}
+      {w?.text && <pre className="mt-3 text-xs whitespace-pre-wrap bg-base-tint p-3 max-h-96 overflow-auto">{w.text}</pre>}
+    </Panel>
   );
 }
