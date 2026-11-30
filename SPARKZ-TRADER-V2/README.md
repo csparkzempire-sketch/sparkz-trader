@@ -221,6 +221,14 @@ Each market the bridge watches has a mode on the **Multi-market robot** page: **
 and you are told on Telegram). The gold robot's own market is Off here unless you switch it on (that could double
 the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE` sets new markets' mode.
 
+### Weekly report on Telegram
+
+Every Sunday at 18:00 UTC (`WEEKLY_REPORT_DAY`, `WEEKLY_REPORT_HOUR`; `WEEKLY_REPORT=off` disables it) one Telegram
+message sums up the week: the gold robot's and the multi-market robot's closed trades (count, wins, net), the
+markets and their modes, open trades, the MT5 balance and its change since the last report, the total risk now,
+and the gold robot against its history study. Preview it or send it now on the Trade history page. See
+`backend/app/weekly_report.py`.
+
 ### Total risk limit
 
 Before any new trade, of the gold robot or the multi-market robot, the server adds up what every open SPARKZ trade
