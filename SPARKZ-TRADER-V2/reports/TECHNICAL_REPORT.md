@@ -961,3 +961,46 @@ pips on EURUSD, and is not reported; the study now takes the slippage per market
 This is why trades on other markets are not automatic: `app/approvals` (the Trade approvals page) only
 PROPOSES them, and each one needs your approval. Crypto, indices, stocks and commodities other than gold are
 untested.
+
+
+## 24. The daily assistant on crypto, oil, yen crosses and US indices
+
+The study of sections 21 and 23 (daily robot, 1h/4h/1d candles from Dukascopy hourly candles, the plan's stop, 2R
+target, 20-day time stop, nothing tuned) on seven more markets. Prices were checked against Yahoo for the scale of
+each feed (`app/market/dukascopy.py`). Costs: EURJPY spread 1.8 pips + 0.3 slippage, GBPJPY 2.5 + 0.4; for markets
+whose price moved a lot the costs are a share of the price (`ScalpParams.spread_pct`): Bitcoin 0.03 % + 0.01 %,
+Ethereum 0.05 % + 0.01 %, S&P 500 and Nasdaq 0.01 % + 0.005 %. Dukascopy's own crypto spreads are wider (median
+about 0.2 % for Bitcoin and 0.27 % for Ethereum), so both were run again at 0.2 % / 0.3 %. Results:
+`reports/studies/assistant_<market>_1d.json` (`_highcost` for the second runs).
+
+| market | from | trades | win % | net R | gross R | t | worst drawdown | positive years | long / short R |
+|---|---|---|---|---|---|---|---|---|---|
+| Gold (section 21) | 2008– | 488 | 45.5 | +0.130 | +0.144 | 2.38 | -8.4 % | 14 / 18 | +0.203 / +0.045 |
+| Bitcoin | 2018– | 232 | 48.3 | +0.254 | +0.262 | 3.07 | -7.9 % | 8 / 9 | +0.354 / +0.142 |
+| Bitcoin, high costs (0.2 % spread) | 2018– | 232 | 45.7 | +0.163 | +0.204 | 2.02 | -8.3 % | 7 / 9 | +0.256 / +0.052 |
+| Ethereum | 2018– | 206 | 50.0 | +0.264 | +0.273 | 3.11 | -4.0 % | 7 / 8 | +0.379 / +0.128 |
+| Ethereum, high costs (0.3 % spread) | 2018– | 209 | 48.3 | +0.221 | +0.267 | 2.63 | -4.9 % | 7 / 8 | +0.341 / +0.083 |
+| EUR/USD (section 23) | 2008– | 521 | 40.9 | +0.053 | +0.069 | 0.98 | -17.3 % | 13 / 18 | +0.005 / +0.095 |
+| GBP/USD (section 23) | 2008– | 534 | 38.6 | -0.061 | -0.046 | -1.22 | -44.1 % | 6 / 18 | -0.054 / -0.068 |
+| USD/JPY (section 23) | 2008– | 527 | 41.2 | +0.006 | +0.028 | 0.11 | -32.3 % | 7 / 18 | +0.058 / -0.050 |
+| EUR/JPY | 2008– | 549 | 37.2 | -0.041 | -0.023 | -0.8 | -28.1 % | 8 / 18 | -0.045 / -0.038 |
+| GBP/JPY | 2008– | 529 | 39.3 | -0.020 | -0.001 | -0.39 | -29.1 % | 10 / 18 | +0.029 / -0.074 |
+| S&P 500 | 2013– | 365 | 41.1 | -0.047 | -0.035 | -0.78 | -24.8 % | 5 / 14 | +0.100 / -0.242 |
+| Nasdaq 100 | 2013– | 328 | 45.7 | +0.037 | +0.045 | 0.47 | -20.4 % | 10 / 14 | +0.180 / -0.184 |
+
+(Worst drawdown with every trade risking 100 USD on a 10,000 USD account; positive years counts years with 5+ trades.)
+
+Reading:
+
+- **Bitcoin and Ethereum are positive and clear the usual bar** (t 3.1 each), still positive with Dukascopy's wide
+  spreads (t 2.0 and 2.6), positive in most years (2022 was the losing year for both), and the SHORT trades are
+  positive too, so the result is not only the long rise of crypto. Most of it comes from support/resistance setups.
+- They are **not two independent confirmations**: Bitcoin and Ethereum move together. And with twelve markets
+  tested, one or two passing t = 2 by luck is expected; t ≈ 3 on both is less likely to be luck, not impossible.
+- **EUR/JPY, GBP/JPY, the S&P 500 and the Nasdaq show no edge**, like the dollar pairs (section 23).
+- **US oil**: not tested yet; its download (2011 onwards) stopped at the session's time limit at early 2019.
+
+What this supports: crypto daily (Bitcoin, Ethereum) next to gold daily as the markets worth forward-testing; the
+currency pairs and US indices not traded automatically. Forward-testing on demo is still the next step for all
+of them: the history studies were chosen after gold's result, and live costs (crypto spreads, weekend gaps,
+swap) can differ from these assumptions.
