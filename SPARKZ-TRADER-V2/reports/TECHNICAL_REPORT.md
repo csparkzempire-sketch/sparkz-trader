@@ -998,7 +998,8 @@ Reading:
 - They are **not two independent confirmations**: Bitcoin and Ethereum move together. And with twelve markets
   tested, one or two passing t = 2 by luck is expected; t ≈ 3 on both is less likely to be luck, not impossible.
 - **EUR/JPY, GBP/JPY, the S&P 500 and the Nasdaq show no edge**, like the dollar pairs (section 23).
-- **US oil**: not tested yet; its download (2011 onwards) stopped at the session's time limit at early 2019.
+- **US oil (WTI)**, 2012–2026 at a 0.04 % spread + 0.01 % slippage: 410 trades, 42.0 % won, +0.026 R (gross
+  +0.043 R), t 0.43, worst drawdown −25.9 %, 11 of 15 years positive: no edge (`assistant_lightcmdusd_1d.json`).
 
 What this supports: crypto daily (Bitcoin, Ethereum) next to gold daily as the markets worth forward-testing; the
 currency pairs and US indices not traded automatically. Forward-testing on demo is still the next step for all
