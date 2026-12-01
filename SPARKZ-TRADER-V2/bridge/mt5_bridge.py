@@ -333,6 +333,8 @@ def parse_args(argv=None, environ=os.environ) -> argparse.Namespace:
                     help="largest lot size for a trade you approve on the dashboard (default 0.1)")
     ap.add_argument("--max-tick-age", type=float, default=float(env("BRIDGE_MAX_TICK_AGE") or 60.0),
                     help="no new trade when the latest MT5 price is older than this many seconds (default 60)")
+    ap.add_argument("--max-scalp-lots", type=float, default=float(env("BRIDGE_MAX_SCALP_LOTS") or 1.28),
+                    help="largest lot size of one scalper trade (demo only; default 1.28)")
     ap.add_argument("--done-file", default=DONE_FILE, help="where handled order ids are kept (never sent twice)")
     ap.add_argument("--live", "--allow-real-account", dest="allow_real_account", action="store_true",
                     help="with --trade: also allow a REAL account (typed confirmation)")
@@ -362,7 +364,8 @@ def main(argv=None, environ=os.environ) -> None:
             from mt5_trader import Trader
             trader = Trader(mt5, a.symbol, a.server, token, http_post, allow_real=a.allow_real_account,
                             max_lots=a.max_lots, max_approval_lots=a.max_approval_lots,
-                            max_tick_age=a.max_tick_age, done_path=a.done_file)
+                            max_tick_age=a.max_tick_age, done_path=a.done_file,
+                            max_scalp_lots=a.max_scalp_lots)
             os.makedirs(os.path.dirname(a.done_file) or ".", exist_ok=True)
         Bridge(mt5, a.symbol, a.as_symbol, a.server, token, a.utc_offset, a.history, a.interval,
                trader=trader, watch=[w.strip() for w in a.watch.split(",") if w.strip()], mt5_path=a.mt5_path).run()

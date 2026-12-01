@@ -99,6 +99,8 @@ class AccountIn(BaseModel):
     leverage: int = 0
     positions: list[PositionIn] = Field(default_factory=list, max_length=200)    # SPARKZ positions only
     approved_positions: list[ApprovedPositionIn] = Field(default_factory=list, max_length=200)
+    scalp_positions: list[ApprovedPositionIn] = Field(default_factory=list, max_length=200)   # the scalper (demo)
+    scalp_closed: dict[str, float] = Field(default_factory=dict)        # closed scalper position -> profit
     features: list[str] = Field(default_factory=list, max_length=20)     # what this bridge version can do
     server: str = Field(default="", max_length=64)                       # broker server name (no login)
     company: str = Field(default="", max_length=64)

@@ -28,6 +28,7 @@ class AppState:
         self.weekly = None             # app.weekly_report.WeeklyReport
         self.news = None               # app.market.news.NewsFilter
         self.control = None            # app.control.TradingPause (one pause switch for both robots)
+        self.scalper = None            # app.scalper.robot.ScalpRobot (demo only)
 
     def build(self, preset: str | None = None, overrides: dict | None = None) -> None:
         self.settings = load_settings(preset or os.getenv("SPARKZ_PRESET") or None, overrides=overrides)
@@ -64,15 +65,22 @@ class AppState:
         self.approvals.news = self.news
         if live:
             r.robot.executor.news_check = self.news.check
+        from app.scalper.robot import ScalpConfig, ScalpRobot
+        if self.scalper is not None:
+            self.scalper.stop_loop()
+        self.scalper = ScalpRobot(ScalpConfig.from_env(), executor_fn=lambda: r.robot.executor if live else None,
+                                  notify=self.approval_bot)
+        self.scalper.news = self.news
         self._build_weekly()
         from app.control import TradingPause
         self.control = TradingPause(lambda: self.runner.robot if self.runner else None, lambda: self.approvals,
-                                    lock_fn=lambda: self.runner.lock)
+                                    lock_fn=lambda: self.runner.lock, scalper_fn=lambda: self.scalper)
         self.control.apply_saved()
         if self.approval_bot is not None:
             self.approval_bot.control = self.control
             self.approval_bot.status_fn = self.status_text
             self.approval_bot.link_fn = phone_link
+            self.approval_bot.scalper = self.scalper
 
     def status_text(self) -> str:
         """The /status answer on Telegram."""
@@ -101,6 +109,13 @@ class AppState:
                          f"waiting for approval, {len(act)} open")
             for p in act[:6]:
                 lines.append(f"  #{p['id']} {p['side']} {p['symbol']}: {p.get('profit') if p.get('profit') is not None else '-'}")
+        if self.scalper is not None and self.scalper.cfg.enabled:
+            sc = self.scalper.snapshot()
+            c = sc.get("cycle")
+            lines.append(f"Scalper (demo): {'ON' if sc['running'] else 'off'}; {sc['status']}; next lot {sc['next_lot']:g}; "
+                         f"{sc['summary']['cycles']} cycles, net {sc['summary']['net_profit']:+.2f}")
+            if c:
+                lines.append(f"  cycle #{c['id']} {c['side']}: {len(c.get('legs') or [])} trades, floating {c.get('floating')}")
         if self.portfolio is not None:
             t = self.portfolio.snapshot()
             if t.get("cap"):
@@ -141,6 +156,8 @@ class AppState:
                 self.approval_bot.start()
         if self.weekly is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             self.weekly.start()
+        if self.scalper is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
+            self.scalper.start_loop()
 
     async def stop_loop(self) -> None:
         if self.approvals is not None:
@@ -149,6 +166,8 @@ class AppState:
             self.approval_bot.stop()
         if self.weekly is not None:
             self.weekly.stop()
+        if self.scalper is not None:
+            self.scalper.stop_loop()
         if self.runner:
             self.runner.stop_loop()
         if self.task:

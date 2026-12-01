@@ -3,7 +3,8 @@ One pause switch for all of SPARKZ: Telegram /pause (or its button), the dashboa
 POST /api/control/pause.
 
 Paused: the gold robot makes no new trade (its emergency stop: pending orders cancelled, open trades kept) and the
-multi-market robot neither proposes nor places trades. Open trades keep their stop loss and take profit in MT5;
+multi-market robot neither proposes nor places trades, and the
+scalper (demo) opens no new cycle. Open trades keep their stop loss and take profit in MT5;
 closing is never blocked. The pause is saved (data/paused.json), so SPARKZ stays paused after a restart until you
 resume it.
 """
@@ -21,8 +22,9 @@ PREFIX = "paused"
 
 
 class TradingPause:
-    def __init__(self, robot_fn, approvals_fn, lock_fn=None, path: Path | None = DATA_DIR / "paused.json"):
-        self.robot_fn, self.approvals_fn = robot_fn, approvals_fn
+    def __init__(self, robot_fn, approvals_fn, lock_fn=None, path: Path | None = DATA_DIR / "paused.json",
+                 scalper_fn=lambda: None):
+        self.robot_fn, self.approvals_fn, self.scalper_fn = robot_fn, approvals_fn, scalper_fn
         self.lock_fn = lock_fn or (lambda: threading.RLock())
         self.path = path
         self.state = {"paused": False, "since": None, "by": None}
@@ -48,6 +50,9 @@ class TradingPause:
         r, m = self.robot_fn(), self.approvals_fn()
         if m is not None:
             m.paused = self.paused
+        sc = self.scalper_fn()
+        if sc is not None:
+            sc.paused = self.paused
         if r is None:
             return
         with self.lock_fn():

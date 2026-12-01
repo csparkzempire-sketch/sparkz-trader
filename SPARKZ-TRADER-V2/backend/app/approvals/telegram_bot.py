@@ -7,7 +7,8 @@ polling); nothing else may poll the same bot. The token appears only in request 
 APPROVAL_TELEGRAM_BUTTONS=off sends the proposals without buttons.
 
 Commands (only from that chat): /pause stops all new trades (both robots; open trades keep their stop loss and take
-profit in MT5), /resume, /status, /link (the phone dashboard address), /menu (buttons for all of these).
+profit in MT5), /resume, /status, /link (the phone dashboard address), /menu (buttons for all of these),
+/scalp_start and /scalp_stop (the demo scalping robot).
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ class TelegramApprovals:
         self.control = None                       # app.control.TradingPause
         self.status_fn = None                     # () -> status text
         self.link_fn = None                       # () -> phone dashboard address or None
+        self.scalper = None                       # app.scalper.robot.ScalpRobot (demo)
         self.offset = 0
         self.errors = 0
         self.last_error: str | None = None
@@ -83,7 +85,9 @@ class TelegramApprovals:
     MENU = {"inline_keyboard": [[{"text": "⏸ Pause all trading", "callback_data": "cmd:pause"},
                                  {"text": "▶️ Resume", "callback_data": "cmd:resume"}],
                                 [{"text": "📊 Status", "callback_data": "cmd:status"},
-                                 {"text": "📱 Dashboard link", "callback_data": "cmd:link"}]]}
+                                 {"text": "📱 Dashboard link", "callback_data": "cmd:link"}],
+                                [{"text": "⚡ Scalper start (demo)", "callback_data": "cmd:scalp_start"},
+                                 {"text": "⏹ Scalper stop", "callback_data": "cmd:scalp_stop"}]]}
 
     def command(self, name: str) -> str:
         """pause / resume / status / link / menu / help -> the answer text."""
@@ -98,6 +102,13 @@ class TelegramApprovals:
                 return "Resume is not available."
             self.control.resume(by="Telegram")
             return "▶️ Trading RESUMED: both robots may open new trades again."
+        if name in ("scalp_start", "scalp_stop"):
+            if self.scalper is None or not self.scalper.cfg.enabled:
+                return "The scalper is off (SCALPER=off)."
+            snap = self.scalper.start() if name == "scalp_start" else self.scalper.stop()
+            why = f"\nNot trading yet: {snap['problem']}" if snap.get("problem") and name == "scalp_start" else ""
+            return (f"⚡ Scalper (DEMO) {'STARTED' if name == 'scalp_start' else 'STOPPED'}; next lot "
+                    f"{snap['next_lot']:g}.{why}")
         if name == "status":
             return self.status_fn() if self.status_fn else "Status is not available."
         if name == "link":
@@ -105,7 +116,8 @@ class TelegramApprovals:
             return (f"📱 Your SPARKZ dashboard: {link}\n(it asks for your dashboard password)" if link else
                     "📱 Phone access is not running: start SPARKZ with PHONE_ACCESS on (SETUP_SPARKZ.bat).")
         return ("SPARKZ commands:\n/pause - stop all new trades\n/resume - allow new trades again\n/status - robots, "
-                "open trades, risk\n/link - the dashboard on your phone\n/menu - buttons")
+                "open trades, risk\n/link - the dashboard on your phone\n/scalp_start, /scalp_stop - the demo scalper\n"
+                "/menu - buttons")
 
     def handle(self, update: dict) -> str | None:
         """One update from getUpdates. Returns what was done (for tests and the log)."""
