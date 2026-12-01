@@ -104,6 +104,16 @@ export default function ApprovalsPage() {
               </Panel>
             )}
 
+            {d.news && (
+              <Panel title="News filter" right={d.news.enabled ? `no new trade ${d.news.minutes_before} min before to ${d.news.minutes_after} min after ${(d.news.impacts ?? []).join("/").toLowerCase()}-impact news` : "off (NEWS_FILTER=off)"}>
+                {d.news.error ? <p className="text-sm text-accent-warn">{d.news.error}</p> : null}
+                {!(d.news.upcoming ?? []).length ? <Empty>{d.news.enabled ? "No high-impact news for your markets' currencies in the next 48 hours." : "Off."}</Empty> : (
+                  <Table head={["When (your time)", "Currency", "Event", "Impact"]} align={["l", "l", "l", "l"]}
+                    rows={d.news.upcoming.map((e: Dict) => [new Date(e.time).toLocaleString([], { weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }), e.currency, e.title, e.impact])} />
+                )}
+              </Panel>
+            )}
+
             <div className="flex flex-wrap items-center gap-3 text-xs text-base-muted">
               <Button kind="ghost" onClick={scan} disabled={busy}>Scan now</Button>
               <span>Last scan {d.last_scan ? when(d.last_scan) : "—"} · Telegram buttons {d.telegram ? (d.telegram.buttons ? "on" : "off") : "not set up"}
