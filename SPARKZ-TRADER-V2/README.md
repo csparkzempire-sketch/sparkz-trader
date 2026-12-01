@@ -221,6 +221,16 @@ Each market the bridge watches has a mode on the **Multi-market robot** page: **
 and you are told on Telegram). The gold robot's own market is Off here unless you switch it on (that could double
 the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE` sets new markets' mode.
 
+### News filter
+
+No NEW trade, of the gold robot or the multi-market robot, from `NEWS_MINUTES_BEFORE` (30) minutes before to
+`NEWS_MINUTES_AFTER` (30) after high-impact news for the currencies the market depends on (a pair's two currencies;
+gold, oil, crypto and US indices: USD). Calendar: the free Forex Factory weekly export, read at most hourly. If it
+cannot be read the filter blocks nothing and says so. In Automatic mode a blocked proposal waits and is placed after
+the news if it is still valid. Closing is never blocked. Upcoming events are listed on the Multi-market robot page.
+The daily robots decide at the daily close, which rarely falls on news, so the filter seldom acts. See
+`backend/app/market/news.py`.
+
 ### Weekly report on Telegram
 
 Every Sunday at 18:00 UTC (`WEEKLY_REPORT_DAY`, `WEEKLY_REPORT_HOUR`; `WEEKLY_REPORT=off` disables it) one Telegram
@@ -266,6 +276,13 @@ bridge with `--trade`. Settings: `APPROVALS`, `APPROVAL_TF`, `APPROVAL_RISK`, `A
 
 Evidence: the daily assistant is positive on gold (not yet proven) and shows no edge on EURUSD, GBPUSD or USDJPY
 (technical report, section 23); other markets are untested. That is why these trades need your approval.
+
+### 24/7 on a Windows VPS
+
+`VPS_GUIDE.md`: rent a Windows VPS, install MT5 / Python / Node.js, copy SPARKZ with your `.env` and `data`, set
+`BRIDGE_MT5_PATH` (SETUP_SPARKZ.bat) so the bridge opens MT5 itself, run `AUTOSTART_SPARKZ.bat` (a Startup shortcut
+to START_SPARKZ.bat; double-click again to remove it) and Windows auto-logon, so it all comes back after a restart.
+Only one SPARKZ per MT5 account.
 
 ### One-click start on Windows
 

@@ -116,6 +116,7 @@ class ApprovalManager:
         self._stop = False
         self._thread: threading.Thread | None = None
         self.portfolio = None                     # app.risk.portfolio.PortfolioRisk: the total risk limit
+        self.news = None                          # app.market.news.NewsFilter
         self._load()
 
     # ------------------------------------------------------------------ persistence
@@ -256,6 +257,15 @@ class ApprovalManager:
             self._tell(f"🤖 #{p['id']} automatic {p['side']} {p['symbol']} ({p['timeframe']}): sent to MT5 at about "
                        f"{p.get('approved_price')}, SL {p['stop']}, TP {p['target']}, confidence {p.get('confidence_pct')}%")
         except ApprovalError as e:
+            if str(e).startswith("news filter") and p["status"] == "PENDING":
+                with self.lock:                       # waits for the news to pass, then tries again (tick)
+                    if not p.get("news_wait"):
+                        p["news_wait"] = True
+                        self._set(p, "PENDING", f"automatic mode waits: {e}")
+                        self._save()
+                        self._tell(f"🤖 #{p['id']} automatic {p['side']} {p['symbol']} waits for the news: {e}")
+                p["retry_at"] = self.clock() + 60
+                return
             with self.lock:
                 if p["status"] == "PENDING":
                     self._set(p, "FAILED", f"automatic mode did not place it: {e}")
@@ -290,6 +300,10 @@ class ApprovalManager:
             busy = sum(q["status"] in ("SENT", "OPEN", "CLOSING") for q in self.proposals.values())
             if busy >= self.cfg.max_open:
                 raise ApprovalError(f"{busy} approved trades are already open (limit {self.cfg.max_open}, APPROVAL_MAX_OPEN)")
+            if self.news is not None:
+                why = self.news.check(p["symbol"])
+                if why:
+                    raise ApprovalError(why)
             if self.portfolio is not None:
                 why = self.portfolio.check(float(p.get("risk_per_trade") or self.cfg.risk), f"#{pid} {p['side']} {p['symbol']}")
                 if why:
@@ -393,8 +407,12 @@ class ApprovalManager:
                     self._set(p, "EXPIRED", "not approved in time")
                     changed = True
             changed |= self._follow_positions()
+            retry = [p for p in self.proposals.values() if p["status"] == "PENDING" and p.get("news_wait")
+                     and self.mode(p["symbol"]) == "auto" and now >= p.get("retry_at", 0)]
             if changed:
                 self._save()
+        for p in retry:                                   # outside the lock: approve() takes it again
+            self._auto(p)
 
     def _follow_positions(self) -> bool:
         acc = self.book.account_report()
@@ -432,6 +450,9 @@ class ApprovalManager:
 
     # ------------------------------------------------------------------ views
     def snapshot(self) -> dict:
+        news = None                               # read outside the lock: the calendar may take seconds to load
+        if self.news is not None:
+            news = {**self.news.status(), "upcoming": self.news.upcoming(self.markets() + [self.robot_symbol])}
         with self.lock:
             ps = sorted(self.proposals.values(), key=lambda p: p["id"], reverse=True)
             ex = self.executor_fn()
@@ -441,6 +462,7 @@ class ApprovalManager:
             watched = self.watch.symbols()
             return {"config": self.cfg.__dict__, "markets": self.markets(), "robot_symbol": self.robot_symbol,
                     "total_risk": None if self.portfolio is None else self.portfolio.snapshot(),
+                    "news": news,
                     "market_modes": [{"symbol": w["symbol"], "broker_symbol": w["broker_symbol"], "mode": self.mode(w["symbol"]),
                                       "robot_market": w["symbol"] == self.robot_symbol,
                                       "age_seconds": w.get("age_seconds")} for w in watched],

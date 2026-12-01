@@ -60,6 +60,7 @@ Write-Host "  forex EURUSDm,GBPUSDm,USDJPYm  crypto BTCUSDm,ETHUSDm  indices UST
 $watch = Ask "Markets (comma separated, no spaces)" "BRIDGE_WATCH" "EURUSDm,GBPUSDm,USDJPYm"
 $risk = Ask "Risk per trade you approve, in your account currency (lost if the stop loss is hit)" "APPROVAL_RISK" "10"
 $total = Ask "Total risk limit: the most all open trades together may lose at their stop losses, in % of equity" "TOTAL_RISK_PERCENT" "3"
+$mt5path = Ask "Full path of MT5's terminal64.exe, so SPARKZ can open MT5 itself (Enter = you open MT5)" "BRIDGE_MT5_PATH" ""
 $tgToken = Ask "Telegram bot token from @BotFather" "TELEGRAM_BOT_TOKEN" "" -Secret
 $tgChat = Ask "Telegram chat id (a number; Enter = skip)" "TELEGRAM_CHAT_ID" ""
 
@@ -74,7 +75,7 @@ if (-not $token) {
 function Q([string]$v) { if ($v.Contains('"')) { return "'" + $v + "'" } return '"' + $v + '"' }
 $managed = @("MARKET_DATA_PROVIDER", "EXECUTION_MODE", "SPARKZ_PRESET", "SPARKZ_BRIDGE_TOKEN", "TELEGRAM_BOT_TOKEN",
              "TELEGRAM_CHAT_ID", "BRIDGE_SYMBOL", "BRIDGE_WATCH", "BRIDGE_SERVER", "BRIDGE_TRADE", "_MODE",
-             "APPROVAL_RISK", "TOTAL_RISK_PERCENT")
+             "APPROVAL_RISK", "TOTAL_RISK_PERCENT", "BRIDGE_MT5_PATH")
 $lines = @(
     "# SPARKZ TRADER V2 settings, written by setup_sparkz.ps1. Private: never share or upload this file.",
     "MARKET_DATA_PROVIDER=BRIDGE",
@@ -88,6 +89,7 @@ $lines = @(
     "APPROVAL_RISK=$risk",
     "TOTAL_RISK_PERCENT=$total"
 )
+if ($mt5path) { $lines += "BRIDGE_MT5_PATH=" + (Q $mt5path.Trim([char]34)) }
 if ($tgToken) { $lines += "TELEGRAM_BOT_TOKEN=$(Q $tgToken)" }
 if ($tgChat) { $lines += "TELEGRAM_CHAT_ID=$(Q $tgChat)" }
 foreach ($k in $old.Keys) {                       # anything else you added by hand stays

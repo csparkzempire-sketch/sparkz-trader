@@ -26,6 +26,7 @@ class AppState:
         self.approval_bot = None       # app.approvals.telegram_bot.TelegramApprovals
         self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
         self.weekly = None             # app.weekly_report.WeeklyReport
+        self.news = None               # app.market.news.NewsFilter
 
     def build(self, preset: str | None = None, overrides: dict | None = None) -> None:
         self.settings = load_settings(preset or os.getenv("SPARKZ_PRESET") or None, overrides=overrides)
@@ -57,6 +58,11 @@ class AppState:
         self.approvals.portfolio = self.portfolio
         if live:
             r.robot.executor.portfolio_check = self.portfolio.check_robot_intent
+        from app.market.news import NewsFilter
+        self.news = NewsFilter()
+        self.approvals.news = self.news
+        if live:
+            r.robot.executor.news_check = self.news.check
         self._build_weekly()
 
     def _build_weekly(self) -> None:

@@ -94,7 +94,7 @@ def http_post(url: str, token: str, payload: dict) -> dict:
 class Bridge:
     def __init__(self, mt5, symbol: str, as_symbol: str, server: str, token: str, utc_offset: float | None = None,
                  history: int = 20000, interval: float = 2.0, post=http_post, clock=time.time, sleep=time.sleep,
-                 log=print, trader=None, watch: list[str] | None = None):
+                 log=print, trader=None, watch: list[str] | None = None, mt5_path: str | None = None):
         self.mt5, self.symbol, self.as_symbol = mt5, symbol, as_symbol.upper()
         self.url = server.rstrip("/") + "/api/bridge/push"
         self.token, self.offset, self.history, self.interval = token, utc_offset, history, interval
@@ -103,6 +103,7 @@ class Bridge:
         self.point: float | None = None
         self.htf_sent: float | None = None
         self.trader = trader                 # mt5_trader.Trader when run with --trade
+        self.mt5_path = mt5_path             # terminal64.exe: MT5 is opened by the bridge if it is not running
         self.watch = list(dict.fromkeys([symbol] + [w for w in (watch or []) if w]))   # chart markets
         self.watch_url = server.rstrip("/") + "/api/bridge/watch"
         self.watch_sent: dict[str, bool] = {}            # symbol -> full history sent
@@ -112,7 +113,7 @@ class Bridge:
     def attach(self, tries: int = CONNECT_TRIES, wait: float = CONNECT_WAIT) -> None:
         """Attach to MT5, waiting while it starts up (IPC timeout, not logged in yet) instead of stopping."""
         for k in range(1, tries + 1):
-            if self.mt5.initialize():
+            if (self.mt5.initialize(path=self.mt5_path) if self.mt5_path else self.mt5.initialize()):
                 return
             err = self.mt5.last_error()
             if k == tries:
@@ -291,6 +292,8 @@ def parse_args(argv=None, environ=os.environ) -> argparse.Namespace:
     ap.add_argument("--watch", default=env("BRIDGE_WATCH") or "", help="more markets for the Chart page, e.g. EURUSDm,GBPUSDm,USDJPYm")
     ap.add_argument("--trade", action="store_true", default=_flag(env("BRIDGE_TRADE")),
                     help="execute the robot's orders (DEMO account only; .env BRIDGE_TRADE=true)")
+    ap.add_argument("--mt5-path", default=env("BRIDGE_MT5_PATH") or None,
+                    help="full path of terminal64.exe: the bridge opens MT5 itself (useful on a VPS after a reboot)")
     ap.add_argument("--max-lots", type=float, default=0.01)
     ap.add_argument("--max-approval-lots", type=float, default=float(env("BRIDGE_MAX_APPROVAL_LOTS") or 0.1),
                     help="largest lot size for a trade you approve on the dashboard (default 0.1)")
@@ -323,7 +326,7 @@ def main(argv=None, environ=os.environ) -> None:
             trader = Trader(mt5, a.symbol, a.server, token, http_post, allow_real=a.allow_real_account,
                             max_lots=a.max_lots, max_approval_lots=a.max_approval_lots)
         Bridge(mt5, a.symbol, a.as_symbol, a.server, token, a.utc_offset, a.history, a.interval,
-               trader=trader, watch=[w.strip() for w in a.watch.split(",") if w.strip()]).run()
+               trader=trader, watch=[w.strip() for w in a.watch.split(",") if w.strip()], mt5_path=a.mt5_path).run()
     except KeyboardInterrupt:
         pass
     finally:

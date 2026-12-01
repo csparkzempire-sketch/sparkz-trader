@@ -357,3 +357,15 @@ def test_bridge_waits_for_mt5_to_start_then_gives_a_clear_reason():
     b2 = mb.Bridge(Starting(fail=99), "XAUUSDm", "XAUUSD", "http://x", "t", sleep=lambda s: None, log=lambda s: None)
     with pytest.raises(RuntimeError, match="NOT as administrator"):
         b2.connect()
+
+
+def test_bridge_opens_mt5_from_its_path():
+    class WithPath(FakeMT5):
+        def initialize(self, path=None):
+            self.path = path
+            return True
+    m = WithPath(minutes=10)
+    mb.Bridge(m, "XAUUSDm", "XAUUSD", "http://x", "t", utc_offset=3.0, log=lambda s: None,
+              mt5_path=r"C:\Program Files\MetaTrader 5\terminal64.exe").connect()
+    assert m.path.endswith("terminal64.exe")
+    assert mb.parse_args([], {"BRIDGE_MT5_PATH": r"C:\MT5\terminal64.exe"}).mt5_path == r"C:\MT5\terminal64.exe"
