@@ -22,6 +22,7 @@ MetaTrader5 Python package works on Windows only).
                 or MT5_LIVE). --max-lots caps each order (default 0.01).
   --watch       more markets for the dashboard's Chart page, as your broker names them, e.g.
                 --watch EURUSDm,GBPUSDm,USDJPYm (the traded symbol is always included). Market data only.
+  --max-tick-age  with --trade: no new trade when the market's latest MT5 price is older than this (default 60 s)
   --live        with --trade: also allow a REAL account (asks you to type a confirmation; the server must run
                 EXECUTION_MODE=MT5_LIVE). Real money: every study of this robot lost money after costs.
 
@@ -48,6 +49,8 @@ WATCH_TF = {"5m": ("TIMEFRAME_M5", 2000), "15m": ("TIMEFRAME_M15", 1500), "1h": 
 WATCH_EVERY = 5              # seconds between chart updates (the latest candles of each watched market)
 WATCH_MIN = 120              # candles per timeframe before a market's history counts as loaded (MT5 downloads a
                              # newly selected symbol's history in the background: until then, ask again)
+RECONNECT_AFTER = 5          # failed loops in a row (about 10 s) before the bridge re-attaches to MT5
+DONE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "bridge_done_orders.json")
 WATCH_UPDATE = 3             # candles per timeframe in an update (the forming one and the last closed ones)
 
 
@@ -138,7 +141,32 @@ class Bridge:
             self.offset = detect_offset_hours(tick.time_msc / 1000.0, self.clock()) if tick else None
             if self.offset is None:
                 raise RuntimeError("cannot detect the broker's time offset (market closed?): pass --utc-offset")
+        if self.trader is not None:
+            self.trader.offset, self.trader.clock = self.offset, self.clock
         self.log(f"attached to MT5: {self.symbol} -> {self.as_symbol}, server time = UTC{self.offset:+g} h")
+
+    def healthy(self) -> bool:
+        """MT5 still answers (the terminal may have been closed or restarted)."""
+        try:
+            return self.mt5.terminal_info() is not None
+        except Exception:
+            return False
+
+    def reconnect(self) -> bool:
+        """Re-attach after MT5 was closed or lost its connection. False: not yet (tried again later)."""
+        try:
+            self.mt5.shutdown()
+        except Exception:
+            pass
+        try:
+            self.attach(tries=1)
+            if not self.mt5.symbol_select(self.symbol, True):
+                raise RuntimeError(f"symbol {self.symbol!r} not available")
+        except Exception as e:
+            self.log(f"MT5 reconnect failed: {e}; trying again")
+            return False
+        self.log("reconnected to MT5")
+        return True
 
     def _send(self, tick=None, bars=None) -> dict:
         body = {"symbol": self.as_symbol, "broker_symbol": self.symbol, "tick": tick, "bars_1m": bars or []}
@@ -237,12 +265,18 @@ class Bridge:
         if self.trader is not None:
             self.trader.check_account()
         self.send_history()
-        n = 0
+        n, fails = 0, 0
         while max_steps is None or n < max_steps:
             try:
+                if hasattr(self.mt5, "terminal_info") and not self.healthy():
+                    raise RuntimeError("MT5 is not answering (closed or restarting?)")
                 self.step()
+                fails = 0
             except Exception as e:                   # keep running through network or server hiccups
+                fails += 1
                 self.log(f"push failed: {e}")
+                if fails >= RECONNECT_AFTER and not self.healthy() and self.reconnect():
+                    fails = 0
             n += 1
             self.sleep(self.interval)
 
@@ -297,6 +331,9 @@ def parse_args(argv=None, environ=os.environ) -> argparse.Namespace:
     ap.add_argument("--max-lots", type=float, default=0.01)
     ap.add_argument("--max-approval-lots", type=float, default=float(env("BRIDGE_MAX_APPROVAL_LOTS") or 0.1),
                     help="largest lot size for a trade you approve on the dashboard (default 0.1)")
+    ap.add_argument("--max-tick-age", type=float, default=float(env("BRIDGE_MAX_TICK_AGE") or 60.0),
+                    help="no new trade when the latest MT5 price is older than this many seconds (default 60)")
+    ap.add_argument("--done-file", default=DONE_FILE, help="where handled order ids are kept (never sent twice)")
     ap.add_argument("--live", "--allow-real-account", dest="allow_real_account", action="store_true",
                     help="with --trade: also allow a REAL account (typed confirmation)")
     return ap.parse_args(argv)
@@ -324,7 +361,9 @@ def main(argv=None, environ=os.environ) -> None:
         if a.trade:
             from mt5_trader import Trader
             trader = Trader(mt5, a.symbol, a.server, token, http_post, allow_real=a.allow_real_account,
-                            max_lots=a.max_lots, max_approval_lots=a.max_approval_lots)
+                            max_lots=a.max_lots, max_approval_lots=a.max_approval_lots,
+                            max_tick_age=a.max_tick_age, done_path=a.done_file)
+            os.makedirs(os.path.dirname(a.done_file) or ".", exist_ok=True)
         Bridge(mt5, a.symbol, a.as_symbol, a.server, token, a.utc_offset, a.history, a.interval,
                trader=trader, watch=[w.strip() for w in a.watch.split(",") if w.strip()], mt5_path=a.mt5_path).run()
     except KeyboardInterrupt:

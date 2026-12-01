@@ -359,6 +359,26 @@ python bridge\mt5_bridge.py --symbol XAUUSDm --server http://127.0.0.1:8010 --tr
   positions) next to the robot's ledger.
 - Every study in `reports/` lost money after costs. Run demo first, and real money only with money you can lose.
 
+#### Checks before every new MT5 trade
+
+The server and the bridge check these separately. Either one can refuse a new trade; closing a trade is never blocked.
+- **Connection:** MT5 must be connected to the broker.
+- **Symbol:** the symbol must be open for new trades.
+- **Fresh price:** MT5's latest price must be under 60 s old (`BRIDGE_MAX_TICK_AGE`).
+- **Algo trading:** it must be on.
+- **Account:** the account type must be allowed (demo, or real only with MT5_LIVE plus `--live`).
+- **Daily loss stop:** it must not have been reached.
+- **MT5's own checks:** the bridge then runs `order_check` (margin, volume, stop levels) and `order_calc_profit` (the money lost at the stop loss, reported with each fill) before `order_send`.
+
+**Never sent twice:**
+- Every order has an id unique to the server run.
+- The bridge saves the ids it has handled in `data/bridge_done_orders.json` before sending, so a restart never repeats one.
+- An order whose position already exists in MT5 (same comment) is reported, not resent.
+
+**Reconnection:** if MT5 is closed or stops answering, the bridge re-attaches by itself.
+
+All checks at a glance: `GET /api/execution/checks`.
+
 ### Telegram alerts
 
 Set `TELEGRAM_BOT_TOKEN` (from @BotFather) and `TELEGRAM_CHAT_ID` before starting the server. You then get a

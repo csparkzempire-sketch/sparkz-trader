@@ -14,7 +14,16 @@ Every couple of seconds the bridge:
          stop), or closes every SPARKZ position (magic number) of the symbol;
   3. reports MT5's result (POST /api/bridge/orders/result): the fill price and volume, or the refusal reason.
 
-SPARKZ positions carry magic number MAGIC and the comment "SPARKZ"; positions you open by hand are never touched.
+SPARKZ positions carry magic number MAGIC and the comment "SPARKZ <order>"; positions you open by hand are never touched.
+
+Before every OPENING order (closing is never blocked):
+  - the MT5 terminal must be connected to the broker, the symbol must allow new trades, and its latest price must be
+    under --max-tick-age seconds old (a frozen or closed market sends nothing);
+  - MT5's own order_check must accept the order (margin, volume, stop levels) before order_send;
+  - MT5's order_calc_profit gives the money lost at the stop loss; an order carrying `max_risk` is refused above it,
+    and the figure is reported with the fill;
+  - the same order is never sent twice: each order's id is remembered on disk (--done-file), so a restarted bridge
+    does not repeat one, and an order whose position already exists in MT5 (same comment) is reported, not resent.
 
 Trades you approve on the dashboard (Trade approvals page; any market the bridge watches) arrive as OPEN_PLAN
 orders: the lot size is worked out HERE from MT5's own contract data so the stop loss risks about `risk` in the
@@ -26,6 +35,8 @@ them. The same account checks apply (demo unless --live, algo trading on, order 
 from __future__ import annotations
 
 import json
+import os
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -35,6 +46,8 @@ COMMENT = "SPARKZ"
 MAGIC_APPROVED = 26_11_2027
 DONE = (10009, 10010)            # TRADE_RETCODE_DONE, TRADE_RETCODE_DONE_PARTIAL
 INVALID_STOPS = 10016            # TRADE_RETCODE_INVALID_STOPS
+CHECK_OK = (0, 10009)            # order_check: 0 = "Done"
+MAX_DONE = 2000                  # order ids kept in the done file
 
 
 def http_get(url: str, token: str) -> dict:
@@ -46,17 +59,49 @@ def http_get(url: str, token: str) -> dict:
         raise RuntimeError(f"server answered HTTP {e.code}: {e.read().decode(errors='replace')[:300]}") from None
 
 
+class SimpleResult:
+    def __init__(self, retcode: int, comment: str):
+        self.retcode, self.comment, self.price, self.volume, self.order = retcode, comment, 0.0, 0.0, 0
+
+
 class Trader:
     def __init__(self, mt5, symbol: str, server: str, token: str, post, get=http_get, allow_real: bool = False,
                  max_lots: float = 0.01, max_age: float = 20.0, deviation: int = 30, log=print,
-                 max_approval_lots: float = 0.1):
+                 max_approval_lots: float = 0.1, done_path: str | None = None, max_tick_age: float = 60.0,
+                 clock=time.time):
         self.mt5, self.symbol, self.token = mt5, symbol, token
         base = server.rstrip("/")
         self.orders_url, self.result_url = base + "/api/bridge/orders", base + "/api/bridge/orders/result"
         self.post, self.get, self.log = post, get, log
         self.allow_real, self.max_lots, self.max_age, self.deviation = allow_real, max_lots, max_age, deviation
         self.max_approval_lots = max_approval_lots
-        self.done: set[int] = set()          # order ids already handled (never executed twice)
+        self.done_path, self.max_tick_age, self.clock = done_path, max_tick_age, clock
+        self.offset: float | None = None     # broker server time - UTC, hours (set by the bridge)
+        self.last_risk: float | None = None  # money lost at the stop loss of the last opening order (MT5's figure)
+        self.done: list[str] = self._load_done()     # order keys already handled (never executed twice)
+
+    # ---------------------------------------------------------------- never twice
+    @staticmethod
+    def key(o: dict) -> str:
+        return str(o.get("uid") or o["id"])
+
+    def _load_done(self) -> list[str]:
+        if not self.done_path or not os.path.exists(self.done_path):
+            return []
+        try:
+            with open(self.done_path, encoding="utf-8") as f:
+                return [str(k) for k in json.load(f)][-MAX_DONE:]
+        except Exception:
+            return []
+
+    def _mark_done(self, k: str) -> None:
+        """Saved BEFORE the order goes to MT5: a crash can lose an order, never send it twice."""
+        self.done = (self.done + [k])[-MAX_DONE:]
+        if self.done_path:
+            tmp = self.done_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.done, f)
+            os.replace(tmp, self.done_path)
 
     # ---------------------------------------------------------------- account
     def _c(self, name: str, default):
@@ -92,6 +137,10 @@ class Trader:
                 "trade_allowed": bool(term is not None and term.trade_allowed and info.trade_allowed),
                 "currency": str(info.currency)[:8], "balance": float(info.balance), "equity": float(info.equity),
                 "margin_free": float(info.margin_free), "leverage": int(info.leverage),
+                "server": str(getattr(info, "server", ""))[:64], "company": str(getattr(info, "company", ""))[:64],
+                "connected": bool(getattr(term, "connected", True)) if term is not None else False,
+                "symbol": self.symbol, "symbol_tradable": self.symbol_problem(self.symbol) is None,
+                "tick_age_seconds": self.tick_age(self.symbol),
                 "positions": [{"ticket": int(p.ticket), "side": "BUY" if p.type == self._c("POSITION_TYPE_BUY", 0)
                                else "SELL", "volume": float(p.volume), "price_open": float(p.price_open),
                                "sl": float(p.sl), "tp": float(getattr(p, "tp", 0.0)), "profit": float(p.profit)}
@@ -111,6 +160,68 @@ class Trader:
                         "price_current": float(getattr(p, "price_current", 0.0))})
         return out
 
+    # ---------------------------------------------------------------- market checks
+    def tick_age(self, symbol: str) -> float | None:
+        """Seconds since MT5's latest price for `symbol` (None: unknown)."""
+        tick = self.mt5.symbol_info_tick(symbol)
+        if tick is None or self.offset is None or not getattr(tick, "time_msc", 0):
+            return None
+        return round(max(0.0, self.clock() - (tick.time_msc / 1000.0 - self.offset * 3600)), 1)
+
+    def symbol_problem(self, symbol: str) -> str | None:
+        info = self.mt5.symbol_info(symbol)
+        if info is None:
+            return f"MT5 has no information for {symbol}"
+        mode = getattr(info, "trade_mode", None)
+        if mode is not None and mode in (self._c("SYMBOL_TRADE_MODE_DISABLED", 0), self._c("SYMBOL_TRADE_MODE_CLOSEONLY", 3)):
+            return f"the broker allows no new trades on {symbol} now"
+        return None
+
+    def open_problem(self, symbol: str) -> str | None:
+        """Checks before any opening order: broker connection, symbol, fresh price."""
+        term = self.mt5.terminal_info()
+        if term is None or not getattr(term, "connected", True):
+            return "the MT5 terminal is not connected to the broker"
+        why = self.symbol_problem(symbol)
+        if why:
+            return why
+        age = self.tick_age(symbol)
+        if age is not None and age > self.max_tick_age:
+            return f"the latest {symbol} price is {age:.0f} s old (limit {self.max_tick_age:g} s): market closed or frozen"
+        return None
+
+    def _send(self, req: dict, opening: bool):
+        """order_send, after MT5's own order_check for an opening order (margin, volume, stops)."""
+        check = getattr(self.mt5, "order_check", None)
+        if opening and check is not None:
+            chk = check(req)
+            if chk is None:
+                return SimpleResult(-1, f"order_check failed: {self.mt5.last_error()}")
+            if chk.retcode not in CHECK_OK:
+                return SimpleResult(chk.retcode, f"MT5 order check: {chk.comment}")
+        return self.mt5.order_send(req)
+
+    def risk_at_stop(self, req: dict) -> float | None:
+        """MT5's money lost if the stop loss is hit (order_calc_profit)."""
+        calc = getattr(self.mt5, "order_calc_profit", None)
+        if calc is None or not req.get("sl"):
+            return None
+        v = calc(req["type"], req["symbol"], req["volume"], req["price"], req["sl"])
+        return None if v is None else round(abs(float(v)), 2)
+
+    def risk_problem(self, req: dict, max_risk: float | None) -> str | None:
+        self.last_risk = self.risk_at_stop(req)
+        if max_risk is not None and self.last_risk is not None and self.last_risk > max_risk * 1.0001:
+            return (f"the stop loss would lose {self.last_risk:.2f} (MT5's figure), above the "
+                    f"{max_risk:.2f} allowed for this trade")
+        return None
+
+    def _existing(self, magic: int, comment: str, symbol: str):
+        for p in self.mt5.positions_get(symbol=symbol) or ():
+            if p.magic == magic and str(getattr(p, "comment", "")) == comment:
+                return p
+        return None
+
     # ---------------------------------------------------------------- orders
     def _filling(self, symbol: str | None = None) -> int:
         info = self.mt5.symbol_info(symbol or self.symbol)
@@ -122,7 +233,8 @@ class Trader:
         return self._c("ORDER_FILLING_RETURN", 2)
 
     def _deal(self, side: str, volume: float, position: int | None = None, sl: float | None = None,
-              sl_price: float | None = None, tp_price: float | None = None):
+              sl_price: float | None = None, tp_price: float | None = None, comment: str = COMMENT,
+              max_risk: float | None = None):
         tick = self.mt5.symbol_info_tick(self.symbol)
         if tick is None:
             return None, "no price from MT5"
@@ -134,7 +246,7 @@ class Trader:
             tp_price = None
         req = {"action": self._c("TRADE_ACTION_DEAL", 1), "symbol": self.symbol, "volume": float(volume),
                "type": self._c("ORDER_TYPE_BUY", 0) if side == "BUY" else self._c("ORDER_TYPE_SELL", 1),
-               "price": price, "deviation": self.deviation, "magic": MAGIC, "comment": COMMENT,
+               "price": price, "deviation": self.deviation, "magic": MAGIC, "comment": comment[:31],
                "type_time": self._c("ORDER_TIME_GTC", 0), "type_filling": self._filling()}
         if position is not None:
             req["position"] = position
@@ -145,14 +257,23 @@ class Trader:
             req["sl"] = round(price - sl if side == "BUY" else price + sl, digits)
         if tp_price is not None:
             req["tp"] = round(tp_price, digits)
-        res = self.mt5.order_send(req)
+        opening = position is None
+        if opening:
+            why = self.risk_problem(req, max_risk)
+            if why:
+                return None, why
+        res = self._send(req, opening)
         if res is not None and res.retcode == INVALID_STOPS and (sl_price is not None or tp_price is not None):
             req.pop("tp", None)                      # MT5 refused the levels (too close): protective stop only
             if sl is not None:
                 req["sl"] = round(price - sl if side == "BUY" else price + sl, digits)
             else:
                 req.pop("sl", None)
-            res = self.mt5.order_send(req)
+            if opening:
+                why = self.risk_problem(req, max_risk)
+                if why:
+                    return None, why
+            res = self._send(req, opening)
         if res is None:
             return None, f"order_send failed: {self.mt5.last_error()}"
         if res.retcode not in DONE:
@@ -206,6 +327,14 @@ class Trader:
         info, tick = self.mt5.symbol_info(sym), self.mt5.symbol_info_tick(sym)
         if info is None or tick is None or not tick.bid or not tick.ask:
             return {"id": o["id"], "status": "REJECTED", "message": f"no price for {sym} from MT5 (market closed?)"}
+        comment = f"SPARKZ-A{o['proposal']}"[:31]
+        p = self._existing(MAGIC_APPROVED, comment, sym)
+        if p is not None:
+            return {"id": o["id"], "status": "FILLED", "price": float(p.price_open), "volume": float(p.volume),
+                    "time": now, "tickets": [int(p.ticket)], "message": "already open in MT5 (not sent twice)"}
+        why = self.open_problem(sym)
+        if why:
+            return {"id": o["id"], "status": "REJECTED", "message": why}
         side, stop, target = o["side"], float(o["stop"]), float(o["target"])
         price = tick.ask if side == "BUY" else tick.bid
         sign = 1 if side == "BUY" else -1
@@ -219,15 +348,18 @@ class Trader:
         req = {"action": self._c("TRADE_ACTION_DEAL", 1), "symbol": sym, "volume": float(lots),
                "type": self._c("ORDER_TYPE_BUY", 0) if side == "BUY" else self._c("ORDER_TYPE_SELL", 1),
                "price": price, "sl": round(stop, digits), "tp": round(target, digits), "deviation": self.deviation,
-               "magic": MAGIC_APPROVED, "comment": f"SPARKZ-A{o['proposal']}"[:31],
+               "magic": MAGIC_APPROVED, "comment": comment,
                "type_time": self._c("ORDER_TIME_GTC", 0), "type_filling": self._filling(sym)}
-        res = self.mt5.order_send(req)
+        why = self.risk_problem(req, float(o["risk"]) * 1.5)
+        if why:
+            return {"id": o["id"], "status": "REJECTED", "message": why}
+        res = self._send(req, True)
         if res is None:
             return {"id": o["id"], "status": "REJECTED", "message": f"order_send failed: {self.mt5.last_error()}"}
         if res.retcode not in DONE:
             return {"id": o["id"], "status": "REJECTED", "message": f"retcode {res.retcode}: {res.comment}"}
         return {"id": o["id"], "status": "FILLED", "price": float(res.price), "volume": float(res.volume), "time": now,
-                "tickets": [int(res.order)], "message": f"opened {lots:g} lots"}
+                "tickets": [int(res.order)], "risk_at_stop": self.last_risk, "message": f"opened {lots:g} lots"}
 
     def close_ticket(self, o: dict, now: str) -> dict:
         pos = [p for p in (self.mt5.positions_get(ticket=int(o["ticket"])) or ()) if p.magic == MAGIC_APPROVED]
@@ -261,12 +393,21 @@ class Trader:
         if o["kind"] == "CLOSE_TICKET":
             return self.close_ticket(o, now)
         if o["kind"] == "OPEN":
+            comment = f"{COMMENT} {self.key(o)}"[:31]
+            p = self._existing(MAGIC, comment, self.symbol)
+            if p is not None:
+                return {"id": o["id"], "status": "FILLED", "price": float(p.price_open), "volume": float(p.volume),
+                        "time": now, "tickets": [int(p.ticket)], "message": "already open in MT5 (not sent twice)"}
+            why = self.open_problem(self.symbol)
+            if why:
+                return {"id": o["id"], "status": "REJECTED", "message": why}
             res, err = self._deal(o["side"], o["volume"], sl=o.get("protective_distance"),
-                                  sl_price=o.get("sl_price"), tp_price=o.get("tp_price"))
+                                  sl_price=o.get("sl_price"), tp_price=o.get("tp_price"), comment=comment,
+                                  max_risk=o.get("max_risk"))
             if res is None:
                 return {"id": o["id"], "status": "REJECTED", "message": err}
             return {"id": o["id"], "status": "FILLED", "price": float(res.price), "volume": float(res.volume),
-                    "time": now, "tickets": [int(res.order)], "message": "opened"}
+                    "time": now, "tickets": [int(res.order)], "risk_at_stop": self.last_risk, "message": "opened"}
         # CLOSE: every SPARKZ position of the symbol
         pos = self._positions()
         if not pos:
@@ -293,9 +434,9 @@ class Trader:
         data = self.get(self.orders_url, self.token)
         out = []
         for o in data.get("orders", []):
-            if o["id"] in self.done:
+            if self.key(o) in self.done:
                 continue
-            self.done.add(o["id"])
+            self._mark_done(self.key(o))
             r = self.execute(o)
             what = o.get("symbol") or self.symbol
             self.log(f"order {o['id']} {o['kind']} {what} {o.get('side', '')} {o.get('volume', '')}: "

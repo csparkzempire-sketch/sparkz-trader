@@ -98,6 +98,7 @@ class FakeMT5:
     def account_info(self): return SimpleNamespace(trade_mode=0, trade_allowed=True)
     def terminal_info(self): return SimpleNamespace(trade_allowed=True)
     def last_error(self): return (1, "x")
+    def positions_get(self, **kw): return ()
 
     def order_send(self, req):
         self.sent.append(dict(req))

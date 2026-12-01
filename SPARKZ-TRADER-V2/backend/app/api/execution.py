@@ -15,6 +15,16 @@ def report():
     return clean(build(runner().robot))
 
 
+@router.get("/checks")
+@locked
+def checks():
+    """Every check a new MT5 trade must pass right now (broker server, demo/real, connection, fresh price...)."""
+    ex = runner().robot.executor
+    if not hasattr(ex, "verify"):
+        return {"mode": "SIMULATION", "checks": [], "problem": None}
+    return {"mode": ex.mode, "checks": ex.verify(), "problem": ex.account_problem()}
+
+
 @router.get("/alerts")
 def alerts_status():
     a = runner().alerts

@@ -18,5 +18,6 @@ data/approvals.json
 data/approvals.tmp
 data/weekly_report.json
 data/paused.json
+data/bridge_done_orders.json*
 data/phone_link.txt
 tools/

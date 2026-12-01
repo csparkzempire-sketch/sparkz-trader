@@ -100,6 +100,12 @@ class AccountIn(BaseModel):
     positions: list[PositionIn] = Field(default_factory=list, max_length=200)    # SPARKZ positions only
     approved_positions: list[ApprovedPositionIn] = Field(default_factory=list, max_length=200)
     features: list[str] = Field(default_factory=list, max_length=20)     # what this bridge version can do
+    server: str = Field(default="", max_length=64)                       # broker server name (no login)
+    company: str = Field(default="", max_length=64)
+    connected: bool | None = None                                        # terminal connected to the broker
+    symbol: str = Field(default="", max_length=32)
+    symbol_tradable: bool | None = None
+    tick_age_seconds: float | None = None
 
 
 class ResultIn(BaseModel):
@@ -111,6 +117,7 @@ class ResultIn(BaseModel):
     commission: float = 0.0
     tickets: list[int] = Field(default_factory=list, max_length=200)
     message: str = Field(default="", max_length=300)
+    risk_at_stop: float | None = Field(default=None, ge=0)          # MT5's money lost at the stop loss
 
     @field_validator("time")
     @classmethod
