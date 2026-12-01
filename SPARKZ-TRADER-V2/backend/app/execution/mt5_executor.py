@@ -25,6 +25,10 @@ Safety (each one is checked on its own; any one refuses the order):
   assistant.use_plan_exits), otherwise a protective stop at twice the basket loss limit;
 - an order the bridge has not collected within ORDER_TTL seconds is dropped (never sent late), and the bridge
   refuses orders older than its own limit;
+- no new trade unless the bridge reports MT5 connected to the broker, the symbol open for new trades, and a price
+  under STALE_TICK seconds old (the bridge checks the same again, then runs MT5's order_check before order_send);
+- every order carries a `uid` unique to this server run, so the bridge (which remembers handled orders on disk)
+  never mixes up an order of this run with one of an earlier run that had the same number;
 - if MT5 reports no SPARKZ position while the robot holds a basket (the protective stop hit, or the user closed
   it in MT5), the robot books the close at the current price and logs BROKER_CLOSED.
 
@@ -34,6 +38,7 @@ The robot's account on the dashboard stays its own ledger (fills at MT5's prices
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 from datetime import datetime, timezone
@@ -46,6 +51,8 @@ from app.market.providers.base import Tick
 
 ORDER_TTL = 30.0            # seconds an order may wait for the bridge to collect it
 ACCOUNT_TTL = 60.0          # an account report older than this does not count
+STALE_TICK = 60.0           # no new trade when MT5's latest price is older than this (seconds)
+RUN_ID = secrets.token_hex(4)   # this server run: order uids are "<RUN_ID>-<id>"
 
 
 class OrderBook:
@@ -72,7 +79,8 @@ class OrderBook:
         """`owner`: "robot" (the gold robot, default) or "approval" (trades you approve): each reads only the
         results of its own orders."""
         with self.lock:
-            self.orders[order["id"]] = {"owner": "robot", **order, "state": "QUEUED", "queued_at": self.clock()}
+            self.orders[order["id"]] = {"owner": "robot", "uid": f"{RUN_ID}-{order['id']}", **order, "state": "QUEUED",
+                                        "queued_at": self.clock()}
 
     def expire(self, owner: str = "robot") -> list[dict]:
         """Orders the bridge never collected in time: dropped, never sent late."""
@@ -180,6 +188,13 @@ class MT5BridgeExecutor(ExecutionAdapter):
             return "no recent account report from the MT5 bridge (is it running with --trade?)"
         if not acc.get("trade_allowed", False):
             return "MT5 does not allow automated trading (press the Algo Trading button in MT5)"
+        if acc.get("connected") is False:
+            return "the MT5 terminal is not connected to the broker"
+        if acc.get("symbol_tradable") is False:
+            return f"the broker allows no new trades on {acc.get('symbol') or 'the symbol'} now"
+        age = acc.get("tick_age_seconds")
+        if age is not None and age > STALE_TICK:
+            return f"MT5's latest price is {age:.0f} s old (limit {STALE_TICK:g} s): market closed or frozen"
         if not acc.get("demo", False):
             if self.mode != "MT5_LIVE":
                 return "MT5 is logged into a REAL account but the server runs EXECUTION_MODE=MT5_DEMO (demo only)"
@@ -190,6 +205,34 @@ class MT5BridgeExecutor(ExecutionAdapter):
             return (f"daily loss stop: MT5 equity is {d['loss_pct']:.1f}% below today's start "
                     f"(limit {d['limit_pct']:g}%); no new trades until 00:00 UTC")
         return None
+
+    def verify(self) -> list[dict]:
+        """Every check an opening order must pass, for the dashboard / phone (never the account login)."""
+        acc = self.book.account_report()
+        out = [{"check": "MT5 bridge reporting", "ok": acc is not None,
+                "detail": "account report under 60 s old" if acc else "no recent report: start the bridge with --trade"}]
+        if acc is None:
+            return out
+        demo = bool(acc.get("demo"))
+        age = acc.get("tick_age_seconds")
+        d = self._daily(acc)
+        out += [
+            {"check": "Broker server", "ok": bool(acc.get("server")), "detail": acc.get("server") or "unknown"},
+            {"check": "Account type", "ok": demo or (self.mode == "MT5_LIVE" and bool(acc.get("real_allowed"))),
+             "detail": "DEMO" if demo else ("REAL (allowed)" if self.mode == "MT5_LIVE" and acc.get("real_allowed")
+                                            else "REAL: refused (demo-only mode)")},
+            {"check": "Connected to broker", "ok": acc.get("connected") is not False,
+             "detail": "yes" if acc.get("connected") is not False else "no"},
+            {"check": "Algo trading allowed", "ok": bool(acc.get("trade_allowed")),
+             "detail": "yes" if acc.get("trade_allowed") else "press Algo Trading in MT5"},
+            {"check": "Symbol open for trading", "ok": acc.get("symbol_tradable") is not False,
+             "detail": acc.get("symbol") or "?"},
+            {"check": "Fresh price", "ok": age is None or age <= STALE_TICK,
+             "detail": "unknown" if age is None else f"{age:.0f} s old (limit {STALE_TICK:g} s)"},
+            {"check": "Daily loss stop", "ok": not d["stopped"],
+             "detail": f"{d['loss_pct']:.1f}% today (limit {d['limit_pct']:g}%)"},
+        ]
+        return out
 
     def protective_distance(self, lots: float) -> float:
         r = self.s.risk
@@ -308,5 +351,5 @@ class MT5BridgeExecutor(ExecutionAdapter):
     def describe(self) -> dict:
         acc = self.book.account_report()
         return {"kind": self.mode, "account_type": self.account_type(), "account": acc,
-                "problem": self.account_problem(), "daily": self._daily(acc) if acc else None,
+                "problem": self.account_problem(), "checks": self.verify(), "daily": self._daily(acc) if acc else None,
                 "max_live_lots": self.s.execution.max_live_lots, "orders": self.book.open_orders()}

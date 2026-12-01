@@ -83,3 +83,19 @@ The spec was checked against the code on `main` after PR #56. The plan extends t
   * demo forward test.
 
 The trading engine runs on the Windows PC with MT5. The phone only sends commands and reads state, so a lost phone connection never affects trading.
+
+## Progress
+
+* **Decisions (user):**
+  * A: lot size from current equity, starting from 0.01 lot, never raised after a loss; "flip and increase" is not traded;
+  * B: the tested assistant decides;
+  * C: a live switch on PC and phone, with the PC arming live first;
+  * D: grid modes blocked in MT5 trading.
+* **Phase B, done:**
+  * stale price, disconnected terminal and closed-symbol blocks (server and bridge);
+  * MT5 `order_check` and `order_calc_profit` before every opening order;
+  * order uid per server run;
+  * bridge done-file and MT5-comment duplicate guard;
+  * bridge auto-reconnect;
+  * `GET /api/execution/checks`.
+* **Broker interface:** `ExecutionAdapter` (`app/execution/simulator.py`). The simulator and `MT5BridgeExecutor` implement it, and another broker adds one more.
