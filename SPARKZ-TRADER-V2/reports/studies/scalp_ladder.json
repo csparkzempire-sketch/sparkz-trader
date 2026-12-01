@@ -1,0 +1,981 @@
+{
+ "meta": {
+  "spread": 0.24,
+  "slippage": 0.05,
+  "leverage": 2000.0,
+  "data": "2025-01-01 23:00:00+00:00 .. 2025-09-09 23:59:00+00:00",
+  "candles": 244695
+ },
+ "variants": {
+  "control_fixed_0.01_no_adds_sl3_tp6": {
+   "settings": {
+    "name": "control_fixed_0.01_no_adds_sl3_tp6",
+    "sl": 3.0,
+    "tp": 6.0,
+    "step": 2.0,
+    "max_adds": 0,
+    "add_double": true,
+    "win_double": false,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-17 18:34:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 439,
+     "cycle_win_pct": 47.4,
+     "avg_win_usd": 2.09,
+     "avg_loss_usd": -2.31,
+     "worst_cycle_usd": -3.34,
+     "median_minutes": 30.0,
+     "longest_win_streak": 7,
+     "max_lots_open": 0.01,
+     "max_drawdown_pct": 99.6
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 100.0,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -98.5,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-05-08 05:53:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 3860,
+     "cycle_win_pct": 41.3,
+     "avg_win_usd": 3.27,
+     "avg_loss_usd": -2.74,
+     "worst_cycle_usd": -3.34,
+     "median_minutes": 21.0,
+     "longest_win_streak": 10,
+     "max_lots_open": 0.01,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -27.1,
+     "best_30d_return_pct": -15.0,
+     "worst_30d_return_pct": -57.8,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 7645.2,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -23.5,
+     "cycles": 7283,
+     "cycle_win_pct": 40.0,
+     "avg_win_usd": 3.34,
+     "avg_loss_usd": -2.77,
+     "worst_cycle_usd": -3.34,
+     "median_minutes": 20.0,
+     "longest_win_streak": 10,
+     "max_lots_open": 0.01,
+     "max_drawdown_pct": 23.7
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -2.7,
+     "best_30d_return_pct": -1.5,
+     "worst_30d_return_pct": -5.8,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "adds_double_only_sl3_tp6": {
+   "settings": {
+    "name": "adds_double_only_sl3_tp6",
+    "sl": 3.0,
+    "tp": 6.0,
+    "step": 2.0,
+    "max_adds": 3,
+    "add_double": true,
+    "win_double": false,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-07 13:06:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 113,
+     "cycle_win_pct": 28.3,
+     "avg_win_usd": 5.29,
+     "avg_loss_usd": -3.23,
+     "worst_cycle_usd": -8.38,
+     "median_minutes": 29.5,
+     "longest_win_streak": 2,
+     "max_lots_open": 0.07,
+     "max_drawdown_pct": 96.5
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 100.0,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -98.8,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-02-14 12:40:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 1424,
+     "cycle_win_pct": 28.2,
+     "avg_win_usd": 6.24,
+     "avg_loss_usd": -3.43,
+     "worst_cycle_usd": -8.38,
+     "median_minutes": 27.0,
+     "longest_win_streak": 5,
+     "max_lots_open": 0.07,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 34.4,
+     "median_30d_return_pct": -83.9,
+     "best_30d_return_pct": -43.1,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 2922.76,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -70.8,
+     "cycles": 9123,
+     "cycle_win_pct": 21.5,
+     "avg_win_usd": 11.51,
+     "avg_loss_usd": -4.14,
+     "worst_cycle_usd": -9.82,
+     "median_minutes": 11.0,
+     "longest_win_streak": 5,
+     "max_lots_open": 0.07,
+     "max_drawdown_pct": 71.0
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -8.4,
+     "best_30d_return_pct": -4.3,
+     "worst_30d_return_pct": -15.0,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "win_double_only_sl3_tp6": {
+   "settings": {
+    "name": "win_double_only_sl3_tp6",
+    "sl": 3.0,
+    "tp": 6.0,
+    "step": 2.0,
+    "max_adds": 0,
+    "add_double": true,
+    "win_double": true,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-03 13:38:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 65,
+     "cycle_win_pct": 49.2,
+     "avg_win_usd": 3.24,
+     "avg_loss_usd": -6.08,
+     "worst_cycle_usd": -27.36,
+     "median_minutes": 30.0,
+     "longest_win_streak": 4,
+     "max_lots_open": 0.16,
+     "max_drawdown_pct": 98.4
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 100.0,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -98.6,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-28 20:25:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 673,
+     "cycle_win_pct": 45.8,
+     "avg_win_usd": 5.49,
+     "avg_loss_usd": -6.55,
+     "worst_cycle_usd": -427.52,
+     "median_minutes": 30.0,
+     "longest_win_streak": 10,
+     "max_lots_open": 1.28,
+     "max_drawdown_pct": 99.1
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 34.4,
+     "median_30d_return_pct": -87.2,
+     "best_30d_return_pct": -39.6,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 4166.66,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -58.3,
+     "cycles": 7283,
+     "cycle_win_pct": 40.0,
+     "avg_win_usd": 8.85,
+     "avg_loss_usd": -7.25,
+     "worst_cycle_usd": -855.04,
+     "median_minutes": 20.0,
+     "longest_win_streak": 10,
+     "max_lots_open": 10.24,
+     "max_drawdown_pct": 60.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -7.8,
+     "best_30d_return_pct": 6.2,
+     "worst_30d_return_pct": -12.6,
+     "profitable_months_pct": 12.5
+    }
+   }
+  },
+  "YOUR_ROBOT_both_uncapped_sl3_tp6": {
+   "settings": {
+    "name": "YOUR_ROBOT_both_uncapped_sl3_tp6",
+    "sl": 3.0,
+    "tp": 6.0,
+    "step": 2.0,
+    "max_adds": 3,
+    "add_double": true,
+    "win_double": true,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-03 13:38:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 71,
+     "cycle_win_pct": 33.8,
+     "avg_win_usd": 5.7,
+     "avg_loss_usd": -5.01,
+     "worst_cycle_usd": -20.08,
+     "median_minutes": 30.0,
+     "longest_win_streak": 2,
+     "max_lots_open": 0.12,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 100.0,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -98.6,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 1.32,
+     "blown": true,
+     "blown_at": "2025-01-23 09:10:00+00:00",
+     "return_pct": -99.9,
+     "cycles": 644,
+     "cycle_win_pct": 28.7,
+     "avg_win_usd": 6.08,
+     "avg_loss_usd": -4.63,
+     "worst_cycle_usd": -67.04,
+     "median_minutes": 30.0,
+     "longest_win_streak": 4,
+     "max_lots_open": 0.56,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 90.6,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -64.5,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-09-08 06:05:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 8972,
+     "cycle_win_pct": 21.5,
+     "avg_win_usd": 15.37,
+     "avg_loss_usd": -5.62,
+     "worst_cycle_usd": -268.16,
+     "median_minutes": 11.0,
+     "longest_win_streak": 5,
+     "max_lots_open": 2.24,
+     "max_drawdown_pct": 100.0
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -12.2,
+     "best_30d_return_pct": -6.5,
+     "worst_30d_return_pct": -17.5,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "both_capped_0.08_sl3_tp6": {
+   "settings": {
+    "name": "both_capped_0.08_sl3_tp6",
+    "sl": 3.0,
+    "tp": 6.0,
+    "step": 2.0,
+    "max_adds": 3,
+    "add_double": true,
+    "win_double": true,
+    "lot_cap": 0.08,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-03 13:38:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 71,
+     "cycle_win_pct": 33.8,
+     "avg_win_usd": 5.7,
+     "avg_loss_usd": -5.01,
+     "worst_cycle_usd": -20.08,
+     "median_minutes": 30.0,
+     "longest_win_streak": 2,
+     "max_lots_open": 0.12,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 100.0,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -98.6,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-23 09:27:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 646,
+     "cycle_win_pct": 28.6,
+     "avg_win_usd": 6.08,
+     "avg_loss_usd": -4.6,
+     "worst_cycle_usd": -67.04,
+     "median_minutes": 30.0,
+     "longest_win_streak": 4,
+     "max_lots_open": 0.56,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 65.6,
+     "median_30d_return_pct": -99.9,
+     "best_30d_return_pct": -50.7,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 511.78,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -94.9,
+     "cycles": 9123,
+     "cycle_win_pct": 21.5,
+     "avg_win_usd": 15.14,
+     "avg_loss_usd": -5.46,
+     "worst_cycle_usd": -67.04,
+     "median_minutes": 11.0,
+     "longest_win_streak": 5,
+     "max_lots_open": 0.56,
+     "max_drawdown_pct": 94.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -11.6,
+     "best_30d_return_pct": -5.1,
+     "worst_30d_return_pct": -17.2,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "control_fixed_0.01_no_adds_sl5_tp10": {
+   "settings": {
+    "name": "control_fixed_0.01_no_adds_sl5_tp10",
+    "sl": 5.0,
+    "tp": 10.0,
+    "step": 3.0,
+    "max_adds": 0,
+    "add_double": true,
+    "win_double": false,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-17 19:01:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 382,
+     "cycle_win_pct": 45.0,
+     "avg_win_usd": 2.05,
+     "avg_loss_usd": -2.15,
+     "worst_cycle_usd": -5.34,
+     "median_minutes": 30.0,
+     "longest_win_streak": 8,
+     "max_lots_open": 0.01,
+     "max_drawdown_pct": 99.8
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 93.8,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": 39.4,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-06-06 09:23:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 3555,
+     "cycle_win_pct": 44.2,
+     "avg_win_usd": 3.55,
+     "avg_loss_usd": -3.31,
+     "worst_cycle_usd": -5.34,
+     "median_minutes": 30.0,
+     "longest_win_streak": 10,
+     "max_lots_open": 0.01,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -19.2,
+     "best_30d_return_pct": 3.9,
+     "worst_30d_return_pct": -39.5,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 8482.22,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -15.2,
+     "cycles": 5473,
+     "cycle_win_pct": 44.0,
+     "avg_win_usd": 3.46,
+     "avg_loss_usd": -3.22,
+     "worst_cycle_usd": -5.34,
+     "median_minutes": 30.0,
+     "longest_win_streak": 10,
+     "max_lots_open": 0.01,
+     "max_drawdown_pct": 16.1
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -1.9,
+     "best_30d_return_pct": 0.4,
+     "worst_30d_return_pct": -3.9,
+     "profitable_months_pct": 3.1
+    }
+   }
+  },
+  "adds_double_only_sl5_tp10": {
+   "settings": {
+    "name": "adds_double_only_sl5_tp10",
+    "sl": 5.0,
+    "tp": 10.0,
+    "step": 3.0,
+    "max_adds": 3,
+    "add_double": true,
+    "win_double": false,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.49,
+     "blown": true,
+     "blown_at": "2025-01-07 07:30:00+00:00",
+     "return_pct": -99.5,
+     "cycles": 79,
+     "cycle_win_pct": 29.1,
+     "avg_win_usd": 3.07,
+     "avg_loss_usd": -3.04,
+     "worst_cycle_usd": -11.38,
+     "median_minutes": 30.0,
+     "longest_win_streak": 3,
+     "max_lots_open": 0.07,
+     "max_drawdown_pct": 99.6
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 100.0,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -98.3,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-02-27 13:34:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 1321,
+     "cycle_win_pct": 36.2,
+     "avg_win_usd": 3.74,
+     "avg_loss_usd": -3.29,
+     "worst_cycle_usd": -17.1,
+     "median_minutes": 30.0,
+     "longest_win_streak": 8,
+     "max_lots_open": 0.15,
+     "max_drawdown_pct": 99.0
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 6.2,
+     "median_30d_return_pct": -60.0,
+     "best_30d_return_pct": -18.7,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 5321.48,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -46.8,
+     "cycles": 6229,
+     "cycle_win_pct": 28.2,
+     "avg_win_usd": 9.98,
+     "avg_loss_usd": -4.96,
+     "worst_cycle_usd": -31.43,
+     "median_minutes": 30.0,
+     "longest_win_streak": 8,
+     "max_lots_open": 0.15,
+     "max_drawdown_pct": 50.0
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -6.0,
+     "best_30d_return_pct": -1.9,
+     "worst_30d_return_pct": -10.7,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "win_double_only_sl5_tp10": {
+   "settings": {
+    "name": "win_double_only_sl5_tp10",
+    "sl": 5.0,
+    "tp": 10.0,
+    "step": 3.0,
+    "max_adds": 0,
+    "add_double": true,
+    "win_double": true,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-03 15:03:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 61,
+     "cycle_win_pct": 39.3,
+     "avg_win_usd": 2.98,
+     "avg_loss_usd": -4.14,
+     "worst_cycle_usd": -21.36,
+     "median_minutes": 30.0,
+     "longest_win_streak": 3,
+     "max_lots_open": 0.08,
+     "max_drawdown_pct": 97.6
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 96.9,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": 1089.2,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-10 18:14:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 224,
+     "cycle_win_pct": 45.5,
+     "avg_win_usd": 10.36,
+     "avg_loss_usd": -16.57,
+     "worst_cycle_usd": -1367.04,
+     "median_minutes": 30.0,
+     "longest_win_streak": 8,
+     "max_lots_open": 2.56,
+     "max_drawdown_pct": 99.6
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 46.9,
+     "median_30d_return_pct": -93.3,
+     "best_30d_return_pct": 157.5,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 15.6
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 5807.0,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -41.9,
+     "cycles": 5473,
+     "cycle_win_pct": 44.0,
+     "avg_win_usd": 13.31,
+     "avg_loss_usd": -11.83,
+     "worst_cycle_usd": -3500.03,
+     "median_minutes": 30.0,
+     "longest_win_streak": 10,
+     "max_lots_open": 10.24,
+     "max_drawdown_pct": 77.5
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -7.9,
+     "best_30d_return_pct": 15.8,
+     "worst_30d_return_pct": -19.6,
+     "profitable_months_pct": 18.8
+    }
+   }
+  },
+  "YOUR_ROBOT_both_uncapped_sl5_tp10": {
+   "settings": {
+    "name": "YOUR_ROBOT_both_uncapped_sl5_tp10",
+    "sl": 5.0,
+    "tp": 10.0,
+    "step": 3.0,
+    "max_adds": 3,
+    "add_double": true,
+    "win_double": true,
+    "lot_cap": null,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-03 14:08:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 59,
+     "cycle_win_pct": 33.9,
+     "avg_win_usd": 3.98,
+     "avg_loss_usd": -4.31,
+     "worst_cycle_usd": -37.0,
+     "median_minutes": 30.0,
+     "longest_win_streak": 3,
+     "max_lots_open": 0.08,
+     "max_drawdown_pct": 95.6
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 96.9,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": 302.0,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-23 20:00:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 538,
+     "cycle_win_pct": 37.7,
+     "avg_win_usd": 3.78,
+     "avg_loss_usd": -5.27,
+     "worst_cycle_usd": -85.44,
+     "median_minutes": 30.0,
+     "longest_win_streak": 4,
+     "max_lots_open": 0.28,
+     "max_drawdown_pct": 99.9
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 71.9,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": 30.2,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 1452.26,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -85.5,
+     "cycles": 6229,
+     "cycle_win_pct": 28.2,
+     "avg_win_usd": 15.13,
+     "avg_loss_usd": -7.85,
+     "worst_cycle_usd": -683.52,
+     "median_minutes": 30.0,
+     "longest_win_streak": 8,
+     "max_lots_open": 4.8,
+     "max_drawdown_pct": 93.4
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -11.9,
+     "best_30d_return_pct": 3.0,
+     "worst_30d_return_pct": -17.6,
+     "profitable_months_pct": 3.1
+    }
+   }
+  },
+  "both_capped_0.08_sl5_tp10": {
+   "settings": {
+    "name": "both_capped_0.08_sl5_tp10",
+    "sl": 5.0,
+    "tp": 10.0,
+    "step": 3.0,
+    "max_adds": 3,
+    "add_double": true,
+    "win_double": true,
+    "lot_cap": 0.08,
+    "max_minutes": 30
+   },
+   "$100": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 100.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-03 14:08:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 59,
+     "cycle_win_pct": 33.9,
+     "avg_win_usd": 3.98,
+     "avg_loss_usd": -4.31,
+     "worst_cycle_usd": -37.0,
+     "median_minutes": 30.0,
+     "longest_win_streak": 3,
+     "max_lots_open": 0.08,
+     "max_drawdown_pct": 95.6
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 100.0,
+     "median_30d_return_pct": -100.0,
+     "best_30d_return_pct": -98.6,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$1000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown": true,
+     "blown_at": "2025-01-27 01:16:00+00:00",
+     "return_pct": -100.0,
+     "cycles": 588,
+     "cycle_win_pct": 37.4,
+     "avg_win_usd": 3.77,
+     "avg_loss_usd": -4.95,
+     "worst_cycle_usd": -44.59,
+     "median_minutes": 30.0,
+     "longest_win_streak": 4,
+     "max_lots_open": 0.28,
+     "max_drawdown_pct": 99.6
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 43.8,
+     "median_30d_return_pct": -95.8,
+     "best_30d_return_pct": -31.1,
+     "worst_30d_return_pct": -100.0,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start": "2025-01-01 23:00:00+00:00",
+     "end": "2025-09-09 23:59:00+00:00",
+     "start_balance": 10000.0,
+     "final_balance": 2303.87,
+     "blown": false,
+     "blown_at": null,
+     "return_pct": -77.0,
+     "cycles": 6229,
+     "cycle_win_pct": 28.2,
+     "avg_win_usd": 13.98,
+     "avg_loss_usd": -7.21,
+     "worst_cycle_usd": -91.04,
+     "median_minutes": 30.0,
+     "longest_win_streak": 8,
+     "max_lots_open": 1.2,
+     "max_drawdown_pct": 80.1
+    },
+    "rolling_30d": {
+     "runs": 32,
+     "blown_within_30_days_pct": 0.0,
+     "median_30d_return_pct": -9.2,
+     "best_30d_return_pct": -3.1,
+     "worst_30d_return_pct": -15.1,
+     "profitable_months_pct": 0.0
+    }
+   }
+  }
+ }
+}
