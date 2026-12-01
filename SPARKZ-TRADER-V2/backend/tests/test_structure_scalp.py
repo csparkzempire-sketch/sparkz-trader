@@ -132,3 +132,20 @@ def test_percent_costs_equal_fixed_costs_at_the_same_price():
     pct = simulate(m1, sig, ScalpParams(spread=0.0, slippage=0.0, spread_pct=0.4 / px[10], slippage_pct=0.1 / px[10],
                                          max_risk=100, max_hold_min=60))
     assert len(fixed) == 1 and fixed["r"].iloc[0] == pytest.approx(pct["r"].iloc[0])
+
+
+def test_breakeven_stop_moves_after_the_candle_that_reached_it():
+    import pandas as pd
+    from app.research.scalp import ScalpParams, simulate
+    t = pd.date_range("2026-01-05 08:00", periods=6, freq="1min", tz="UTC")
+    # entry 100 (open of candle 0), stop 98 (risk 2), target 104; candle 1 reaches 102 (+1 R), candle 3 falls to 99.5
+    o = [100.0, 100.0, 101.0, 100.5, 100.0, 100.0]
+    h = [100.2, 102.1, 101.2, 100.6, 100.1, 100.1]
+    lo = [99.9, 99.9, 100.8, 99.5, 99.9, 99.9]
+    m1 = pd.DataFrame({"timestamp": t, "open": o, "high": h, "low": lo, "close": o, "volume": 1.0})
+    sig = pd.DataFrame({"time": [t[0]], "dir": [1], "stop": [98.0]})
+    base = dict(spread=0.0, slippage=0.0, max_risk=100, max_hold_min=60, min_risk_spreads=0.0, rr=2.0)
+    plain = simulate(m1, sig, ScalpParams(**base))
+    be = simulate(m1, sig, ScalpParams(**base, breakeven_at_r=1.0))
+    assert plain["reason"].iloc[0] == "END_OF_DATA"                            # never hit 98 or 104
+    assert be["reason"].iloc[0] == "BREAKEVEN" and be["r"].iloc[0] == pytest.approx(0.0)

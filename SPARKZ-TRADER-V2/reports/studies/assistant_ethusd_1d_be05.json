@@ -1,0 +1,495 @@
+{
+ "meta": {
+  "source": "dukascopy",
+  "first_decision": "2018-12-11 00:00:00+00:00",
+  "last_decision": "2026-11-01 00:00:00+00:00",
+  "decisions": 2796,
+  "base_tf": "1h",
+  "execution_tf": "1d",
+  "every_execution_candles": 1,
+  "spread": 0,
+  "slippage": 0,
+  "spread_pct": 0.0005,
+  "slippage_pct": 0.0001,
+  "breakeven_at_r": 0.5,
+  "min_confidence": 0.55,
+  "decision": "VOTE",
+  "exits": "assistant's stop, 2R target, 480 h time stop, checked on 1h candles at bid/ask",
+  "calls": 1545,
+  "symbol": "ETHUSD"
+ },
+ "overall": {
+  "trades": 284,
+  "win_rate_pct": 31.0,
+  "expectancy_r": 0.199,
+  "gross_expectancy_r": 0.209,
+  "avg_cost_r": 0.01,
+  "avg_risk_price": 227.2,
+  "net_usd": 5645.0,
+  "profit_factor": 1.77,
+  "max_drawdown_pct": -5.7,
+  "max_consecutive_losses": 11,
+  "ambiguous_stop_and_target_bars": 0,
+  "exit_reasons": {
+   "BREAKEVEN": 108,
+   "STOP": 61,
+   "TIME": 60,
+   "TARGET": 50,
+   "BREAKEVEN_GAP": 3,
+   "STOP_GAP": 1,
+   "END_OF_DATA": 1
+  },
+  "by_direction": {
+   "LONG": {
+    "trades": 159,
+    "expectancy_r": 0.286,
+    "net_usd": 4555.0
+   },
+   "SHORT": {
+    "trades": 125,
+    "expectancy_r": 0.087,
+    "net_usd": 1090.0
+   }
+  },
+  "by_session": {
+   "LONDON": {
+    "trades": 274,
+    "expectancy_r": 0.183,
+    "net_usd": 5016.0
+   },
+   "NEW_YORK": {
+    "trades": 10,
+    "expectancy_r": 0.628,
+    "net_usd": 628.0
+   }
+  },
+  "by_year": {
+   "2018": {
+    "trades": 1,
+    "expectancy_r": -0.622,
+    "net_usd": -62.0
+   },
+   "2019": {
+    "trades": 33,
+    "expectancy_r": 0.419,
+    "net_usd": 1384.0
+   },
+   "2020": {
+    "trades": 25,
+    "expectancy_r": 0.499,
+    "net_usd": 1249.0
+   },
+   "2021": {
+    "trades": 33,
+    "expectancy_r": 0.053,
+    "net_usd": 176.0
+   },
+   "2022": {
+    "trades": 39,
+    "expectancy_r": -0.049,
+    "net_usd": -191.0
+   },
+   "2023": {
+    "trades": 49,
+    "expectancy_r": 0.186,
+    "net_usd": 912.0
+   },
+   "2024": {
+    "trades": 40,
+    "expectancy_r": 0.144,
+    "net_usd": 576.0
+   },
+   "2025": {
+    "trades": 33,
+    "expectancy_r": 0.109,
+    "net_usd": 360.0
+   },
+   "2026": {
+    "trades": 31,
+    "expectancy_r": 0.401,
+    "net_usd": 1243.0
+   }
+  },
+  "standard_error_r": 0.06,
+  "t_stat": 3.31
+ },
+ "by_band": {
+  "55-65": {
+   "trades": 29,
+   "win_rate_pct": 48.3,
+   "expectancy_r": 0.494,
+   "gross_expectancy_r": 0.505,
+   "net_usd": 1433.0
+  },
+  "65-75": {
+   "trades": 46,
+   "win_rate_pct": 32.6,
+   "expectancy_r": 0.16,
+   "gross_expectancy_r": 0.171,
+   "net_usd": 737.0
+  },
+  "75-85": {
+   "trades": 56,
+   "win_rate_pct": 21.4,
+   "expectancy_r": 0.03,
+   "gross_expectancy_r": 0.04,
+   "net_usd": 165.0
+  },
+  "85+": {
+   "trades": 153,
+   "win_rate_pct": 30.7,
+   "expectancy_r": 0.216,
+   "gross_expectancy_r": 0.226,
+   "net_usd": 3309.0
+  }
+ },
+ "by_strategy": {
+  "liquidity_sweep": {
+   "trades": 13,
+   "win_rate_pct": 23.1,
+   "expectancy_r": 0.141,
+   "gross_expectancy_r": 0.153,
+   "net_usd": 183.0
+  },
+  "market_structure": {
+   "trades": 35,
+   "win_rate_pct": 34.3,
+   "expectancy_r": 0.254,
+   "gross_expectancy_r": 0.259,
+   "net_usd": 889.0
+  },
+  "sr_flip": {
+   "trades": 5,
+   "win_rate_pct": 40.0,
+   "expectancy_r": 0.605,
+   "gross_expectancy_r": 0.618,
+   "net_usd": 302.0
+  },
+  "supply_demand": {
+   "trades": 4,
+   "win_rate_pct": 25.0,
+   "expectancy_r": -0.324,
+   "gross_expectancy_r": -0.317,
+   "net_usd": -129.0
+  },
+  "support_resistance": {
+   "trades": 151,
+   "win_rate_pct": 28.5,
+   "expectancy_r": 0.238,
+   "gross_expectancy_r": 0.253,
+   "net_usd": 3598.0
+  },
+  "trend_following": {
+   "trades": 63,
+   "win_rate_pct": 38.1,
+   "expectancy_r": 0.119,
+   "gross_expectancy_r": 0.123,
+   "net_usd": 750.0
+  },
+  "trendline_break": {
+   "trades": 13,
+   "win_rate_pct": 23.1,
+   "expectancy_r": 0.039,
+   "gross_expectancy_r": 0.046,
+   "net_usd": 51.0
+  }
+ },
+ "by_quarter": {
+  "2018Q4": {
+   "trades": 1,
+   "win_rate_pct": 0.0,
+   "expectancy_r": -0.622,
+   "gross_expectancy_r": -0.621,
+   "net_usd": -62.0
+  },
+  "2019Q1": {
+   "trades": 6,
+   "win_rate_pct": 50.0,
+   "expectancy_r": 0.642,
+   "gross_expectancy_r": 0.648,
+   "net_usd": 385.0
+  },
+  "2019Q2": {
+   "trades": 8,
+   "win_rate_pct": 50.0,
+   "expectancy_r": 0.708,
+   "gross_expectancy_r": 0.713,
+   "net_usd": 566.0
+  },
+  "2019Q3": {
+   "trades": 10,
+   "win_rate_pct": 30.0,
+   "expectancy_r": 0.372,
+   "gross_expectancy_r": 0.382,
+   "net_usd": 372.0
+  },
+  "2019Q4": {
+   "trades": 9,
+   "win_rate_pct": 44.4,
+   "expectancy_r": 0.067,
+   "gross_expectancy_r": 0.087,
+   "net_usd": 61.0
+  },
+  "2020Q1": {
+   "trades": 6,
+   "win_rate_pct": 50.0,
+   "expectancy_r": 0.291,
+   "gross_expectancy_r": 0.295,
+   "net_usd": 175.0
+  },
+  "2020Q2": {
+   "trades": 7,
+   "win_rate_pct": 14.3,
+   "expectancy_r": 0.097,
+   "gross_expectancy_r": 0.105,
+   "net_usd": 68.0
+  },
+  "2020Q3": {
+   "trades": 5,
+   "win_rate_pct": 60.0,
+   "expectancy_r": 0.939,
+   "gross_expectancy_r": 0.948,
+   "net_usd": 469.0
+  },
+  "2020Q4": {
+   "trades": 7,
+   "win_rate_pct": 57.1,
+   "expectancy_r": 0.767,
+   "gross_expectancy_r": 0.774,
+   "net_usd": 537.0
+  },
+  "2021Q1": {
+   "trades": 8,
+   "win_rate_pct": 37.5,
+   "expectancy_r": 0.266,
+   "gross_expectancy_r": 0.27,
+   "net_usd": 213.0
+  },
+  "2021Q2": {
+   "trades": 8,
+   "win_rate_pct": 25.0,
+   "expectancy_r": 0.18,
+   "gross_expectancy_r": 0.183,
+   "net_usd": 144.0
+  },
+  "2021Q3": {
+   "trades": 8,
+   "win_rate_pct": 25.0,
+   "expectancy_r": -0.002,
+   "gross_expectancy_r": 0.003,
+   "net_usd": -2.0
+  },
+  "2021Q4": {
+   "trades": 9,
+   "win_rate_pct": 11.1,
+   "expectancy_r": -0.199,
+   "gross_expectancy_r": -0.191,
+   "net_usd": -179.0
+  },
+  "2022Q1": {
+   "trades": 9,
+   "win_rate_pct": 22.2,
+   "expectancy_r": 0.147,
+   "gross_expectancy_r": 0.155,
+   "net_usd": 133.0
+  },
+  "2022Q2": {
+   "trades": 12,
+   "win_rate_pct": 33.3,
+   "expectancy_r": -0.14,
+   "gross_expectancy_r": -0.132,
+   "net_usd": -168.0
+  },
+  "2022Q3": {
+   "trades": 10,
+   "win_rate_pct": 20.0,
+   "expectancy_r": 0.202,
+   "gross_expectancy_r": 0.209,
+   "net_usd": 202.0
+  },
+  "2022Q4": {
+   "trades": 8,
+   "win_rate_pct": 12.5,
+   "expectancy_r": -0.446,
+   "gross_expectancy_r": -0.437,
+   "net_usd": -357.0
+  },
+  "2023Q1": {
+   "trades": 16,
+   "win_rate_pct": 37.5,
+   "expectancy_r": 0.344,
+   "gross_expectancy_r": 0.361,
+   "net_usd": 550.0
+  },
+  "2023Q2": {
+   "trades": 13,
+   "win_rate_pct": 15.4,
+   "expectancy_r": 0.009,
+   "gross_expectancy_r": 0.027,
+   "net_usd": 12.0
+  },
+  "2023Q3": {
+   "trades": 9,
+   "win_rate_pct": 11.1,
+   "expectancy_r": -0.113,
+   "gross_expectancy_r": -0.095,
+   "net_usd": -102.0
+  },
+  "2023Q4": {
+   "trades": 11,
+   "win_rate_pct": 36.4,
+   "expectancy_r": 0.41,
+   "gross_expectancy_r": 0.426,
+   "net_usd": 451.0
+  },
+  "2024Q1": {
+   "trades": 8,
+   "win_rate_pct": 25.0,
+   "expectancy_r": 0.305,
+   "gross_expectancy_r": 0.31,
+   "net_usd": 244.0
+  },
+  "2024Q2": {
+   "trades": 7,
+   "win_rate_pct": 28.6,
+   "expectancy_r": -0.017,
+   "gross_expectancy_r": -0.009,
+   "net_usd": -12.0
+  },
+  "2024Q3": {
+   "trades": 11,
+   "win_rate_pct": 27.3,
+   "expectancy_r": 0.126,
+   "gross_expectancy_r": 0.136,
+   "net_usd": 139.0
+  },
+  "2024Q4": {
+   "trades": 14,
+   "win_rate_pct": 28.6,
+   "expectancy_r": 0.146,
+   "gross_expectancy_r": 0.16,
+   "net_usd": 205.0
+  },
+  "2025Q1": {
+   "trades": 10,
+   "win_rate_pct": 40.0,
+   "expectancy_r": 0.115,
+   "gross_expectancy_r": 0.124,
+   "net_usd": 115.0
+  },
+  "2025Q2": {
+   "trades": 6,
+   "win_rate_pct": 33.3,
+   "expectancy_r": -0.104,
+   "gross_expectancy_r": -0.095,
+   "net_usd": -62.0
+  },
+  "2025Q3": {
+   "trades": 9,
+   "win_rate_pct": 44.4,
+   "expectancy_r": 0.436,
+   "gross_expectancy_r": 0.447,
+   "net_usd": 393.0
+  },
+  "2025Q4": {
+   "trades": 8,
+   "win_rate_pct": 12.5,
+   "expectancy_r": -0.106,
+   "gross_expectancy_r": -0.101,
+   "net_usd": -85.0
+  },
+  "2026Q1": {
+   "trades": 11,
+   "win_rate_pct": 36.4,
+   "expectancy_r": 0.464,
+   "gross_expectancy_r": 0.475,
+   "net_usd": 510.0
+  },
+  "2026Q2": {
+   "trades": 7,
+   "win_rate_pct": 57.1,
+   "expectancy_r": 0.636,
+   "gross_expectancy_r": 0.643,
+   "net_usd": 445.0
+  },
+  "2026Q3": {
+   "trades": 6,
+   "win_rate_pct": 50.0,
+   "expectancy_r": 0.508,
+   "gross_expectancy_r": 0.519,
+   "net_usd": 305.0
+  },
+  "2026Q4": {
+   "trades": 7,
+   "win_rate_pct": 0.0,
+   "expectancy_r": -0.026,
+   "gross_expectancy_r": -0.005,
+   "net_usd": -18.0
+  }
+ },
+ "by_year": {
+  "2018": {
+   "trades": 1,
+   "win_rate_pct": 0.0,
+   "expectancy_r": -0.622,
+   "gross_expectancy_r": -0.621,
+   "net_usd": -62.0
+  },
+  "2019": {
+   "trades": 33,
+   "win_rate_pct": 42.4,
+   "expectancy_r": 0.419,
+   "gross_expectancy_r": 0.43,
+   "net_usd": 1384.0
+  },
+  "2020": {
+   "trades": 25,
+   "win_rate_pct": 44.0,
+   "expectancy_r": 0.499,
+   "gross_expectancy_r": 0.507,
+   "net_usd": 1249.0
+  },
+  "2021": {
+   "trades": 33,
+   "win_rate_pct": 24.2,
+   "expectancy_r": 0.053,
+   "gross_expectancy_r": 0.058,
+   "net_usd": 176.0
+  },
+  "2022": {
+   "trades": 39,
+   "win_rate_pct": 23.1,
+   "expectancy_r": -0.049,
+   "gross_expectancy_r": -0.041,
+   "net_usd": -191.0
+  },
+  "2023": {
+   "trades": 49,
+   "win_rate_pct": 26.5,
+   "expectancy_r": 0.186,
+   "gross_expectancy_r": 0.203,
+   "net_usd": 912.0
+  },
+  "2024": {
+   "trades": 40,
+   "win_rate_pct": 27.5,
+   "expectancy_r": 0.144,
+   "gross_expectancy_r": 0.154,
+   "net_usd": 576.0
+  },
+  "2025": {
+   "trades": 33,
+   "win_rate_pct": 33.3,
+   "expectancy_r": 0.109,
+   "gross_expectancy_r": 0.118,
+   "net_usd": 360.0
+  },
+  "2026": {
+   "trades": 31,
+   "win_rate_pct": 35.5,
+   "expectancy_r": 0.401,
+   "gross_expectancy_r": 0.413,
+   "net_usd": 1243.0
+  }
+ }
+}

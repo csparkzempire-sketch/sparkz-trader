@@ -46,6 +46,7 @@ class ScalpParams:
     session: tuple[int, int] = (7, 20)
     spread: float = 0.54
     slippage: float = 0.05
+    breakeven_at_r: float | None = None   # move the stop to the entry once price has gone this many R in favour
     spread_pct: float = 0.0         # costs that grow with the price (crypto, indices, oil): share of the entry price,
     slippage_pct: float = 0.0       # added to the fixed spread / slippage above
     risk_usd: float = 100.0
@@ -118,6 +119,8 @@ def simulate(m1: pd.DataFrame, sig: pd.DataFrame, p: ScalpParams, one_at_a_time:
         if not (p.min_risk_spreads * spread <= risk <= p.max_risk):
             continue
         stop, target = s["stop"], entry + d * p.rr * risk
+        be_level = None if p.breakeven_at_r is None else entry + d * p.breakeven_at_r * risk
+        moved = False
         exit_px, reason, ambiguous, k = None, "", False, k0
         for k in range(k0, len(ts)):
             # exit side: bid for a long, ask for a short
@@ -136,11 +139,16 @@ def simulate(m1: pd.DataFrame, sig: pd.DataFrame, p: ScalpParams, one_at_a_time:
             if tgt_hit:
                 exit_px, reason = target, "TARGET"
                 break
+            # break-even: decided on this candle, used from the next one (never inside the candle that reached it)
+            if be_level is not None and not moved and ((d == 1 and hi_x >= be_level) or (d == -1 and lo_x <= be_level)):
+                stop, moved = entry, True
             if ts[k] + np.timedelta64(1, "m") - ts[k0] >= hold:
                 exit_px, reason = c[k] - d * half - d * slip, "TIME"
                 break
         if exit_px is None:
             exit_px, reason = c[k] - d * half - d * slip, "END_OF_DATA"
+        if moved and reason in ("STOP", "STOP_GAP"):
+            reason = "BREAKEVEN" if reason == "STOP" else "BREAKEVEN_GAP"
         r = (exit_px - entry) * d / risk
         cost = spread + slip * (1 + (reason not in ("TARGET", "TARGET_GAP")))
         rows.append({"signal": label, "entry_time": pd.Timestamp(ts[k0]), "exit_time": pd.Timestamp(ts[k]), "dir": d,
