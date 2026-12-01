@@ -231,6 +231,20 @@ the news if it is still valid. Closing is never blocked. Upcoming events are lis
 The daily robots decide at the daily close, which rarely falls on news, so the filter seldom acts. See
 `backend/app/market/news.py`.
 
+### Pause from your phone (Telegram) and the dashboard on your phone
+
+**One pause switch for both robots** (`app/control.py`): Telegram **/pause** (or the button from **/menu**), or
+**PAUSE ALL TRADING** on the dashboard: no new trade from the gold robot or the multi-market robot until **/resume**
+(or RESUME TRADING). Open trades keep their stop loss and take profit in MT5. The pause is saved and survives a
+restart. Other Telegram commands: **/status** (robots, open trades, total risk, MT5 balance), **/link**, **/help**.
+Only `TELEGRAM_CHAT_ID` is obeyed.
+
+**Dashboard on your phone from anywhere** (`phone/phone_access.py`): with `PHONE_ACCESS=on` (SETUP_SPARKZ.bat asks),
+START_SPARKZ.bat opens a free Cloudflare quick tunnel to the dashboard (window "SPARKZ 3 - phone access") and sends
+its https address to Telegram; **/link** gives it any time (it changes at each start). It refuses to run without
+`SPARKZ_DASHBOARD_PASSWORD` (10+ characters): every page and button then asks for it. `cloudflared` is used from
+PATH or downloaded once into `tools/`.
+
 ### Live vs history
 
 The Trade history page compares each market's live closed trades (the gold robot's, and every market of the

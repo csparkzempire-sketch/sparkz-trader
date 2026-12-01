@@ -27,6 +27,7 @@ class AppState:
         self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
         self.weekly = None             # app.weekly_report.WeeklyReport
         self.news = None               # app.market.news.NewsFilter
+        self.control = None            # app.control.TradingPause (one pause switch for both robots)
 
     def build(self, preset: str | None = None, overrides: dict | None = None) -> None:
         self.settings = load_settings(preset or os.getenv("SPARKZ_PRESET") or None, overrides=overrides)
@@ -48,7 +49,7 @@ class AppState:
         r = self.runner
         self.approvals = ApprovalManager(cfg, executor_fn=lambda: r.robot.executor if getattr(r.robot, "live", False)
                                          else None, robot_symbol=self.settings.market.symbol)
-        self.approval_bot = TelegramApprovals.from_env(self.approvals) if cfg.enabled else None
+        self.approval_bot = TelegramApprovals.from_env(self.approvals)   # proposals + /pause, /status, ... commands
         self.approvals.notify = self.approval_bot
         from app.execution.mt5_executor import ORDERS
         from app.risk.portfolio import PortfolioRisk, total_risk_percent
@@ -64,6 +65,47 @@ class AppState:
         if live:
             r.robot.executor.news_check = self.news.check
         self._build_weekly()
+        from app.control import TradingPause
+        self.control = TradingPause(lambda: self.runner.robot if self.runner else None, lambda: self.approvals,
+                                    lock_fn=lambda: self.runner.lock)
+        self.control.apply_saved()
+        if self.approval_bot is not None:
+            self.approval_bot.control = self.control
+            self.approval_bot.status_fn = self.status_text
+            self.approval_bot.link_fn = phone_link
+
+    def status_text(self) -> str:
+        """The /status answer on Telegram."""
+        r = self.runner
+        lines = ["📊 SPARKZ status"]
+        if self.control is not None and self.control.paused:
+            lines.append(f"⏸ PAUSED since {str(self.control.state.get('since'))[:16]} UTC by {self.control.state.get('by')}"
+                         " (/resume)")
+        else:
+            lines.append("▶️ Trading allowed")
+        if r is not None:
+            rb = r.robot
+            lines.append(f"Gold robot ({r.s.market.symbol} {r.s.market.timeframe}): {rb.status}")
+            b = rb.strategy.basket
+            if b is not None:
+                lines.append(f"  open: {b.direction} {b.total_lots:g} lot at {b.avg_entry:.2f}, P&L {b.last_pnl:+.2f}")
+            acc = rb.executor.book.account_report() if getattr(rb, "live", False) else None
+            if acc:
+                lines.append(f"MT5 {'demo' if acc.get('demo') else 'REAL'}: balance {acc.get('balance', 0):,.2f}, "
+                             f"equity {acc.get('equity', 0):,.2f} {acc.get('currency', '')}")
+        if self.approvals is not None:
+            snap = self.approvals.snapshot()
+            act = snap.get("active") or []
+            on = [f"{m['symbol']} {m['mode']}" for m in snap.get("market_modes") or [] if m.get("mode") != "off"]
+            lines.append(f"Multi-market robot: {', '.join(on) or 'no market on'}; {len(snap.get('pending') or [])} "
+                         f"waiting for approval, {len(act)} open")
+            for p in act[:6]:
+                lines.append(f"  #{p['id']} {p['side']} {p['symbol']}: {p.get('profit') if p.get('profit') is not None else '-'}")
+        if self.portfolio is not None:
+            t = self.portfolio.snapshot()
+            if t.get("cap"):
+                lines.append(f"Total risk: {t['open_risk']:,.2f} of {t['cap']:,.2f} allowed")
+        return "\n".join(lines)
 
     def _build_weekly(self) -> None:
         from app.utils.alerts import telegram_sender
@@ -138,6 +180,17 @@ class AppState:
             for k in list(self.jobs)[:-50]:
                 self.jobs.pop(k, None)
         return jid
+
+
+def phone_link() -> str | None:
+    """The phone dashboard address saved by phone/phone_access.py (None when it is not running)."""
+    from app.config import DATA_DIR
+    f = DATA_DIR / "phone_link.txt"
+    try:
+        link = f.read_text().strip() if f.exists() else ""
+    except OSError:
+        link = ""
+    return link or None
 
 
 STATE = AppState()

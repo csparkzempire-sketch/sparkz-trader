@@ -19,16 +19,16 @@ const NAV: [string, string][] = [["live", "Live"], ["chart", "Chart"], ["approva
 function StopButton({ stopped, onDone }: { stopped: boolean; onDone: (e: string | null) => void }) {
   const [busy, setBusy] = useState(false);
   const act = async () => {
-    if (!stopped && !confirm("STOP ROBOT: stop new entries, grid expansion and strategy processing, and cancel pending orders? Open positions stay as they are.")) return;
+    if (!stopped && !confirm("PAUSE ALL TRADING: no new trades from the gold robot or the multi-market robot until you resume (here or with /resume on Telegram). Open trades keep their stop loss and take profit in MT5.")) return;
     setBusy(true);
-    try { await post(stopped ? "/api/system/resume" : "/api/system/emergency-stop"); onDone(null); }
+    try { await post(stopped ? "/api/control/resume" : "/api/control/pause"); onDone(null); }
     catch (e) { onDone((e as Error).message); }
     finally { setBusy(false); }
   };
   return stopped ? (
-    <button onClick={act} disabled={busy} className="px-4 py-2 border border-base-border text-sm font-semibold hover:bg-base-tint">RESUME ROBOT</button>
+    <button onClick={act} disabled={busy} className="px-4 py-2 border border-base-border text-sm font-semibold hover:bg-base-tint">RESUME TRADING</button>
   ) : (
-    <button onClick={act} disabled={busy} className="px-5 py-2.5 bg-accent-down text-white text-sm font-bold tracking-[0.12em] shadow-lg hover:opacity-90">STOP ROBOT</button>
+    <button onClick={act} disabled={busy} className="px-5 py-2.5 bg-accent-down text-white text-sm font-bold tracking-[0.12em] shadow-lg hover:opacity-90">PAUSE ALL TRADING</button>
   );
 }
 

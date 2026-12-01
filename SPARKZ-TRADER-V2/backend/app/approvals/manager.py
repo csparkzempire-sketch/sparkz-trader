@@ -117,6 +117,7 @@ class ApprovalManager:
         self._thread: threading.Thread | None = None
         self.portfolio = None                     # app.risk.portfolio.PortfolioRisk: the total risk limit
         self.news = None                          # app.market.news.NewsFilter
+        self.paused = False                       # app.control.TradingPause: no new proposal or trade while paused
         self._load()
 
     # ------------------------------------------------------------------ persistence
@@ -188,7 +189,7 @@ class ApprovalManager:
 
     def scan(self) -> list[dict]:
         """Analyse each watched market whose APPROVAL_TF candle closed since the last look."""
-        if not self.cfg.enabled:
+        if not self.cfg.enabled or self.paused:
             return []
         tf, new = self.cfg.timeframe, []
         self.last_scan = self.clock()
@@ -288,6 +289,8 @@ class ApprovalManager:
                 self._set(p, "EXPIRED", "approved too late")
                 self._save()
                 raise ApprovalError(f"proposal #{pid} expired at {p['expires_at'][:16]} UTC")
+            if self.paused:
+                raise ApprovalError("trading is paused (Telegram /resume, or RESUME on the dashboard)")
             ex = self.executor_fn()
             if ex is None:
                 raise ApprovalError("trading is off: the server runs EXECUTION_MODE=SIMULATION. Approvals need "
@@ -465,6 +468,7 @@ class ApprovalManager:
             closed = [p for p in ps if p["status"] == "CLOSED" and p.get("profit") is not None]
             watched = self.watch.symbols()
             return {"config": self.cfg.__dict__, "markets": self.markets(), "robot_symbol": self.robot_symbol,
+                    "paused": self.paused,
                     "total_risk": None if self.portfolio is None else self.portfolio.snapshot(),
                     "news": news,
                     "market_modes": [{"symbol": w["symbol"], "broker_symbol": w["broker_symbol"], "mode": self.mode(w["symbol"]),

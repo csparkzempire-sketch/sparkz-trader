@@ -17,3 +17,6 @@ reports/lab/
 data/approvals.json
 data/approvals.tmp
 data/weekly_report.json
+data/paused.json
+data/phone_link.txt
+tools/

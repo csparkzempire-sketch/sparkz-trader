@@ -74,6 +74,12 @@ if not errorlevel 1 (
   start "SPARKZ 2 - MT5 bridge" /D "%~dp0" cmd /k python bridge\mt5_bridge.py
 )
 
+findstr /R /I /C:"^PHONE_ACCESS=on" ".env" >nul 2>nul
+if not errorlevel 1 (
+  powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -like '*phone_access.py*' }) { exit 0 } else { exit 1 }"
+  if errorlevel 1 start "SPARKZ 3 - phone access" /D "%~dp0" cmd /k python phone\phone_access.py
+)
+
 start "" http://127.0.0.1:8010
 echo.
 echo SPARKZ is running. Keep MT5 and the two SPARKZ windows open.
