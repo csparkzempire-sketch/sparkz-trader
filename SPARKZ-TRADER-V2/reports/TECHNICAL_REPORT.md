@@ -1023,3 +1023,55 @@ closed at zero instead of winning), the total changes by a few R either way with
 markets, and the worst drawdown is lower for Bitcoin at X = 0.5 but higher for gold and Ethereum. The robot keeps
 its exits: the plan's stop loss and take profit (set in MT5) and the 20-day time limit. Results:
 `reports/studies/assistant_<market>_1d_be05.json`, `_be10`, `_be15`.
+
+## 26. Scalping with rising lots, and five other scalping ideas (gold 1m, Jan–Sep 2025)
+
+### 26.1 The user's scalping robot (`app/research/scalp_ladder.py`)
+
+**How a cycle works:**
+- Analysis: the 1h/4h trend (§20's filter), checked every 5 minutes.
+- Opening trade: stop loss $3 and take profit $6 from the first entry.
+- Adds: a new trade of **double the lots** every $2 in favour, up to 3. The stop then moves to the previous entry.
+- Exit: everything closes at the take profit, at the stop, or after 30 minutes.
+- Lot after the cycle: **doubles after a winning cycle**, and returns to 0.01 after a loss.
+
+**Conditions:** spread 0.24, slippage 0.05, leverage 1:2000, stop before target inside a candle. Results are the whole run plus fresh 30-day accounts started every 7 days. 2025 was a strong bull year, and the robot only traded with the trend, so these are friendly conditions.
+
+| robot ($3 / $6) | $100 | $1,000 | $10,000 |
+|---|---|---|---|
+| doubling adds + doubling after wins (the request) | blown 3 Jan | blown 23 Jan; 91 % of 30-day accounts blown | $0 on 8 Sep |
+| same, first lot capped at 0.08 | blown 3 Jan | blown 23 Jan | $512 |
+| doubling after wins only | blown 3 Jan | blown 28 Jan | $4,167 (lot reached 10.24) |
+| doubling adds only | blown 7 Jan | blown 14 Feb | $2,923 |
+| fixed 0.01, no adds (control) | blown 17 Jan | blown 8 May | $7,645 |
+
+- With a $5 stop and a $10 target the picture is the same. The request's robot on $10,000 ended at $1,452, and 72 % of $1,000 months were blown.
+- The best single month was +302 % on $100, with 97 % of $100 months blown.
+- The control loses about $0.32 per cycle at 0.01 lot, mostly spread and slippage.
+- Doubling does not change the sign of the result. It makes the losses larger and arrive sooner.
+
+### 26.2 Five other short scalps (`app/research/scalp_ideas.py`)
+
+The rules and the pass rule were written before any result was seen:
+- **Signals:** taken on 5m closes; the trade opens on the next 1m open.
+- **Exits:** stop loss and take profit in multiples of the 5m ATR(14); 30 minutes at most.
+- **Size:** fixed 0.01 lot, one trade at a time.
+- **Pass rule:** average R > 0 with t ≥ 2, and positive in both Jan–May and Jun–Sep.
+
+| idea | trades | avg R (0.24 spread) | t | avg R (0.40 spread) |
+|---|---|---|---|---|
+| trend + RSI pullback, TP 1.5 / 2 ATR | 467 / 457 | −0.08 / −0.07 | −1.4 / −1.1 | −0.15 / −0.14 |
+| trend + 20-candle breakout | 1,459 / 1,319 | −0.12 / −0.11 | −3.9 / −3.1 | −0.19 / −0.18 |
+| London / New York opening-range breakout | 334 / 334 | −0.04 / 0.00 | −0.6 / 0.0 | −0.10 / −0.06 |
+| Asia-range breakout | 132 / 132 | −0.25 / −0.24 | −2.5 / −2.1 | −0.32 / −0.31 |
+| Bollinger fade with no trend, TP 1 / 1.5 ATR | 1,342 / 1,300 | −0.21 / −0.22 | −8.1 / −7.2 | −0.28 / −0.29 |
+
+**Result: none passed.** The best was the opening-range breakout at a 2 ATR target: exactly 0.00 R per trade at a 0.24 spread, and negative at 0.40. This matches §16 and §18: on gold, minutes-long trades do not earn back the spread.
+
+### 26.3 What was built anyway
+
+At the user's request, the scalping robot (`app/scalper/robot.py`) was built as described.
+- It trades **DEMO accounts only**: the server refuses it on a real account, and so does the bridge, even with `--live`.
+- It has its own magic number and `--max-scalp-lots` (default 1.28).
+- It starts stopped, with Start/Stop on the dashboard and on Telegram.
+

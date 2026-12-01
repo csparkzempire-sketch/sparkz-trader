@@ -21,3 +21,5 @@ data/paused.json
 data/bridge_done_orders.json*
 data/phone_link.txt
 tools/
+data/scalper.json
+data/scalper.tmp

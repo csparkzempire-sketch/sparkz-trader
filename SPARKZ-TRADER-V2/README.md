@@ -221,6 +221,22 @@ Each market the bridge watches has a mode on the **Multi-market robot** page: **
 and you are told on Telegram). The gold robot's own market is Off here unless you switch it on (that could double
 the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE` sets new markets' mode.
 
+### Scalper (demo only)
+
+The scalping robot you asked for (Scalper (demo) page; Telegram `/scalp_start`, `/scalp_stop`; `app/scalper/robot.py`).
+
+**How it trades:**
+- Analysis: the 1h/4h trend of gold, checked every 5 minutes while flat.
+- First trade: in the trend's direction, with a stop loss `SCALP_SL` (3 $) and a take profit `SCALP_TP` (6 $), both set in MT5.
+- Adds: a trade of double the lots each time price moves `SCALP_STEP` (2 $) further its way, up to `SCALP_MAX_ADDS` (3). The stop loss of the whole cycle then moves up to the previous entry.
+- End of a cycle: at the take profit, at the stop loss, or after `SCALP_MAX_MINUTES` (30).
+- Next lot: doubles after a winning cycle (up to `SCALP_LOT_CAP`, 1.28), and goes back to 0.01 after a loss.
+
+**Safety:**
+- **DEMO accounts only:** the server and the bridge both refuse a real account, even with MT5_LIVE and `--live`. Each trade is capped by the bridge's `--max-scalp-lots` / `BRIDGE_MAX_SCALP_LOTS`.
+- It starts **stopped**. The pause switch and the news filter apply to it.
+- Tested first on real 2025 gold: it lost on every account size, and so did five other scalping ideas (technical report §26).
+
 ### News filter
 
 No NEW trade, of the gold robot or the multi-market robot, from `NEWS_MINUTES_BEFORE` (30) minutes before to

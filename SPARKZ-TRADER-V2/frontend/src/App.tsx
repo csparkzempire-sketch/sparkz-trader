@@ -4,6 +4,7 @@ import AssistantPage from "./pages/AssistantPage";
 import ChartPage from "./pages/ChartPage";
 import TradesPage from "./pages/TradesPage";
 import ApprovalsPage from "./pages/ApprovalsPage";
+import ScalperPage from "./pages/ScalperPage";
 import AssistantBacktestPage from "./pages/AssistantBacktestPage";
 import EventsPage from "./pages/EventsPage";
 import LivePage, { StatusWord } from "./pages/LivePage";
@@ -12,7 +13,7 @@ import SystemPage from "./pages/SystemPage";
 import { useLive } from "./hooks/useLive";
 import { post } from "./services/api";
 
-const NAV: [string, string][] = [["live", "Live"], ["chart", "Chart"], ["approvals", "Multi-market robot"], ["trades", "Trade history"], ["assistant", "Assistant"], ["events", "Event log"],
+const NAV: [string, string][] = [["live", "Live"], ["chart", "Chart"], ["approvals", "Multi-market robot"], ["scalper", "Scalper (demo)"], ["trades", "Trade history"], ["assistant", "Assistant"], ["events", "Event log"],
   ["assistant-backtest", "Assistant backtest"], ["run", "Backtest"], ["stress", "Stress tests"],
   ["walk-forward", "Walk-forward"], ["lab", "Parameter lab"], ["system", "System"]];
 
@@ -80,6 +81,7 @@ export default function App() {
         {page === "chart" && <ChartPage />}
         {page === "trades" && <TradesPage />}
         {page === "approvals" && <ApprovalsPage />}
+        {page === "scalper" && <ScalperPage />}
         {page === "assistant-backtest" && <AssistantBacktestPage />}
         {page === "assistant" && <AssistantPage />}
         {page === "events" && <EventsPage live={data} />}

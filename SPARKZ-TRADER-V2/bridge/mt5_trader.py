@@ -16,6 +16,11 @@ Every couple of seconds the bridge:
 
 SPARKZ positions carry magic number MAGIC and the comment "SPARKZ <order>"; positions you open by hand are never touched.
 
+The scalper (backend/app/scalper/robot.py) sends SCALP_OPEN (a trade of the given lots with its stop loss and take
+profit; an add also moves the stop loss of the cycle's other trades) and SCALP_CLOSE (every trade of the cycle).
+They carry magic number MAGIC_SCALP and the comment "SPARKZ-S<cycle>". DEMO ONLY: refused on a real account even
+with --live. Each trade is capped by --max-scalp-lots.
+
 Before every OPENING order (closing is never blocked):
   - the MT5 terminal must be connected to the broker, the symbol must allow new trades, and its latest price must be
     under --max-tick-age seconds old (a frozen or closed market sends nothing);
@@ -39,11 +44,12 @@ import os
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 MAGIC = 26_11_2026
 COMMENT = "SPARKZ"
 MAGIC_APPROVED = 26_11_2027
+MAGIC_SCALP = 26_11_2028
 DONE = (10009, 10010)            # TRADE_RETCODE_DONE, TRADE_RETCODE_DONE_PARTIAL
 INVALID_STOPS = 10016            # TRADE_RETCODE_INVALID_STOPS
 CHECK_OK = (0, 10009)            # order_check: 0 = "Done"
@@ -68,7 +74,7 @@ class Trader:
     def __init__(self, mt5, symbol: str, server: str, token: str, post, get=http_get, allow_real: bool = False,
                  max_lots: float = 0.01, max_age: float = 20.0, deviation: int = 30, log=print,
                  max_approval_lots: float = 0.1, done_path: str | None = None, max_tick_age: float = 60.0,
-                 clock=time.time):
+                 clock=time.time, max_scalp_lots: float = 1.28):
         self.mt5, self.symbol, self.token = mt5, symbol, token
         base = server.rstrip("/")
         self.orders_url, self.result_url = base + "/api/bridge/orders", base + "/api/bridge/orders/result"
@@ -76,6 +82,7 @@ class Trader:
         self.allow_real, self.max_lots, self.max_age, self.deviation = allow_real, max_lots, max_age, deviation
         self.max_approval_lots = max_approval_lots
         self.done_path, self.max_tick_age, self.clock = done_path, max_tick_age, clock
+        self.max_scalp_lots = max_scalp_lots
         self.offset: float | None = None     # broker server time - UTC, hours (set by the bridge)
         self.last_risk: float | None = None  # money lost at the stop loss of the last opening order (MT5's figure)
         self.done: list[str] = self._load_done()     # order keys already handled (never executed twice)
@@ -146,7 +153,8 @@ class Trader:
                                "sl": float(p.sl), "tp": float(getattr(p, "tp", 0.0)), "profit": float(p.profit)}
                               for p in self._positions()],
                 "approved_positions": self._approved_payload(),
-                "features": ["approvals"]}           # this bridge understands OPEN_PLAN / CLOSE_TICKET
+                "scalp_positions": self._scalp_payload(), "scalp_closed": self._scalp_closed(),
+                "features": ["approvals", "scalper"]}    # OPEN_PLAN / CLOSE_TICKET, SCALP_OPEN / SCALP_CLOSE
 
     def _approved_payload(self) -> list[dict]:
         out = []
@@ -159,6 +167,119 @@ class Trader:
                         "tp": float(p.tp), "profit": float(p.profit), "comment": str(p.comment)[:32],
                         "price_current": float(getattr(p, "price_current", 0.0))})
         return out
+
+    def _scalp_payload(self) -> list[dict]:
+        out = []
+        for p in self.mt5.positions_get() or ():
+            if p.magic != MAGIC_SCALP:
+                continue
+            out.append({"ticket": int(p.ticket), "symbol": str(p.symbol)[:32],
+                        "side": "BUY" if p.type == self._c("POSITION_TYPE_BUY", 0) else "SELL",
+                        "volume": float(p.volume), "price_open": float(p.price_open), "sl": float(p.sl),
+                        "tp": float(p.tp), "profit": float(p.profit), "comment": str(p.comment)[:32],
+                        "price_current": float(getattr(p, "price_current", 0.0))})
+        return out
+
+    def _scalp_closed(self) -> dict[str, float]:
+        """Closed scalper positions of the last 2 days: position ticket -> profit incl. commission and swap."""
+        get = getattr(self.mt5, "history_deals_get", None)
+        if get is None:
+            return {}
+        now = datetime.now(timezone.utc)
+        try:
+            deals = get(now.replace(tzinfo=None) - timedelta(days=2),
+                        now.replace(tzinfo=None) + timedelta(days=1)) or ()
+        except Exception:
+            return {}
+        total, closed = {}, set()
+        for d in deals:
+            if getattr(d, "magic", 0) != MAGIC_SCALP:
+                continue
+            pid = int(getattr(d, "position_id", 0))
+            total[pid] = total.get(pid, 0.0) + float(d.profit) + float(getattr(d, "commission", 0.0)) + float(getattr(d, "swap", 0.0))
+            if getattr(d, "entry", 0) in (self._c("DEAL_ENTRY_OUT", 1), self._c("DEAL_ENTRY_OUT_BY", 3)):
+                closed.add(pid)
+        return {str(k): round(v, 2) for k, v in list(total.items())[-200:] if k in closed}
+
+    def scalp_open(self, o: dict, now: str) -> dict:
+        sym, side, comment = o["symbol"], o["side"], str(o["comment"])[:31]
+        info0 = self.mt5.account_info()
+        if not self.is_demo(info0):
+            return {"id": o["id"], "status": "REJECTED", "message": "the scalper trades DEMO accounts only"}
+        vol = float(o["volume"])
+        if vol > self.max_scalp_lots + 1e-9:
+            return {"id": o["id"], "status": "REJECTED",
+                    "message": f"{vol:g} lots is above the bridge's --max-scalp-lots {self.max_scalp_lots:g}"}
+        legs = [p for p in self.mt5.positions_get(symbol=sym) or () if p.magic == MAGIC_SCALP
+                and str(getattr(p, "comment", "")) == comment]
+        if int(o.get("leg", 0)) == 0 and legs:
+            p = legs[0]
+            return {"id": o["id"], "status": "FILLED", "price": float(p.price_open), "volume": float(p.volume),
+                    "time": now, "tickets": [int(p.ticket)], "message": "already open in MT5 (not sent twice)"}
+        if not self.mt5.symbol_select(sym, True):
+            return {"id": o["id"], "status": "REJECTED", "message": f"{sym} is not in this MT5 terminal"}
+        why = self.open_problem(sym)
+        if why:
+            return {"id": o["id"], "status": "REJECTED", "message": why}
+        info, tick = self.mt5.symbol_info(sym), self.mt5.symbol_info_tick(sym)
+        if info is None or tick is None or not tick.bid or not tick.ask:
+            return {"id": o["id"], "status": "REJECTED", "message": f"no price for {sym} from MT5"}
+        price = tick.ask if side == "BUY" else tick.bid
+        sign = 1 if side == "BUY" else -1
+        sl, tp = float(o["sl"]), float(o["tp"])
+        if (price - sl) * sign <= 0 or (tp - price) * sign <= 0:
+            return {"id": o["id"], "status": "REJECTED",
+                    "message": f"price {price} is no longer between the stop loss {sl} and the take profit {tp}"}
+        digits = int(getattr(info, "digits", 2))
+        req = {"action": self._c("TRADE_ACTION_DEAL", 1), "symbol": sym, "volume": vol,
+               "type": self._c("ORDER_TYPE_BUY", 0) if side == "BUY" else self._c("ORDER_TYPE_SELL", 1),
+               "price": price, "sl": round(sl, digits), "tp": round(tp, digits), "deviation": self.deviation,
+               "magic": MAGIC_SCALP, "comment": comment, "type_time": self._c("ORDER_TIME_GTC", 0),
+               "type_filling": self._filling(sym)}
+        self.last_risk = self.risk_at_stop(req)
+        res = self._send(req, True)
+        if res is None:
+            return {"id": o["id"], "status": "REJECTED", "message": f"order_send failed: {self.mt5.last_error()}"}
+        if res.retcode not in DONE:
+            return {"id": o["id"], "status": "REJECTED", "message": f"retcode {res.retcode}: {res.comment}"}
+        moved = []
+        if o.get("move_sl") is not None:                 # an add: the cycle's other trades get the new stop loss
+            for p in legs:
+                r2 = self.mt5.order_send({"action": self._c("TRADE_ACTION_SLTP", 6), "symbol": sym,
+                                          "position": int(p.ticket), "sl": round(float(o["move_sl"]), digits),
+                                          "tp": float(p.tp), "magic": MAGIC_SCALP})
+                moved.append(r2 is not None and r2.retcode in DONE)
+        msg = f"opened {vol:g} lots" + (f"; stop loss moved on {sum(moved)}/{len(moved)} trades" if moved else "")
+        return {"id": o["id"], "status": "FILLED", "price": float(res.price), "volume": float(res.volume), "time": now,
+                "tickets": [int(res.order)], "risk_at_stop": self.last_risk, "message": msg}
+
+    def scalp_close(self, o: dict, now: str) -> dict:
+        comment = str(o["comment"])[:31]
+        legs = [p for p in self.mt5.positions_get(symbol=o["symbol"]) or () if p.magic == MAGIC_SCALP
+                and str(getattr(p, "comment", "")) == comment]
+        if not legs:
+            return {"id": o["id"], "status": "FILLED", "price": None, "volume": 0.0, "time": now,
+                    "message": "no trade of this cycle is open in MT5"}
+        filled, value, tickets, errors = 0.0, 0.0, [], []
+        for p in legs:
+            tick = self.mt5.symbol_info_tick(p.symbol)
+            buy = p.type == self._c("POSITION_TYPE_BUY", 0)
+            req = {"action": self._c("TRADE_ACTION_DEAL", 1), "symbol": p.symbol, "volume": float(p.volume),
+                   "type": self._c("ORDER_TYPE_SELL", 1) if buy else self._c("ORDER_TYPE_BUY", 0),
+                   "price": (tick.bid if buy else tick.ask) if tick else 0.0, "position": int(p.ticket),
+                   "deviation": self.deviation, "magic": MAGIC_SCALP, "comment": "SPARKZ-S close",
+                   "type_time": self._c("ORDER_TIME_GTC", 0), "type_filling": self._filling(p.symbol)}
+            res = self.mt5.order_send(req)
+            if res is None or res.retcode not in DONE:
+                errors.append(f"#{p.ticket}: " + (str(self.mt5.last_error()) if res is None else f"retcode {res.retcode}"))
+                continue
+            filled += float(res.volume)
+            value += float(res.price) * float(res.volume)
+            tickets.append(int(p.ticket))
+        if errors and not filled:
+            return {"id": o["id"], "status": "REJECTED", "message": "; ".join(errors)[:300]}
+        return {"id": o["id"], "status": "FILLED", "price": value / filled if filled else None, "volume": filled,
+                "time": now, "tickets": tickets, "message": ("; ".join(errors) if errors else "closed")[:300]}
 
     # ---------------------------------------------------------------- market checks
     def tick_age(self, symbol: str) -> float | None:
@@ -285,7 +406,7 @@ class Trader:
         if not self.is_demo(info) and not self.allow_real:
             return "MT5 is not on a DEMO account"
         term = self.mt5.terminal_info()
-        if o["kind"] in ("OPEN_PLAN",) and term is not None and not term.trade_allowed:
+        if o["kind"] in ("OPEN_PLAN", "SCALP_OPEN") and term is not None and not term.trade_allowed:
             return "algo trading is OFF in MT5 (press the Algo Trading button)"
         if o.get("age_seconds", 0) > self.max_age:
             return f"order is {o['age_seconds']:.0f} s old (limit {self.max_age:g} s): not sent late"
@@ -390,6 +511,10 @@ class Trader:
             return {"id": o["id"], "status": "REJECTED", "message": why}
         if o["kind"] == "OPEN_PLAN":
             return self.open_plan(o, now)
+        if o["kind"] == "SCALP_OPEN":
+            return self.scalp_open(o, now)
+        if o["kind"] == "SCALP_CLOSE":
+            return self.scalp_close(o, now)
         if o["kind"] == "CLOSE_TICKET":
             return self.close_ticket(o, now)
         if o["kind"] == "OPEN":

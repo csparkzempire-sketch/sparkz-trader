@@ -1,0 +1,159 @@
+{
+ "meta": {
+  "spread": 0.4,
+  "slippage": 0.05,
+  "data": "2025-01-01 23:00:00+00:00 .. 2025-09-09 23:59:00+00:00"
+ },
+ "ideas": {
+  "pullback_rsi_sl1_tp1.5": {
+   "trades": 467,
+   "win_rate_pct": 43.5,
+   "avg_r": -0.147,
+   "t_stat": -2.74,
+   "net_usd_at_0.01_lot": -117.32,
+   "avg_r_jan_may": -0.091,
+   "avg_r_jun_sep": -0.228,
+   "exits": {
+    "target": 158,
+    "stop": 230,
+    "time": 79
+   },
+   "passes": false
+  },
+  "pullback_rsi_sl1_tp2": {
+   "trades": 457,
+   "win_rate_pct": 39.8,
+   "avg_r": -0.137,
+   "t_stat": -2.3,
+   "net_usd_at_0.01_lot": -101.39,
+   "avg_r_jan_may": -0.066,
+   "avg_r_jun_sep": -0.239,
+   "exits": {
+    "target": 105,
+    "stop": 234,
+    "time": 118
+   },
+   "passes": false
+  },
+  "breakout_20_sl1_tp1.5": {
+   "trades": 1459,
+   "win_rate_pct": 41.6,
+   "avg_r": -0.192,
+   "t_stat": -6.45,
+   "net_usd_at_0.01_lot": -613.23,
+   "avg_r_jan_may": -0.204,
+   "avg_r_jun_sep": -0.175,
+   "exits": {
+    "target": 476,
+    "stop": 718,
+    "time": 265
+   },
+   "passes": false
+  },
+  "breakout_20_sl1_tp2": {
+   "trades": 1319,
+   "win_rate_pct": 38.1,
+   "avg_r": -0.182,
+   "t_stat": -5.32,
+   "net_usd_at_0.01_lot": -542.93,
+   "avg_r_jan_may": -0.184,
+   "avg_r_jun_sep": -0.18,
+   "exits": {
+    "target": 287,
+    "stop": 663,
+    "time": 369
+   },
+   "passes": false
+  },
+  "orb_london_ny_sl1_tp1.5": {
+   "trades": 334,
+   "win_rate_pct": 44.6,
+   "avg_r": -0.1,
+   "t_stat": -1.59,
+   "net_usd_at_0.01_lot": -102.84,
+   "avg_r_jan_may": -0.109,
+   "avg_r_jun_sep": -0.086,
+   "exits": {
+    "target": 118,
+    "stop": 162,
+    "time": 54
+   },
+   "passes": false
+  },
+  "orb_london_ny_sl1_tp2": {
+   "trades": 334,
+   "win_rate_pct": 41.3,
+   "avg_r": -0.06,
+   "t_stat": -0.86,
+   "net_usd_at_0.01_lot": -74.01,
+   "avg_r_jan_may": -0.068,
+   "avg_r_jun_sep": -0.049,
+   "exits": {
+    "target": 85,
+    "stop": 165,
+    "time": 84
+   },
+   "passes": false
+  },
+  "asia_breakout_sl1_tp1.5": {
+   "trades": 132,
+   "win_rate_pct": 35.6,
+   "avg_r": -0.324,
+   "t_stat": -3.26,
+   "net_usd_at_0.01_lot": -89.42,
+   "avg_r_jan_may": -0.085,
+   "avg_r_jun_sep": -0.705,
+   "exits": {
+    "target": 40,
+    "stop": 75,
+    "time": 17
+   },
+   "passes": false
+  },
+  "asia_breakout_sl1_tp2": {
+   "trades": 132,
+   "win_rate_pct": 31.8,
+   "avg_r": -0.311,
+   "t_stat": -2.81,
+   "net_usd_at_0.01_lot": -72.84,
+   "avg_r_jan_may": -0.099,
+   "avg_r_jun_sep": -0.649,
+   "exits": {
+    "target": 29,
+    "stop": 78,
+    "time": 25
+   },
+   "passes": false
+  },
+  "bb_fade_range_sl1_tp1": {
+   "trades": 1342,
+   "win_rate_pct": 45.2,
+   "avg_r": -0.28,
+   "t_stat": -10.58,
+   "net_usd_at_0.01_lot": -1033.88,
+   "avg_r_jan_may": -0.252,
+   "avg_r_jun_sep": -0.319,
+   "exits": {
+    "target": 575,
+    "stop": 668,
+    "time": 99
+   },
+   "passes": false
+  },
+  "bb_fade_range_sl1_tp1.5": {
+   "trades": 1300,
+   "win_rate_pct": 37.1,
+   "avg_r": -0.29,
+   "t_stat": -9.34,
+   "net_usd_at_0.01_lot": -1117.36,
+   "avg_r_jan_may": -0.304,
+   "avg_r_jun_sep": -0.272,
+   "exits": {
+    "target": 381,
+    "stop": 719,
+    "time": 200
+   },
+   "passes": false
+  }
+ }
+}
