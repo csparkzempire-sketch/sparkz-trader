@@ -162,17 +162,21 @@ class ApprovalManager:
 
     # ------------------------------------------------------------------ scanning
     def mode(self, symbol: str) -> str:
-        """off / ask / auto. The robot's own market is off unless you switch it on (the robot trades it already)."""
-        if symbol in self.modes:
-            return self.modes[symbol]
+        """off / ask / auto. The gold robot's own market is always off here (it trades it already; both would double
+        the position), unless APPROVAL_INCLUDE_ROBOT_SYMBOL=true; a different saved choice for it is ignored."""
         if symbol == self.robot_symbol and not self.cfg.include_robot_symbol:
             return "off"
+        if symbol in self.modes:
+            return self.modes[symbol]
         return self.cfg.default_mode
 
     def set_mode(self, symbol: str, mode: str) -> str:
         symbol, mode = symbol.upper(), mode.lower()
         if mode not in MODES:
             raise ApprovalError(f"mode must be one of {', '.join(MODES)}")
+        if symbol == self.robot_symbol and mode != "off" and not self.cfg.include_robot_symbol:
+            raise ApprovalError(f"{symbol} is traded by the gold robot already: the multi-market robot stays off on it "
+                                "(both would double the position). APPROVAL_INCLUDE_ROBOT_SYMBOL=true allows it")
         with self.lock:
             self.modes[symbol] = mode
             self._save()

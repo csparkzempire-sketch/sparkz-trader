@@ -50,8 +50,10 @@ def trades(mode: str | None = Query(None, pattern="^(SIMULATION|MT5_DEMO|MT5_LIV
         running += b["pnl"]
         rows.append({"uid": b["uid"], "direction": b["direction"], "opened_at": b["opened_at"], "closed_at": b["closed_at"],
                      "lots": b.get("total_lots"), "entry": b.get("avg_entry"), "exit": b.get("exit_price"),
-                     "pnl": round(b["pnl"], 2), "r": round(b["pnl"] / risk_usd, 2) if risk_usd else None,
+                     "pnl": round(b["pnl"], 2),
+                     "r": round(b["pnl"] / (b.get("planned_risk_usd") or risk_usd), 2) if (b.get("planned_risk_usd") or risk_usd) else None,
                      "close_reason": b.get("close_reason"), "duration_minutes": b.get("duration_minutes"),
+                     "planned_risk": b.get("planned_risk_usd"),
                      "running_total": round(running, 2),
                      "balance_after": round(start + running, 2) if start is not None else None})
     out = {"symbol": symbol, "mode": mode, "current_mode": current_mode, "runs": hist["runs"],
@@ -65,3 +67,14 @@ def trades(mode: str | None = Query(None, pattern="^(SIMULATION|MT5_DEMO|MT5_LIV
     if out["now"] and mt5 and start is not None:
         out["now"]["mt5_change_since_start"] = round(mt5["balance"] - start, 2)
     return clean(out)
+
+
+@router.get("/vs-history")
+def vs_history():
+    """Each market's live results against its history study (app/engine/vs_history.py)."""
+    from app.engine.vs_history import build
+
+    r = runner()
+    t = trades(mode=r.s.execution.mode)
+    a = STATE.approvals.snapshot() if STATE.approvals is not None else None
+    return clean({"markets": build(t, a, r.s.market.timeframe)})

@@ -231,6 +231,14 @@ the news if it is still valid. Closing is never blocked. Upcoming events are lis
 The daily robots decide at the daily close, which rarely falls on news, so the filter seldom acts. See
 `backend/app/market/news.py`.
 
+### Live vs history
+
+The Trade history page compares each market's live closed trades (the gold robot's, and every market of the
+multi-market robot) with its history study: average R and win rate against the range history expects for that many
+trades (± 2 standard errors), with a verdict: too few to judge (under 10), in line, below what history expects (look
+closer) or above (likely luck). R is what the trade risked to its stop when it opened. The Sunday report includes
+it. `GET /api/trades/vs-history`, `backend/app/engine/vs_history.py`.
+
 ### Weekly report on Telegram
 
 Every Sunday at 18:00 UTC (`WEEKLY_REPORT_DAY`, `WEEKLY_REPORT_HOUR`; `WEEKLY_REPORT=off` disables it) one Telegram

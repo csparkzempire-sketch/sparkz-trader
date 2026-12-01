@@ -61,6 +61,7 @@ export default function TradesPage() {
               <StatCard label="MT5 balance now" value={now?.mt5_balance != null ? money(now.mt5_balance) + cur : "—"}
                 hint={now?.mt5_balance != null ? `equity ${money(now.mt5_equity)}${now.mt5_change_since_start != null ? ` · ${signedMoney(now.mt5_change_since_start)} since start (all trades, deposits included)` : ""}` : now ? "MT5 not connected" : "not the running account"} />
             </StatGrid>
+            <VsHistoryPanel />
             {d.open_trade && (
               <Panel title="Open trade now">
                 <p className="text-sm">
@@ -107,6 +108,32 @@ function WeeklyReportPanel() {
       </div>
       {msg && <p className="text-sm mt-2 text-base-muted">{msg}</p>}
       {w?.text && <pre className="mt-3 text-xs whitespace-pre-wrap bg-base-tint p-3 max-h-96 overflow-auto">{w.text}</pre>}
+    </Panel>
+  );
+}
+
+function VsHistoryPanel() {
+  const [rows, setRows] = useState<Dict[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const load = () => get("/api/trades/vs-history").then((d) => { setRows(d.markets); setError(null); }).catch((e) => setError((e as Error).message));
+    load(); const t = setInterval(load, 60_000); return () => clearInterval(t);
+  }, []);
+  const tone = (l: string) => l === "bad" ? "text-accent-down" : l === "good" || l === "ok" ? "text-accent-up" : "text-base-muted";
+  const r = (v: unknown) => (typeof v === "number" ? `${v > 0 ? "+" : ""}${v.toFixed(2)} R` : "—");
+  return (
+    <Panel title="Live vs the 18-year tests (each market)" right="R = the loss at the stop when the trade opened">
+      {error && <ErrorBox error={error} />}
+      {!rows ? null : (
+        <Table head={["Market", "Robot", "Live trades", "Live avg", "History avg", "History expects (for this many trades)", "Live win %", "Verdict"]}
+          align={["l", "l", "r", "r", "r", "l", "r", "l"]}
+          rows={rows.map((m) => [<b>{m.market}</b>, m.robot, m.live?.trades ?? 0, r(m.live?.avg_r), r(m.history?.avg_r),
+            m.expected_avg_r ? `${r(m.expected_avg_r[0])} to ${r(m.expected_avg_r[1])}` : "—",
+            m.live?.win_rate_pct != null ? `${num(m.live.win_rate_pct, 0)}% (history ${num(m.history?.win_rate_pct, 0)}%)` : "—",
+            <span className={tone(m.level)}>{m.verdict}</span>])}
+          empty="No market yet." />
+      )}
+      <p className="text-xs text-base-muted mt-2">A few trades can land anywhere: the expected range is wide at first and narrows as trades add up. Judge after 10 trades, firmly after 30. "Below" means look closer (costs, fills, a changed market), not panic.</p>
     </Panel>
   );
 }

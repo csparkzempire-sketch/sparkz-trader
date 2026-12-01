@@ -333,8 +333,15 @@ class AdaptiveGridBasketStrategy:
             return ev, None
         exit_comm = self.comm * b.total_lots
         pnl = b.pnl(f.price, self.inst, f.reference_mid, self.comm)
+        planned = b.loss_limit_usd
+        if b.plan_stop is not None:                      # 1 R = the loss at the plan's stop
+            try:
+                planned = max(0.0, -b.pnl(b.plan_stop, self.inst, f.reference_mid, self.comm))
+            except Exception:
+                pass
         b.mark(pnl, f.reference_mid, self.inst)
         rec = self.baskets.close(f.price, pnl, f.time, self.bar, f.close_reason or "UNKNOWN")
+        rec.planned_risk_usd = round(planned, 2) if planned else None
         cool = self.s.risk.cooldown_bars_after_close + (self.s.risk.cooldown_bars_after_loss if pnl < 0 else 0)
         # self.bar = bars closed so far; the basket closed during bar self.bar + 1. That bar can never
         # signal the next basket, and `cool` more bars are skipped after it.

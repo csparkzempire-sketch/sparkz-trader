@@ -309,3 +309,18 @@ def test_off_markets_are_not_scanned_and_modes_are_saved(setup, tmp_path):
     assert again.mode("XAUUSD") == "off"                          # the gold robot's own market, unless switched on
     snap = again.snapshot()
     assert {m["symbol"]: m["mode"] for m in snap["market_modes"]} == {"EURUSD": "off"}
+
+
+def test_the_gold_robot_market_stays_off_even_if_switched_on_before(setup, tmp_path):
+    import json
+    s = setup
+    with pytest.raises(ApprovalError, match="gold robot"):
+        s.m.set_mode("XAUUSD", "auto")
+    f = tmp_path / "a.json"                                       # a choice saved by an older version
+    f.write_text(json.dumps({"seq": 0, "order_seq": 0, "modes": {"XAUUSD": "auto", "BTCUSD": "auto"}, "proposals": []}))
+    m = ApprovalManager(ApprovalConfig(), book=s.book, watch=s.w, path=f, robot_symbol="XAUUSD")
+    assert m.mode("XAUUSD") == "off" and m.mode("BTCUSD") == "auto"
+    s.w.push("XAUUSDm", None, {"1d": []}, 2)
+    assert "XAUUSD" not in m.markets()
+    allowed = ApprovalManager(ApprovalConfig(include_robot_symbol=True), book=s.book, watch=s.w, path=None)
+    assert allowed.set_mode("XAUUSD", "ask") == "ask"
