@@ -5,6 +5,9 @@ Uses the same TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID as the alerts. A button pres
 that chat (anyone else who finds the bot is ignored). The bot reads presses with Telegram's getUpdates (long
 polling); nothing else may poll the same bot. The token appears only in request URLs and is never logged.
 APPROVAL_TELEGRAM_BUTTONS=off sends the proposals without buttons.
+
+Commands (only from that chat): /pause stops all new trades (both robots; open trades keep their stop loss and take
+profit in MT5), /resume, /status, /link (the phone dashboard address), /menu (buttons for all of these).
 """
 
 from __future__ import annotations
@@ -39,6 +42,9 @@ def proposal_text(p: dict) -> str:
 class TelegramApprovals:
     def __init__(self, token: str, chat_id: str, manager=None, buttons: bool = True, http=None):
         self.token, self.chat_id, self.manager, self.buttons = token, str(chat_id).strip(), manager, buttons
+        self.control = None                       # app.control.TradingPause
+        self.status_fn = None                     # () -> status text
+        self.link_fn = None                       # () -> phone dashboard address or None
         self.offset = 0
         self.errors = 0
         self.last_error: str | None = None
@@ -74,8 +80,49 @@ class TelegramApprovals:
         self._call("sendMessage", chat_id=self.chat_id, text=text[:4000], disable_web_page_preview=True)
 
     # ------------------------------------------------------------------ incoming button presses
+    MENU = {"inline_keyboard": [[{"text": "⏸ Pause all trading", "callback_data": "cmd:pause"},
+                                 {"text": "▶️ Resume", "callback_data": "cmd:resume"}],
+                                [{"text": "📊 Status", "callback_data": "cmd:status"},
+                                 {"text": "📱 Dashboard link", "callback_data": "cmd:link"}]]}
+
+    def command(self, name: str) -> str:
+        """pause / resume / status / link / menu / help -> the answer text."""
+        if name == "pause":
+            if self.control is None:
+                return "Pause is not available."
+            self.control.pause(by="Telegram")
+            return ("⏸ All new trading is PAUSED (gold robot and multi-market robot). Open trades keep their stop loss "
+                    "and take profit in MT5. Send /resume to start again.")
+        if name == "resume":
+            if self.control is None:
+                return "Resume is not available."
+            self.control.resume(by="Telegram")
+            return "▶️ Trading RESUMED: both robots may open new trades again."
+        if name == "status":
+            return self.status_fn() if self.status_fn else "Status is not available."
+        if name == "link":
+            link = self.link_fn() if self.link_fn else None
+            return (f"📱 Your SPARKZ dashboard: {link}\n(it asks for your dashboard password)" if link else
+                    "📱 Phone access is not running: start SPARKZ with PHONE_ACCESS on (SETUP_SPARKZ.bat).")
+        return ("SPARKZ commands:\n/pause - stop all new trades\n/resume - allow new trades again\n/status - robots, "
+                "open trades, risk\n/link - the dashboard on your phone\n/menu - buttons")
+
     def handle(self, update: dict) -> str | None:
         """One update from getUpdates. Returns what was done (for tests and the log)."""
+        msg = update.get("message")
+        if msg and not update.get("callback_query"):
+            chat = str((msg.get("chat") or {}).get("id", ""))
+            text = str(msg.get("text") or "").strip()
+            if chat != self.chat_id or not text.startswith("/"):
+                return "ignored: another chat" if chat != self.chat_id else None
+            name = text[1:].split()[0].split("@")[0].lower()
+            name = {"start": "menu", "stop": "pause"}.get(name, name)
+            answer = self.command(name)
+            payload = {"chat_id": self.chat_id, "text": answer[:4000]}
+            if name in ("menu", "help"):
+                payload["reply_markup"] = self.MENU
+            self._safe("sendMessage", **payload)
+            return answer
         cq = update.get("callback_query")
         if not cq:
             return None
@@ -85,6 +132,11 @@ class TelegramApprovals:
             return "ignored: another chat"
         data = str(cq.get("data", ""))
         action, _, num = data.partition(":")
+        if action == "cmd":
+            answer = self.command(num)
+            self._safe("answerCallbackQuery", callback_query_id=cq.get("id"), text=answer[:190])
+            self._safe("sendMessage", chat_id=self.chat_id, text=answer[:4000])
+            return answer
         if action not in ("ap", "rj") or not num.isdigit() or self.manager is None:
             self._safe("answerCallbackQuery", callback_query_id=cq.get("id"), text="Unknown button")
             return "ignored: unknown button"
@@ -115,7 +167,7 @@ class TelegramApprovals:
 
     def poll_once(self, timeout: int = 25) -> int:
         updates = self._call("getUpdates", offset=self.offset, timeout=timeout,
-                             allowed_updates=["callback_query"]) or []
+                             allowed_updates=["callback_query", "message"]) or []
         for u in updates:
             self.offset = max(self.offset, int(u.get("update_id", 0)) + 1)
             try:
@@ -126,8 +178,8 @@ class TelegramApprovals:
         return len(updates)
 
     def start(self) -> None:
-        if self._thread is not None or not self.buttons:
-            return
+        if self._thread is not None:
+            return                                # always polled: the commands work even without proposal buttons
         self._stop = False
 
         def loop():
