@@ -1004,3 +1004,21 @@ What this supports: crypto daily (Bitcoin, Ethereum) next to gold daily as the m
 currency pairs and US indices not traded automatically. Forward-testing on demo is still the next step for all
 of them: the history studies were chosen after gold's result, and live costs (crypto spreads, weekend gaps,
 swap) can differ from these assumptions.
+
+## 25. A break-even stop does not help
+
+Same daily studies as sections 21 and 24 (gold, Bitcoin, Ethereum, same costs), with one change: once price has gone
+X R in the trade's favour, the stop moves to the entry, used from the next hourly candle on
+(`ScalpParams.breakeven_at_r`). A trade freed earlier lets the next signal in, so trade counts differ.
+
+| market | no break-even | X = 0.5 | X = 1.0 | X = 1.5 |
+|---|---|---|---|---|
+| gold: trades, net R, t, total R | 488, +0.130, 2.38, 63 | 642, +0.061, 1.63, 39 | 524, +0.118, 2.38, 62 | 499, +0.133, 2.51, 66 |
+| Bitcoin | 232, +0.254, 3.07, 59 | 293, +0.162, 2.71, 47 | 242, +0.179, 2.41, 43 | 236, +0.217, 2.71, 51 |
+| Ethereum | 206, +0.264, 3.11, 54 | 284, +0.199, 3.31, 57 | 219, +0.241, 3.06, 53 | 211, +0.259, 3.11, 55 |
+
+The result per trade falls in almost every case (trades that come back to the entry before reaching the target are
+closed at zero instead of winning), the total changes by a few R either way with no direction common to the three
+markets, and the worst drawdown is lower for Bitcoin at X = 0.5 but higher for gold and Ethereum. The robot keeps
+its exits: the plan's stop loss and take profit (set in MT5) and the 20-day time limit. Results:
+`reports/studies/assistant_<market>_1d_be05.json`, `_be10`, `_be15`.
