@@ -277,6 +277,13 @@ bridge with `--trade`. Settings: `APPROVALS`, `APPROVAL_TF`, `APPROVAL_RISK`, `A
 Evidence: the daily assistant is positive on gold (not yet proven) and shows no edge on EURUSD, GBPUSD or USDJPY
 (technical report, section 23); other markets are untested. That is why these trades need your approval.
 
+### 24/7 on a Windows VPS
+
+`VPS_GUIDE.md`: rent a Windows VPS, install MT5 / Python / Node.js, copy SPARKZ with your `.env` and `data`, set
+`BRIDGE_MT5_PATH` (SETUP_SPARKZ.bat) so the bridge opens MT5 itself, run `AUTOSTART_SPARKZ.bat` (a Startup shortcut
+to START_SPARKZ.bat; double-click again to remove it) and Windows auto-logon, so it all comes back after a restart.
+Only one SPARKZ per MT5 account.
+
 ### One-click start on Windows
 
 In the `SPARKZ-TRADER-V2` folder:
