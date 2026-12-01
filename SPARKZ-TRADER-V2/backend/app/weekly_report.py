@@ -82,6 +82,18 @@ def build(now: datetime, since: datetime, robot_trades: dict | None, approvals: 
         lines.append(f"  #{p['id']} {p['side']} {p['symbol']}: {_money(p.get('profit'), cur)} ({p.get('close_reason')})")
     for p in a.get("active", [])[:8]:
         lines.append(f"  open #{p['id']} {p['side']} {p['symbol']}: {_money(p.get('profit'), cur)}")
+    # ---- live against history
+    try:
+        from app.engine.vs_history import build as vs
+        rows = [r for r in vs(robot_trades, approvals, timeframe) if r["live"]["trades"]]
+    except Exception:
+        rows = []
+    if rows:
+        lines.append("\n📈 Live vs the 18-year tests")
+        for r in rows:
+            h = r.get("history") or {}
+            lines.append(f"  {r['market']}: {r['live']['trades']} trades, avg {r['live']['avg_r']:+.2f} R "
+                         f"(history {h.get('avg_r', 0):+.2f} R): {r['verdict']}")
     # ---- account
     now_t = t.get("now") or {}
     bal = now_t.get("mt5_balance")

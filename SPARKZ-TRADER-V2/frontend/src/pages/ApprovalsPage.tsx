@@ -130,12 +130,13 @@ export default function ApprovalsPage() {
                       <span className="text-xs text-base-muted w-40">{m.broker_symbol}{m.age_seconds != null ? ` · prices ${m.age_seconds < 60 ? "live" : `${Math.round(m.age_seconds)} s old`}` : ""}</span>
                       <div className="flex border border-base-border" role="group" aria-label={`${m.symbol} mode`}>
                         {["off", "ask", "auto"].map((k) => (
-                          <button key={k} disabled={busy} onClick={() => setMode(m.symbol, k)}
-                            className={`px-3 py-1.5 text-sm ${m.mode === k ? (k === "auto" ? "bg-accent-up text-black font-semibold" : k === "ask" ? "bg-accent-brand text-white font-semibold" : "bg-base-tint text-base-text font-semibold") : "text-base-muted hover:text-base-text"}`}>
+                          <button key={k} disabled={busy || (m.robot_market && k !== "off" && !c.include_robot_symbol)} onClick={() => setMode(m.symbol, k)}
+                            title={m.robot_market && k !== "off" && !c.include_robot_symbol ? "the gold robot trades this market" : undefined}
+                            className={`px-3 py-1.5 text-sm disabled:opacity-40 disabled:cursor-not-allowed ${m.mode === k ? (k === "auto" ? "bg-accent-up text-black font-semibold" : k === "ask" ? "bg-accent-brand text-white font-semibold" : "bg-base-tint text-base-text font-semibold") : "text-base-muted hover:text-base-text"}`}>
                             {MODE_NAMES[k]}</button>
                         ))}
                       </div>
-                      {m.robot_market && <span className="text-xs text-accent-warn">the gold robot already trades this market: switching it on here can double the position</span>}
+                      {m.robot_market && <span className="text-xs text-accent-warn">traded by the gold robot: kept off here so the position is never doubled</span>}
                     </div>
                   ))}
                 </div>

@@ -209,6 +209,7 @@ class CompletedBasket:
     max_margin: float
     start_equity: float
     entries: list[dict] = field(default_factory=list)
+    planned_risk_usd: float | None = None   # what the trade risked to its stop when it opened (1 R)
 
     def to_dict(self) -> dict:
         d = asdict(self)
