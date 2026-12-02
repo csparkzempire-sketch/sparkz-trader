@@ -31,13 +31,14 @@ if not exist ".env" (
 )
 
 rem build the dashboard when it is missing or its source changed (a new download): a fingerprint of
-rem frontend\src, package.json and index.html is kept in frontend\dist\.sparkz-build
+rem frontend\src, frontend\public, package.json, index.html, mobile.html and vite.config.ts is kept in frontend\dist\.sparkz-build
 set "SPARKZ_FP="
-for /f "usebackq delims=" %%H in (`powershell -NoProfile -Command "$f = @(Get-ChildItem frontend\src -Recurse -File | Sort-Object FullName) + @(Get-Item frontend\package.json, frontend\index.html); $s = ($f | ForEach-Object { $_.FullName.Substring((Get-Location).Path.Length) + ':' + (Get-FileHash $_.FullName -Algorithm SHA256).Hash }) -join ';'; $b = [Text.Encoding]::UTF8.GetBytes($s); ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))).Replace('-', '')"`) do set "SPARKZ_FP=%%H"
+for /f "usebackq delims=" %%H in (`powershell -NoProfile -Command "$f = @(Get-ChildItem frontend\src, frontend\public -Recurse -File | Sort-Object FullName) + @(Get-Item frontend\package.json, frontend\index.html, frontend\mobile.html, frontend\vite.config.ts); $s = ($f | ForEach-Object { $_.FullName.Substring((Get-Location).Path.Length) + ':' + (Get-FileHash $_.FullName -Algorithm SHA256).Hash }) -join ';'; $b = [Text.Encoding]::UTF8.GetBytes($s); ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b))).Replace('-', '')"`) do set "SPARKZ_FP=%%H"
 set "SPARKZ_OLD="
 if exist "frontend\dist\.sparkz-build" set /p SPARKZ_OLD=<"frontend\dist\.sparkz-build"
 set "SPARKZ_BUILD="
 if not exist "frontend\dist\index.html" set "SPARKZ_BUILD=1"
+if not exist "frontend\dist\mobile.html" set "SPARKZ_BUILD=1"
 if not "%SPARKZ_FP%"=="%SPARKZ_OLD%" set "SPARKZ_BUILD=1"
 if defined SPARKZ_BUILD (
   echo Building the dashboard for this version, this takes a minute ...

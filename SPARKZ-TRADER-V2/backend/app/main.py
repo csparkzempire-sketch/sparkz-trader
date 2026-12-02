@@ -22,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api import (account, approvals, assistant, backtest, baskets, bridge, chart, control, execution, market, scalper, strategy,
+from app.api import (account, approvals, assistant, backtest, baskets, bot, bridge, chart, control, execution, market, mobile, scalper, strategy,
                      system, trades, weekly)
 from app.api.state import STATE
 from app.config import load_env_file
@@ -61,7 +61,7 @@ async def _dashboard_guard(request, call_next):
 app.add_middleware(BaseHTTPMiddleware, dispatch=_dashboard_guard)       # inside CORS: a 401 still gets CORS headers
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
                    allow_methods=["*"], allow_headers=["*"])
-for r in (market.router, scalper.router, strategy.router, baskets.router, account.router, backtest.router, system.router,
+for r in (market.router, bot.router, mobile.router, scalper.router, strategy.router, baskets.router, account.router, backtest.router, system.router,
           bridge.router, assistant.router, execution.router, chart.router, trades.router, approvals.router, weekly.router,
           control.router):
     app.include_router(r)
@@ -99,10 +99,17 @@ DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
+    NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate"}
+
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
+        if path == "app" or path.startswith("app/"):              # the phone app (installable, frontend/mobile.html)
+            return FileResponse(DIST / "mobile.html", headers=NO_CACHE)
         f = (DIST / path).resolve()
-        if path and f.is_file() and DIST.resolve() in f.parents and f.name != "index.html":
+        if path and f.is_file() and DIST.resolve() in f.parents and f.name not in ("index.html", "mobile.html"):
+            if f.name in ("sw.js", "app-manifest.json"):
+                return FileResponse(f, headers=NO_CACHE, media_type="application/javascript" if f.suffix == ".js"
+                                    else "application/manifest+json")
             return FileResponse(f)
         # the page itself is never kept by the browser, so a new version of the dashboard shows at once
         return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
