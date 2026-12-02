@@ -1098,3 +1098,25 @@ What changed and what didn't:
 - **Not fixed:** the entries carry no edge even before costs, and the spread makes them losing.
 - The ladder loses less than with the old rule, but still loses. The scalper stays demo only.
 
+### 26.5 "Pressing" winners: close at a small profit, reopen at double the lots (`app/research/scalp_press.py`)
+
+The user's strategy, as described:
+- Analysis: the trend on several timeframes (§26.4: 1h + 15m agree, no consolidation, a confirmed pullback starts a run).
+- First trade: 0.01 lot with a small take profit (TP) and a stop loss (SL).
+- Pressing: after every profit, the next trade opens at once at **double the lots** (0.02, 0.04 …, capped at 1.28).
+- End of a run: a stop loss, a change of character on the 1-minute structure, the 15m trend changing or consolidating, or 30 minutes.
+
+**Conditions:** gold 1m, Jan–Sep 2025; spread 0.24 plus slippage 0.05 per fill; reopening at the take-profit price without delay (the most favourable assumption for this style). Seconds data is not stored, so the 1-minute structure is the fastest view in the test. The live robot also checks the last 30 seconds of prices.
+
+| TP / SL ($) | trades won | fixed 0.01, $10,000 | pressing (doubling), $10,000 | pressing, $1,000 |
+|---|---|---|---|---|
+| 1 / 3 | 58.6 % | −$454 | −$4,520 | blown 13 Feb |
+| 1.5 / 3 | 50.5 % | −$359 | −$1,462 | blown 8 Jun |
+| 2 / 3 | 44.6 % | −$282 | −$442 | −$442 (median month −12 %) |
+| 2 / 4 | 46.7 % | −$289 | −$720 | blown 25 Jul |
+| 1 / 1.5 | 49.2 % | −$433 | −$2,035 | blown 21 May |
+
+- **Why it loses.** With a 1 $ take profit and a 3 $ stop, a trade nets about +0.66 $ when it wins and −3.34 $ when it loses (costs of 0.34 per round trip). It needs to win **83.5 %** of trades just to break even, and it won 58.6 %. At 1.5 / 3 the break-even is 74 %, against 50.5 % won.
+- **What doubling does.** A run ends with its largest trade at risk, so a single stop loss after a few profits costs more than all of them together. The best single months were +31 % to +37 %. The median month lost money in every version.
+- **What was built.** The live scalper's default mode is now press (`SCALP_MODE=press`), **demo accounts only**, exactly as described. The earlier mode stays as `SCALP_MODE=ladder`.
+

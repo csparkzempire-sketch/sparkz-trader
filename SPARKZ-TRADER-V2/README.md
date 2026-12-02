@@ -223,6 +223,18 @@ the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE`
 
 ### Scalper (demo only)
 
+**Press mode (`SCALP_MODE=press`, the default): the strategy you described.**
+- A run starts only when the trend analysis below agrees.
+- The first trade is 0.01 lot, with a small take profit `SCALP_PRESS_TP` (1.5 $) and a stop loss `SCALP_PRESS_SL` (3 $), both set in MT5.
+- When MT5 takes the profit, the next trade opens at once at double the lots (0.02, 0.04 …, up to `SCALP_LOT_CAP`), as long as everything still agrees:
+  - the 1h + 15m trend is unchanged and not consolidating;
+  - no change of character (CHoCH) on the 1-minute structure;
+  - the last `SCALP_SECONDS_WINDOW` (30) seconds of MT5 prices are not moving against it.
+- The run ends on a turn (the open trade is closed), on a stop loss, or after 30 minutes. The next run starts at 0.01.
+- Tested on 2025 gold: it lost in every version, and doubling made it lose more (technical report §26.5). That's why it is demo only.
+
+The earlier version (`SCALP_MODE=ladder`):
+
 The scalping robot you asked for (Scalper (demo) page; Telegram `/scalp_start`, `/scalp_stop`; `app/scalper/robot.py`).
 
 **How it trades:**

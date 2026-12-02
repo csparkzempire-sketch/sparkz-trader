@@ -65,7 +65,8 @@ def env(tmp_path):
     book.enabled = True
     w = watch_with(1, clock)
     ex = Ex()
-    sc = ScalpRobot(ScalpConfig(), book=book, watch=w, executor_fn=lambda: ex, clock=clock, path=tmp_path / "s.json")
+    sc = ScalpRobot(ScalpConfig(mode="ladder"), book=book, watch=w, executor_fn=lambda: ex, clock=clock,
+                    path=tmp_path / "s.json")
     patch(sc, clock, 1)
     acc = {"demo": True, "trade_allowed": True, "features": ["approvals", "scalper"], "balance": 1000, "equity": 1000,
            "scalp_positions": [], "scalp_closed": {}}
@@ -231,7 +232,8 @@ def test_real_account_paused_or_downtrend(env, tmp_path):
     assert e.book.open_orders(None) == [] and "paused" in e.sc.status
     e.sc.paused = False
     w = watch_with(-1, e.clock)
-    sc = ScalpRobot(ScalpConfig(), book=e.book, watch=w, executor_fn=lambda: e.ex, clock=e.clock, path=tmp_path / "x.json")
+    sc = ScalpRobot(ScalpConfig(mode="ladder"), book=e.book, watch=w, executor_fn=lambda: e.ex, clock=e.clock,
+                    path=tmp_path / "x.json")
     patch(sc, e.clock, -1)
     sc.start()
     sc.tick()
@@ -246,7 +248,7 @@ def test_refused_first_trade_and_saved_state(env, tmp_path):
     e.book.report({"id": o["id"], "status": "REJECTED", "message": "MT5 order check: No money"})
     e.sc.tick()
     assert e.sc.cycle is None and e.sc.history[-1]["state"] == "FAILED"
-    again = ScalpRobot(ScalpConfig(), book=e.book, watch=e.w, executor_fn=lambda: e.ex, clock=e.clock, path=tmp_path / "s.json")
+    again = ScalpRobot(ScalpConfig(mode="ladder"), book=e.book, watch=e.w, executor_fn=lambda: e.ex, clock=e.clock, path=tmp_path / "s.json")
     assert again.running and again.history[-1]["state"] == "FAILED"
 
 
@@ -308,3 +310,87 @@ def test_telegram_scalp_commands(env):
     bot.scalper = env.sc
     assert "STARTED" in bot.command("scalp_start") and env.sc.running
     assert "STOPPED" in bot.command("scalp_stop") and not env.sc.running
+
+
+# ------------------------------------------------------------------ press mode (the user's strategy)
+@pytest.fixture
+def press(env, tmp_path):
+    e = env
+    sc = ScalpRobot(ScalpConfig(), book=e.book, watch=e.w, executor_fn=lambda: e.ex, clock=e.clock,
+                    path=tmp_path / "p.json", store=SimpleNamespace(symbol=None))
+    patch(sc, e.clock, 1)
+    sc.press_check = lambda d: None                      # the market still agrees (tested below)
+    sc.m1_trend = lambda: 1
+    e.sc = sc
+    return e
+
+
+def closed_leg(e, closed):
+    for _ in range(2):
+        report(e, closed=closed)
+        e.sc.tick()
+
+
+def test_press_takes_small_profits_and_doubles_until_the_market_turns(press):
+    e = press
+    assert e.sc.cfg.mode == "press"
+    e.sc.start()
+    e.sc.tick()
+    o = fill(e, 2650.3, 0.01, 801)
+    assert (o["volume"], o["sl"], o["tp"]) == (0.01, 2647.3, 2651.8)      # 1.5 $ take profit, 3 $ stop
+    e.sc.tick()
+    quote(e.w, 2652.0)
+    closed_leg(e, {"801": 1.5})                                           # MT5 took the profit
+    o2 = fill(e, 2652.3, 0.02, 802)
+    assert (o2["volume"], o2["leg"], o2["tp"]) == (0.02, 1, 2653.8)
+    e.sc.tick()
+    closed_leg(e, {"801": 1.5, "802": 3.0})
+    o3 = fill(e, 2652.3, 0.04, 803)
+    assert o3["volume"] == 0.04
+    e.sc.tick()
+    e.sc.press_check = lambda d: "change of character (CHoCH) on the 1-minute structure"
+    closed_leg(e, {"801": 1.5, "802": 3.0, "803": 6.0})
+    h = e.sc.history[-1]
+    assert e.sc.cycle is None and h["profit"] == 10.5 and h["wins"] == 3 and "CHoCH" in h["close_reason"]
+    assert e.sc.lot == 0.01                                               # the next run starts at 0.01 again
+
+
+def test_press_stop_loss_ends_the_run_and_a_turn_closes_the_open_trade(press):
+    e = press
+    e.sc.start()
+    e.sc.tick()
+    fill(e, 2650.3, 0.01, 901)
+    e.sc.tick()
+    closed_leg(e, {"901": 1.5})
+    fill(e, 2650.3, 0.02, 902)
+    e.sc.tick()
+    closed_leg(e, {"901": 1.5, "902": -6.6})                              # the 0.02 trade hit its stop
+    h = e.sc.history[-1]
+    assert h["profit"] == -5.1 and h["close_reason"] == "stop loss" and e.sc.lot == 0.01
+    # a new run; the 1-minute structure turns against it while a trade is open: closed at once
+    e.clock.t += 31 * 60
+    quote(e.w, 2650.0)
+    report(e)
+    e.sc.tick()
+    fill(e, 2650.3, 0.01, 950)
+    e.sc.tick()
+    e.sc.m1_trend = lambda: -1
+    e.sc.tick()
+    assert e.book.fetch()[0]["kind"] == "SCALP_CLOSE" and "change of character" in e.sc.cycle["close_reason"]
+
+
+def test_press_checks_time_trend_structure_and_seconds(press, tmp_path):
+    e = press
+    sc = ScalpRobot(ScalpConfig(), book=e.book, watch=e.w, executor_fn=lambda: e.ex, clock=e.clock,
+                    path=tmp_path / "q.json", store=SimpleNamespace(symbol=None))
+    sc.cycle = {"t0": e.clock.t, "d": 1}
+    sc.frames = lambda: {"5m": pd.DataFrame(), "15m": pd.DataFrame(), "1h": pd.DataFrame()}
+    sc.m1_trend = lambda: 1
+    sc.ticks.extend([(e.clock.t - 20, 2650.0), (e.clock.t, 2650.6)])
+    assert sc.press_check(1) is None
+    sc.ticks.append((e.clock.t + 1, 2649.0))                              # the last seconds fell
+    assert "seconds" in sc.press_check(1)
+    sc.m1_trend = lambda: -1
+    assert "CHoCH" in sc.press_check(1)
+    e.clock.t += 31 * 60
+    assert "time limit" in sc.press_check(1)
