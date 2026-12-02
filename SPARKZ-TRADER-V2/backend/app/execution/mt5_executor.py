@@ -263,6 +263,8 @@ class MT5BridgeExecutor(ExecutionAdapter):
                        "protective_distance": None if intent.type == IntentType.CLOSE_BASKET
                        else self.protective_distance(intent.lots),
                        **self._exits(intent),
+                       **({"max_risk": (intent.meta or {}).get("max_risk")}
+                          if intent.type == IntentType.OPEN_BASKET and (intent.meta or {}).get("max_risk") else {}),
                        "created_at": now.isoformat()})
 
     @staticmethod

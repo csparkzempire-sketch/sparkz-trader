@@ -26,7 +26,7 @@ class FakeRobot:
 
 def test_trade_history_spans_restarts_and_modes(tmp_path):
     repo = Repository(f"sqlite:///{tmp_path / 't.db'}")
-    demo = load_settings(env={"MARKET_DATA_PROVIDER": "BRIDGE", "EXECUTION_MODE": "MT5_DEMO"})
+    demo = load_settings("assistant_daily", env={"MARKET_DATA_PROVIDER": "BRIDGE", "EXECUTION_MODE": "MT5_DEMO"})
     sim = load_settings(env={})
     for settings, baskets, sync in ((demo, [("A", 50.0, 1), ("B", -30.0, 2)], 1234.5), (sim, [("S", 99.0, 3)], None),
                                     (demo, [("C", 20.0, 4)], 1250.0)):

@@ -109,4 +109,12 @@ The trading engine runs on the Windows PC with MT5. The phone only sends command
   * WebSocket push for the app;
   * a settings editor with server validation;
   * the live-trading switch armed on the PC.
+* **Phase C, done:**
+  * the risk manager sizes every gold robot trade from the current equity (`RISK_PERCENT` / `MAX_RISK_PERCENT`; skipped when even 0.01 lot is above the maximum);
+  * 2 trades per session;
+  * a 24 h pause after 2 losses in a row;
+  * no trade without a stop;
+  * grids, adds and multipliers refused when orders go to MT5;
+  * an indicator table on every decision, shown in the phone app with the rules.
+* **Measured:** the daily robot's stop is about $200 (median since July 2025), so 0.01 lot = 2 % of a $10,000 account. The maximum risk setting decides how many daily trades a small account can take.
 

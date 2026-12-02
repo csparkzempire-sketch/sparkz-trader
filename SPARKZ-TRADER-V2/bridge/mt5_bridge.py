@@ -328,7 +328,8 @@ def parse_args(argv=None, environ=os.environ) -> argparse.Namespace:
                     help="execute the robot's orders (DEMO account only; .env BRIDGE_TRADE=true)")
     ap.add_argument("--mt5-path", default=env("BRIDGE_MT5_PATH") or None,
                     help="full path of terminal64.exe: the bridge opens MT5 itself (useful on a VPS after a reboot)")
-    ap.add_argument("--max-lots", type=float, default=0.01)
+    ap.add_argument("--max-lots", type=float, default=float(env("BRIDGE_MAX_LOTS") or 0.01),
+                    help="largest lot size of one gold robot order (default 0.01; .env BRIDGE_MAX_LOTS)")
     ap.add_argument("--max-approval-lots", type=float, default=float(env("BRIDGE_MAX_APPROVAL_LOTS") or 0.1),
                     help="largest lot size for a trade you approve on the dashboard (default 0.1)")
     ap.add_argument("--max-tick-age", type=float, default=float(env("BRIDGE_MAX_TICK_AGE") or 60.0),

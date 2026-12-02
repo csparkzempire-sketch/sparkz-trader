@@ -40,7 +40,7 @@ from app.market.providers.base import Tick
 from app.paper.account import PaperAccount
 from app.paper.positions import open_positions
 from app.paper.trades import TradeLedger
-from app.risk.risk_manager import RiskContext, RiskManager
+from app.risk.risk_manager import RiskContext, RiskManager, session_of
 from app.strategy.basket_manager import CompletedBasket
 from app.strategy.position_sizing import describe as describe_sizing
 from app.strategy.strategy import AdaptiveGridBasketStrategy, Event, StrategyView
@@ -142,19 +142,56 @@ class Robot:
         b.mark(pnl, lt.mid, self.inst)
         self.account.mark(pnl, self.inst.margin_usd(b.total_lots, lt.mid), b.n, b.total_lots, when)
 
-    def _risk_ctx(self, price: float) -> RiskContext:
+    def _risk_ctx(self, price: float, when: datetime | None = None) -> RiskContext:
         b = self.strategy.basket
+        when = when or (self.last_tick.time if self.last_tick else datetime.now(timezone.utc))
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        sess = session_of(when.astimezone(timezone.utc))
+        opened = [c.opened_at for c in self.completed] + ([b.opened_at] if b else [])
+        n_sess = sum(1 for t in opened if t is not None and session_of((t if t.tzinfo else t.replace(tzinfo=timezone.utc))
+                                                                         .astimezone(timezone.utc)) == sess)
+        streak, last_loss = 0, None
+        for c in reversed(self.completed):
+            if c.pnl > 0:
+                break
+            streak += 1
+            last_loss = last_loss or c.closed_at
+        pause_until = None
+        if last_loss is not None:
+            ll = last_loss if last_loss.tzinfo else last_loss.replace(tzinfo=timezone.utc)
+            pause_until = ll + timedelta(hours=self.s.risk.loss_streak_pause_hours)
+        broker = None
+        if self.live:
+            acc = self.executor.book.account_report()
+            broker = float(acc["equity"]) if acc and acc.get("equity") else None
         return RiskContext(self.account.equity, price, b.n if b else 0, b.total_lots if b else 0.0,
-                           b.last_pnl if b else 0.0, self.bar, self.strategy.cooldown_until, self.stopped, self.data_ok)
+                           b.last_pnl if b else 0.0, self.bar, self.strategy.cooldown_until, self.stopped, self.data_ok,
+                           broker_equity=broker, session_trades=n_sess, session=sess, loss_streak=streak,
+                           streak_pause_until=pause_until, now=when)
 
     # ------------------------------------------------------------------ order flow
+    def _max_risk(self, equity: float | None) -> float | None:
+        """The most a new trade may lose at its stop (the bridge checks it again with MT5's own figures)."""
+        if equity is None and self.live:
+            acc = self.executor.book.account_report()
+            equity = float(acc["equity"]) if acc and acc.get("equity") else None
+        return round(equity * self.s.risk.max_risk_percent / 100, 2) if equity else None
+
     def _submit(self, intents: list[OrderIntent], when: datetime, price: float) -> int:
         n = 0
         for it in intents:
-            d = self.risk.check(it, self._risk_ctx(price))
+            d = self.risk.check(it, self._risk_ctx(price, when))
             if not d.allowed:
                 self._emit(when, self.strategy.on_reject(it, d))
                 continue
+            if d.lots is not None and it.type == IntentType.OPEN_BASKET:
+                it.lots = d.lots                          # the risk manager decides the size, never the strategy
+                cap = self.account.equity if not self.live else None
+                it.meta = {**(it.meta or {}), "risk_usd": d.risk_usd,
+                           "max_risk": self._max_risk(cap)}
+                self.log.add(when, "RISK_APPROVED", f"Risk manager approved {it.direction}: {d.detail}",
+                             {"lots": d.lots, "risk_usd": d.risk_usd})
             if it.type == IntentType.ADD_POSITION:
                 self.log.add(when, "GRID_CHECK", f"Grid conditions checked: additional {it.direction} permitted "
                              f"({it.reason})", {"intent": it.to_dict()})
@@ -411,4 +448,33 @@ class Robot:
             "completed_baskets": len(self.completed),
             "sizing": describe_sizing(self.s.sizing, self.s.risk.max_positions, self.inst),
             "high_risk_settings": self.s.high_risk,
+            "indicators": self.indicators(),
+            "trade_rules": self.trade_rules(),
         }
+
+    def indicators(self) -> dict | None:
+        """EMA/RSI/MACD/ATR/Bollinger/support-resistance on the robot's closed candles (cached per candle)."""
+        c = self.market.candles
+        if c is None or len(c) < 60:
+            return None
+        key = (len(c), str(c["timestamp"].iloc[-1]))
+        if getattr(self, "_ind_key", None) != key:
+            from app.market.indicator_table import table
+            try:
+                self._ind = table(c.tail(400))
+            except Exception:
+                self._ind = None
+            self._ind_key = key
+        return self._ind
+
+    def trade_rules(self) -> dict:
+        """The risk rules as they stand now (shown in the phone app)."""
+        r = self.s.risk
+        ctx = self._risk_ctx(self.last_tick.mid if self.last_tick else 0.0)
+        paused = (r.max_consecutive_losses and ctx.loss_streak >= r.max_consecutive_losses and ctx.streak_pause_until
+                  and ctx.now < ctx.streak_pause_until)
+        return {"risk_percent": r.risk_percent, "max_risk_percent": r.max_risk_percent,
+                "max_trades_per_session": r.max_trades_per_session, "session": ctx.session,
+                "session_trades": ctx.session_trades, "max_consecutive_losses": r.max_consecutive_losses,
+                "loss_streak": ctx.loss_streak,
+                "paused_until": ctx.streak_pause_until.isoformat() if paused else None}

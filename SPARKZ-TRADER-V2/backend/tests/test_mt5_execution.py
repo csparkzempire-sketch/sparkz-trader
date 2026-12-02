@@ -102,9 +102,12 @@ def http(client):
     return post, get
 
 
-def demo_settings(mode="MT5_DEMO", **kw):
+def demo_settings(mode="MT5_DEMO", risk=None, **kw):
+    """These tests are about the order flow: equity sizing (which needs a plan stop) is off unless `risk` is given;
+    tests/test_trade_rules.py covers it."""
     return load_settings("assistant", env={}, overrides={"market": {"provider": "BRIDGE"},
-                                                         "execution": {"mode": mode, **kw}})
+                                                         "execution": {"mode": mode, **kw},
+                                                         "risk": risk or {"risk_percent": 0}})
 
 
 def intent(kind=IntentType.OPEN_BASKET, lots=0.01, direction="BUY"):

@@ -125,6 +125,8 @@ export function BotScreen({ s, reload, say }: Ctx) {
           </div>
         ))}
       </section>
+      <IndicatorCard d={(s?.decisions ?? [])[0]} />
+      <RulesCard r={(s?.decisions ?? [])[0]?.rules} />
       {sc && (
         <section className="card">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -334,5 +336,38 @@ export function SettingsSheet({ s, onClose, say }: Ctx & { onClose: () => void }
         </div>
       </section>
     </Sheet>
+  );
+}
+
+function IndicatorCard({ d }: { d?: Dict }) {
+  const t: Dict | null = d?.indicators ?? null;
+  if (!t) return null;
+  const n = (v: unknown) => (isNum(v) ? px(v) : "—");
+  return (
+    <section className="card">
+      <h3>Gold robot · indicators ({d?.rules ? "daily candles" : "closed candles"})</h3>
+      <div className="grid3" style={{ marginBottom: 10 }}>
+        <Stat l="EMA 20" v={n(t.ema20)} /><Stat l="EMA 50" v={n(t.ema50)} /><Stat l="EMA 200" v={n(t.ema200)} />
+        <Stat l="RSI 14" v={isNum(t.rsi) ? t.rsi.toFixed(0) : "—"} cls={isNum(t.rsi) ? (t.rsi >= 70 || t.rsi <= 30 ? "gold" : "") : ""} />
+        <Stat l="MACD" v={isNum(t.macd_hist) ? signed(t.macd_hist) : "—"} cls={tone(t.macd_hist)} />
+        <Stat l="ATR 14" v={n(t.atr)} />
+        <Stat l="BB upper" v={n(t.bb_upper)} /><Stat l="Support" v={n(t.support)} cls="up" /><Stat l="Resistance" v={n(t.resistance)} cls="down" />
+      </div>
+      <ul className="feed">{(t.read ?? []).map((x: string, i: number) => <li key={i} style={{ gridTemplateColumns: "14px 1fr" }}><span className="gold">•</span><span>{x}</span></li>)}</ul>
+    </section>
+  );
+}
+
+function RulesCard({ r }: { r?: Dict }) {
+  if (!r) return null;
+  return (
+    <section className="card">
+      <h3>Risk manager · every trade must pass</h3>
+      <Row k="Risk per trade" v={`${r.risk_percent}% of equity (max ${r.max_risk_percent}%)`} />
+      <Row k={`Trades this session (${String(r.session ?? "").split(" ").slice(1).join(" ")})`} v={`${r.session_trades} of ${r.max_trades_per_session}`} />
+      <Row k="Losing trades in a row" v={`${r.loss_streak} (pause at ${r.max_consecutive_losses || "off"})`} cls={r.paused_until ? "down" : ""} />
+      {r.paused_until && <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Paused after losses until {day(r.paused_until)}.</p>}
+      <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>No martingale, no grid, no averaging down, never without a stop loss. Lots come only from your equity and the stop distance.</p>
+    </section>
   );
 }
