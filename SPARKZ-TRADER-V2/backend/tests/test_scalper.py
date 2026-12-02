@@ -394,3 +394,44 @@ def test_press_checks_time_trend_structure_and_seconds(press, tmp_path):
     assert "CHoCH" in sc.press_check(1)
     e.clock.t += 31 * 60
     assert "time limit" in sc.press_check(1)
+
+
+# ------------------------------------------------------------------ many markets
+def test_many_markets_each_with_its_own_orders_comments_and_limit(env, tmp_path):
+    from app.scalper.robot import ScalpManager, MARKET_BLOCK, ORDER_BASE
+    e = env
+    e.w.push("EURUSDm", {"bid": 1.0850, "ask": 1.0851}, {})
+    e.w.push("BTCUSDm", {"bid": 90000.0, "ask": 90010.0}, {})
+    m = ScalpManager(ScalpConfig(max_markets=2), book=e.book, watch=e.w, executor_fn=lambda: e.ex, clock=e.clock,
+                     data_dir=tmp_path, store=SimpleNamespace(symbol=None))
+    assert m.symbols() == ["XAUUSD", "BTCUSD", "EURUSD"]                 # gold first, then every watched market
+    for s in m.symbols():
+        r = m._robot(s)
+        patch(r, e.clock, 1)
+        r.press_distances = lambda: (1.5, 3.0)
+    m.start()
+    m.tick()
+    orders = e.book.fetch()
+    assert len(orders) == 2                                             # SCALP_MAX_MARKETS = 2 runs at once
+    by = {o["symbol"]: o for o in orders}
+    assert by["XAUUSDm"]["comment"] == "SPARKZ-S1" and by["XAUUSDm"]["id"] == ORDER_BASE + 1
+    other = [o for o in orders if o["symbol"] != "XAUUSDm"][0]
+    assert other["comment"].startswith("SPARKZ-S") and other["comment"] != "SPARKZ-S1"
+    assert other["id"] > ORDER_BASE + MARKET_BLOCK - 1
+    assert "markets already have a run open" in m.robots["EURUSD"].status
+    snap = m.snapshot()
+    assert snap["running"] and len(snap["markets"]) == 3 and len(snap["cycles_open"]) == 2
+    m.paused = True
+    assert all(r.paused for r in m.robots.values())
+    assert m.cancel_queued() == 0 and m.stop()["running"] is False
+
+
+def test_press_distances_are_dollars_on_gold_and_atr_elsewhere(env, tmp_path):
+    e = env
+    idx = pd.date_range(end=pd.Timestamp("2026-10-01 11:55", tz="UTC"), periods=60, freq="5min")
+    e.w.push("EURUSDm", {"bid": 1.085, "ask": 1.0851},
+             {"5m": [{"time": t.isoformat(), "open": 1.085, "high": 1.0855, "low": 1.0845, "close": 1.085} for t in idx]})
+    eu = ScalpRobot(ScalpConfig(symbol="EURUSD"), book=e.book, watch=e.w, path=None, store=SimpleNamespace(symbol=None))
+    tp, sl = eu.press_distances()
+    assert tp == pytest.approx(0.4 * 0.001, rel=0.2) and sl == pytest.approx(2 * tp)
+    assert ScalpRobot(ScalpConfig(), book=e.book, watch=e.w, path=None, store=SimpleNamespace(symbol=None)).press_distances() == (1.5, 3.0)

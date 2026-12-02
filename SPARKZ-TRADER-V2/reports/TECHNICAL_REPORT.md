@@ -1120,3 +1120,7 @@ The user's strategy, as described:
 - **What doubling does.** A run ends with its largest trade at risk, so a single stop loss after a few profits costs more than all of them together. The best single months were +31 % to +37 %. The median month lost money in every version.
 - **What was built.** The live scalper's default mode is now press (`SCALP_MODE=press`), **demo accounts only**, exactly as described. The earlier mode stays as `SCALP_MODE=ladder`.
 
+- **Many markets (built on request):** the press scalper runs on gold and every market the bridge watches at the same time (`SCALP_MARKETS`, `SCALP_MAX_MARKETS`), with take profit and stop in units of each market's 5-minute ATR outside gold.
+  - No minute-level history exists here for those markets, so they are untested at this speed.
+  - The daily tests (§23–24) found no edge on EURUSD, GBPUSD or USDJPY.
+

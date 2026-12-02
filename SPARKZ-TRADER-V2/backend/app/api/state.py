@@ -65,11 +65,11 @@ class AppState:
         self.approvals.news = self.news
         if live:
             r.robot.executor.news_check = self.news.check
-        from app.scalper.robot import ScalpConfig, ScalpRobot
+        from app.scalper.robot import ScalpConfig, ScalpManager
         if self.scalper is not None:
             self.scalper.stop_loop()
-        self.scalper = ScalpRobot(ScalpConfig.from_env(), executor_fn=lambda: r.robot.executor if live else None,
-                                  notify=self.approval_bot)
+        self.scalper = ScalpManager(ScalpConfig.from_env(), executor_fn=lambda: r.robot.executor if live else None,
+                                    notify=self.approval_bot)
         self.scalper.news = self.news
         self._build_weekly()
         from app.control import TradingPause

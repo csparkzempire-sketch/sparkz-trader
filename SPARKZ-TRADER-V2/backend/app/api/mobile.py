@@ -112,11 +112,13 @@ def _closed_trades() -> list[dict]:
         for c in sc.history:
             if c.get("state") == "CLOSED" and c.get("profit") is not None:
                 legs = c.get("legs") or []
-                rows.append({"robot": "Scalper", "symbol": sc.cfg.symbol, "side": c["side"],
+                rows.append({"robot": "Scalper", "symbol": c.get("symbol") or sc.cfg.symbol, "side": c["side"],
                              "lots": round(sum(l.get("volume") or 0 for l in legs), 2),
                              "entry": legs[0].get("price") if legs else None, "exit": None, "profit": c["profit"],
                              "opened_at": c.get("opened_at"), "closed_at": c.get("closed_at"), "minutes": c.get("minutes"),
-                             "reason": c.get("close_reason"), "strategy": "scalper (trend pullback)"})
+                             "reason": c.get("close_reason"),
+                             "strategy": "scalper press (close in profit, double)" if c.get("mode") == "press"
+                             else "scalper (trend pullback)"})
     rows.sort(key=lambda x: str(x.get("closed_at") or ""))
     return rows
 
