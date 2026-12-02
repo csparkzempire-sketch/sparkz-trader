@@ -99,8 +99,9 @@ def stop():
 def emergency_stop(close_positions: bool | None = Query(None)):
     _control().pause(by="EMERGENCY STOP (phone/dashboard)", kind="emergency")
     done = {"cancelled_orders": 0, "closing": []}
-    for owner in ("approval", "scalper"):
-        done["cancelled_orders"] += len(ORDERS.cancel_queued(owner))
+    done["cancelled_orders"] += len(ORDERS.cancel_queued("approval"))
+    if STATE.scalper is not None:
+        done["cancelled_orders"] += STATE.scalper.cancel_queued()
     if close_positions if close_positions is not None else _close_default():
         r = STATE.runner
         if r is not None:
@@ -117,10 +118,10 @@ def emergency_stop(close_positions: bool | None = Query(None)):
                     except Exception as e:
                         done["closing"].append(f"#{p['id']} not closed: {e}")
         sc = STATE.scalper
-        if sc is not None and sc.cycle and sc.cycle.get("state") == "OPEN":
+        if sc is not None and sc.cycle:
             try:
                 sc.close_now()
-                done["closing"].append(f"scalper cycle #{sc.cycle['id']}")
+                done["closing"].append("scalper runs")
             except Exception as e:
                 done["closing"].append(f"scalper not closed: {e}")
     return {**status(), "emergency": done}

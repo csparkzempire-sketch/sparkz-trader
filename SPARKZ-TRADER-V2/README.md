@@ -223,6 +223,25 @@ the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE`
 
 ### Scalper (demo only)
 
+**Press mode (`SCALP_MODE=press`, the default): the strategy you described.**
+- A run starts only when the trend analysis below agrees.
+- The first trade is 0.01 lot, with a small take profit `SCALP_PRESS_TP` (1.5 $) and a stop loss `SCALP_PRESS_SL` (3 $), both set in MT5.
+- When MT5 takes the profit, the next trade opens at once at double the lots (0.02, 0.04 …, up to `SCALP_LOT_CAP`), as long as everything still agrees:
+  - the 1h + 15m trend is unchanged and not consolidating;
+  - no change of character (CHoCH) on the 1-minute structure;
+  - the last `SCALP_SECONDS_WINDOW` (30) seconds of MT5 prices are not moving against it.
+- The run ends on a turn (the open trade is closed), on a stop loss, or after 30 minutes. The next run starts at 0.01.
+- Tested on 2025 gold: it lost in every version, and doubling made it lose more (technical report §26.5). That's why it is demo only.
+- **Close first, then double:** each trade is closed in profit by its own take profit in MT5. Only then is the trend checked again and the next, bigger trade opened. Two trades of a run are never open together.
+- **Many markets at once (`SCALP_MARKETS=all`, the default):**
+  - The scalper runs on gold and on every market the MT5 bridge watches (`BRIDGE_WATCH`: EURUSD, BTCUSD …), each with its own analysis and lot ladder, at most `SCALP_MAX_MARKETS` (4) runs at once.
+  - For a fixed set, use a list such as `SCALP_MARKETS=XAUUSD,EURUSD,BTCUSD`.
+  - Outside gold, the take profit and stop are `SCALP_PRESS_TP_ATR` (0.4) and `SCALP_PRESS_SL_ATR` (0.8) × the market's 5-minute ATR.
+  - Other markets have no 1-minute candles from the bridge, so their fastest structure is the 5-minute one and their prices arrive every 5 seconds.
+  - These markets have no minute-level test: only gold has minute history here.
+
+The earlier version (`SCALP_MODE=ladder`):
+
 The scalping robot you asked for (Scalper (demo) page; Telegram `/scalp_start`, `/scalp_stop`; `app/scalper/robot.py`).
 
 **How it trades:**

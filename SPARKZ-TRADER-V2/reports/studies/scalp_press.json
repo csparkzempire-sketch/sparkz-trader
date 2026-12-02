@@ -1,0 +1,490 @@
+{
+ "meta": {
+  "spread": 0.24,
+  "slippage": 0.05,
+  "data": "2025-01-01 23:00:00+00:00 .. 2025-09-09 23:59:00+00:00",
+  "run_starts": 1039
+ },
+ "variants": {
+  "tp1_sl3_fixed_0.01": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 545.61,
+     "blown_at": null,
+     "runs": 511,
+     "runs_won_pct": 22.3,
+     "trades": 1151,
+     "trades_won_pct": 58.6,
+     "avg_run_usd": -0.89,
+     "worst_run_usd": -3.34,
+     "best_run_usd": 10.78,
+     "max_drawdown_pct": 45.4
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -5.7,
+     "best_return_pct": -2.6,
+     "worst_return_pct": -8.6,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 9545.61,
+     "blown_at": null,
+     "runs": 511,
+     "runs_won_pct": 22.3,
+     "trades": 1151,
+     "trades_won_pct": 58.6,
+     "avg_run_usd": -0.89,
+     "worst_run_usd": -3.34,
+     "best_run_usd": 10.78,
+     "max_drawdown_pct": 4.5
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -0.6,
+     "best_return_pct": -0.3,
+     "worst_return_pct": -0.9,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "tp1_sl3_doubling": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown_at": "2025-02-13 01:15:00+00:00",
+     "runs": 94,
+     "runs_won_pct": 6.4,
+     "trades": 196,
+     "trades_won_pct": 53.6,
+     "avg_run_usd": -10.64,
+     "worst_run_usd": -232.34,
+     "best_run_usd": 28.04,
+     "max_drawdown_pct": 100.0
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 21.9,
+     "median_return_pct": -63.1,
+     "best_return_pct": 30.8,
+     "worst_return_pct": -100.0,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 5479.83,
+     "blown_at": null,
+     "runs": 509,
+     "runs_won_pct": 11.0,
+     "trades": 1154,
+     "trades_won_pct": 58.8,
+     "avg_run_usd": -8.88,
+     "worst_run_usd": -394.26,
+     "best_run_usd": 872.62,
+     "max_drawdown_pct": 52.8
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -6.3,
+     "best_return_pct": 3.1,
+     "worst_return_pct": -13.9,
+     "profitable_months_pct": 3.1
+    }
+   }
+  },
+  "tp1.5_sl3_fixed_0.01": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 641.01,
+     "blown_at": null,
+     "runs": 522,
+     "runs_won_pct": 28.2,
+     "trades": 924,
+     "trades_won_pct": 50.5,
+     "avg_run_usd": -0.69,
+     "worst_run_usd": -3.34,
+     "best_run_usd": 12.48,
+     "max_drawdown_pct": 36.2
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -4.2,
+     "best_return_pct": -2.0,
+     "worst_return_pct": -7.3,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 9641.01,
+     "blown_at": null,
+     "runs": 522,
+     "runs_won_pct": 28.2,
+     "trades": 924,
+     "trades_won_pct": 50.5,
+     "avg_run_usd": -0.69,
+     "worst_run_usd": -3.34,
+     "best_run_usd": 12.48,
+     "max_drawdown_pct": 3.6
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -0.4,
+     "best_return_pct": -0.2,
+     "worst_return_pct": -0.7,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "tp1.5_sl3_doubling": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown_at": "2025-06-08 23:25:00+00:00",
+     "runs": 291,
+     "runs_won_pct": 16.8,
+     "trades": 487,
+     "trades_won_pct": 47.6,
+     "avg_run_usd": -3.44,
+     "worst_run_usd": -70.92,
+     "best_run_usd": 15.46,
+     "max_drawdown_pct": 100.0
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -23.6,
+     "best_return_pct": 26.5,
+     "worst_return_pct": -69.0,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 8537.75,
+     "blown_at": null,
+     "runs": 513,
+     "runs_won_pct": 17.3,
+     "trades": 905,
+     "trades_won_pct": 50.3,
+     "avg_run_usd": -2.85,
+     "worst_run_usd": -280.2,
+     "best_run_usd": 705.72,
+     "max_drawdown_pct": 21.2
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -2.4,
+     "best_return_pct": 2.7,
+     "worst_return_pct": -6.9,
+     "profitable_months_pct": 3.1
+    }
+   }
+  },
+  "tp2_sl3_fixed_0.01": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 717.55,
+     "blown_at": null,
+     "runs": 517,
+     "runs_won_pct": 29.2,
+     "trades": 790,
+     "trades_won_pct": 44.6,
+     "avg_run_usd": -0.55,
+     "worst_run_usd": -3.34,
+     "best_run_usd": 13.5,
+     "max_drawdown_pct": 29.4
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -3.4,
+     "best_return_pct": -0.6,
+     "worst_return_pct": -7.1,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 9717.55,
+     "blown_at": null,
+     "runs": 517,
+     "runs_won_pct": 29.2,
+     "trades": 790,
+     "trades_won_pct": 44.6,
+     "avg_run_usd": -0.55,
+     "worst_run_usd": -3.34,
+     "best_run_usd": 13.5,
+     "max_drawdown_pct": 2.9
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -0.3,
+     "best_return_pct": -0.1,
+     "worst_return_pct": -0.7,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "tp2_sl3_doubling": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 558.34,
+     "blown_at": null,
+     "runs": 512,
+     "runs_won_pct": 21.5,
+     "trades": 782,
+     "trades_won_pct": 44.5,
+     "avg_run_usd": -0.86,
+     "worst_run_usd": -51.58,
+     "best_run_usd": 451.78,
+     "max_drawdown_pct": 86.7
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -12.2,
+     "best_return_pct": 36.8,
+     "worst_return_pct": -19.4,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 9558.34,
+     "blown_at": null,
+     "runs": 512,
+     "runs_won_pct": 21.5,
+     "trades": 782,
+     "trades_won_pct": 44.5,
+     "avg_run_usd": -0.86,
+     "worst_run_usd": -51.58,
+     "best_run_usd": 451.78,
+     "max_drawdown_pct": 8.7
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -1.2,
+     "best_return_pct": 3.7,
+     "worst_return_pct": -1.9,
+     "profitable_months_pct": 3.1
+    }
+   }
+  },
+  "tp2_sl4_fixed_0.01": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 711.21,
+     "blown_at": null,
+     "runs": 512,
+     "runs_won_pct": 31.8,
+     "trades": 801,
+     "trades_won_pct": 46.7,
+     "avg_run_usd": -0.56,
+     "worst_run_usd": -4.34,
+     "best_run_usd": 13.5,
+     "max_drawdown_pct": 30.4
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -3.6,
+     "best_return_pct": -0.6,
+     "worst_return_pct": -7.1,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 9711.21,
+     "blown_at": null,
+     "runs": 512,
+     "runs_won_pct": 31.8,
+     "trades": 801,
+     "trades_won_pct": 46.7,
+     "avg_run_usd": -0.56,
+     "worst_run_usd": -4.34,
+     "best_run_usd": 13.5,
+     "max_drawdown_pct": 3.0
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -0.4,
+     "best_return_pct": -0.1,
+     "worst_return_pct": -0.7,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "tp2_sl4_doubling": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 0.0,
+     "blown_at": "2025-07-25 14:17:00+00:00",
+     "runs": 409,
+     "runs_won_pct": 22.0,
+     "trades": 635,
+     "trades_won_pct": 46.5,
+     "avg_run_usd": -2.44,
+     "worst_run_usd": -58.24,
+     "best_run_usd": 41.94,
+     "max_drawdown_pct": 99.5
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -14.0,
+     "best_return_pct": 37.2,
+     "worst_return_pct": -35.0,
+     "profitable_months_pct": 3.1
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 9280.26,
+     "blown_at": null,
+     "runs": 508,
+     "runs_won_pct": 22.6,
+     "trades": 797,
+     "trades_won_pct": 46.8,
+     "avg_run_usd": -1.42,
+     "worst_run_usd": -58.24,
+     "best_run_usd": 451.78,
+     "max_drawdown_pct": 11.6
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -1.4,
+     "best_return_pct": 3.7,
+     "worst_return_pct": -3.5,
+     "profitable_months_pct": 3.1
+    }
+   }
+  },
+  "tp1_sl1.5_fixed_0.01": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 566.79,
+     "blown_at": null,
+     "runs": 545,
+     "runs_won_pct": 18.3,
+     "trades": 1021,
+     "trades_won_pct": 49.2,
+     "avg_run_usd": -0.79,
+     "worst_run_usd": -1.87,
+     "best_run_usd": 4.88,
+     "max_drawdown_pct": 43.3
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -5.7,
+     "best_return_pct": -3.1,
+     "worst_return_pct": -7.3,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 9566.79,
+     "blown_at": null,
+     "runs": 545,
+     "runs_won_pct": 18.3,
+     "trades": 1021,
+     "trades_won_pct": 49.2,
+     "avg_run_usd": -0.79,
+     "worst_run_usd": -1.87,
+     "best_run_usd": 4.88,
+     "max_drawdown_pct": 4.3
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -0.6,
+     "best_return_pct": -0.3,
+     "worst_return_pct": -0.7,
+     "profitable_months_pct": 0.0
+    }
+   }
+  },
+  "tp1_sl1.5_doubling": {
+   "$1000": {
+    "full": {
+     "start_balance": 1000.0,
+     "final_balance": 0.3,
+     "blown_at": "2025-05-21 05:25:00+00:00",
+     "runs": 261,
+     "runs_won_pct": 6.5,
+     "trades": 451,
+     "trades_won_pct": 45.0,
+     "avg_run_usd": -3.83,
+     "worst_run_usd": -133.46,
+     "best_run_usd": 2.02,
+     "max_drawdown_pct": 100.0
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -24.4,
+     "best_return_pct": -7.9,
+     "worst_return_pct": -39.2,
+     "profitable_months_pct": 0.0
+    }
+   },
+   "$10000": {
+    "full": {
+     "start_balance": 10000.0,
+     "final_balance": 7964.81,
+     "blown_at": null,
+     "runs": 534,
+     "runs_won_pct": 6.9,
+     "trades": 991,
+     "trades_won_pct": 48.6,
+     "avg_run_usd": -3.81,
+     "worst_run_usd": -151.7,
+     "best_run_usd": 117.29,
+     "max_drawdown_pct": 20.4
+    },
+    "rolling_30d": {
+     "months": 32,
+     "blown_pct": 0.0,
+     "median_return_pct": -2.4,
+     "best_return_pct": -0.8,
+     "worst_return_pct": -3.9,
+     "profitable_months_pct": 0.0
+    }
+   }
+  }
+ }
+}

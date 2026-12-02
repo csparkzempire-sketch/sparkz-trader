@@ -320,11 +320,10 @@ export function SettingsSheet({ s, onClose, say }: Ctx & { onClose: () => void }
       </section>
       <section className="card">
         <h3>Scalper (demo)</h3>
-        <Row k="Stop loss" v={c.min_sl != null ? `${c.min_sl}–${c.max_sl} $ beyond the pullback` : "—"} />
-        <Row k="Take profit" v={c.rr != null ? `${c.rr} × the stop` : "—"} />
-        <Row k="Adds" v={c.step != null ? `every ${c.step} $, up to ${c.max_adds}, double lots` : "—"} />
-        <Row k="Time limit" v={c.max_minutes != null ? `${c.max_minutes} min` : "—"} />
-        <Row k="Lot after a win" v={c.lot_cap != null ? `doubles, up to ${c.lot_cap}` : "—"} />
+        <Row k="Mode" v={c.mode === "press" ? "press (take small profits, double)" : c.mode ?? "—"} />
+        <Row k="Take profit / stop" v={c.mode === "press" ? `${c.press_tp} $ / ${c.press_sl} $ per trade` : c.rr != null ? `${c.rr} × the stop / ${c.min_sl}–${c.max_sl} $` : "—"} />
+        <Row k="Lots" v={c.lot_cap != null ? `0.01, doubling after each profit, up to ${c.lot_cap}` : "—"} />
+        <Row k="Run ends" v={c.max_minutes != null ? `CHoCH, consolidation, seconds against, a stop, or ${c.max_minutes} min` : "—"} />
         <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Changed in the .env file on the PC (SCALP_*).</p>
       </section>
       <section className="card">

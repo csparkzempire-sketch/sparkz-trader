@@ -19,6 +19,22 @@ One CYCLE:
   NEXT LOT: after a winning cycle the first lot doubles (up to SCALP_LOT_CAP); after a losing one, back to
   SCALP_LOT_START (0.01).
 
+PRESS MODE (SCALP_MODE=press, the default; the user's strategy, report section 26.5):
+  the same analysis starts a RUN in the trend's direction at SCALP_LOT_START (0.01) with a small take profit
+  (SCALP_PRESS_TP dollars, "$1 or $2") and a stop loss (SCALP_PRESS_SL dollars), both set in MT5. When MT5 closes it
+  in profit, the next trade opens at once at DOUBLE the lots (0.02, 0.04 ..., up to SCALP_LOT_CAP) if the market
+  still agrees: the 1h + 15m trend unchanged and not consolidating, no change of character (CHoCH) on the 1-minute
+  structure, and the last SCALP_SECONDS_WINDOW seconds of prices not moving against it. Any of these turning, a
+  stop loss, or SCALP_MAX_MINUTES (30) ends the run (an open trade is closed); the next run starts at 0.01 again.
+  "Close first": each trade is closed (its take profit in MT5) BEFORE the next, bigger one is opened, after the
+  trend has been checked again; two trades of a run are never open together.
+MANY MARKETS (SCALP_MARKETS=all, the default: every market the MT5 bridge watches, gold included; or a list such as
+  XAUUSD,EURUSD,BTCUSD): one scalper per market, each with its own analysis, runs and lot ladder, at most
+  SCALP_MAX_MARKETS runs open at the same time. Gold's take profit / stop are in dollars (SCALP_PRESS_TP / _SL);
+  every other market's are SCALP_PRESS_TP_ATR / SCALP_PRESS_SL_ATR x its 5-minute ATR (a dollar means nothing on
+  EURUSD). Other markets have no 1-minute candles from the bridge: their fastest structure is the 5-minute one.
+LADDER MODE (SCALP_MODE=ladder): the earlier version below (adds while holding, next cycle's lot doubled).
+
 START / STOP (dashboard, phone, Telegram /scalp_start, /scalp_stop): STOP ends new cycles; a cycle already open
 keeps its stop loss and take profit (or "Close now"). The robot starts STOPPED. Saved in data/scalper.json.
 Orders go through the MT5 bridge (kinds SCALP_OPEN / SCALP_CLOSE, magic number 26112028, comment SPARKZ-S<cycle>).
@@ -30,17 +46,21 @@ import json
 import os
 import threading
 import time
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import DATA_DIR
 from app.execution.mt5_executor import ORDERS, OrderBook
 from app.market.watch import WATCH, WatchStore
-from app.scalper.signals import SignalCfg, against, decide, features
+from app.research.structure import structure
+from app.scalper.signals import SignalCfg, against, decide, features, trend as trend_of
 
 ORDER_BASE = 3_000_000_000           # order ids of the scalper (robot ids are small, approvals use 2e9+)
 FEATURE = "scalper"                  # a bridge that understands SCALP_OPEN / SCALP_CLOSE says so
+GOLD = ("XAUUSD", "GOLD")
+MARKET_BLOCK = 10_000_000            # order ids per market: ORDER_BASE + index x MARKET_BLOCK + sequence
 
 
 def _iso(t: float) -> str:
@@ -64,6 +84,14 @@ class ScalpConfig:
     lot_cap: float = 1.28
     max_minutes: float = 30.0
     quote_max_age: float = 30.0
+    mode: str = "press"
+    press_tp: float = 1.5
+    press_sl: float = 3.0
+    seconds_window: float = 30.0
+    markets: str = "all"
+    max_markets: int = 4
+    press_tp_atr: float = 0.4
+    press_sl_atr: float = 0.8
 
     @classmethod
     def from_env(cls, env=os.environ) -> "ScalpConfig":
@@ -83,13 +111,27 @@ class ScalpConfig:
                    add_double=flag("SCALP_ADD_DOUBLE", True), win_double=flag("SCALP_WIN_DOUBLE", True),
                    lot_start=round(num("SCALP_LOT_START", 0.01, 0.01, 1.0), 2),
                    lot_cap=round(num("SCALP_LOT_CAP", 1.28, 0.01, 5.0), 2),
-                   max_minutes=num("SCALP_MAX_MINUTES", 30, 1, 240))
+                   max_minutes=num("SCALP_MAX_MINUTES", 30, 1, 240),
+                   mode="ladder" if env.get("SCALP_MODE", "press").strip().lower() == "ladder" else "press",
+                   press_tp=num("SCALP_PRESS_TP", 1.5, 0.1, 50), press_sl=num("SCALP_PRESS_SL", 3.0, 0.2, 100),
+                   seconds_window=num("SCALP_SECONDS_WINDOW", 30, 4, 600),
+                   markets=(env.get("SCALP_MARKETS", "all").strip() or "all"),
+                   max_markets=int(num("SCALP_MAX_MARKETS", 4, 1, 20)),
+                   press_tp_atr=num("SCALP_PRESS_TP_ATR", 0.4, 0.05, 10), press_sl_atr=num("SCALP_PRESS_SL_ATR", 0.8, 0.05, 20))
 
 
 class ScalpRobot:
     def __init__(self, cfg: ScalpConfig | None = None, book: OrderBook = ORDERS, watch: WatchStore = WATCH,
-                 executor_fn=lambda: None, clock=time.time, path: Path | None = DATA_DIR / "scalper.json", notify=None):
+                 executor_fn=lambda: None, clock=time.time, path: Path | None = DATA_DIR / "scalper.json", notify=None,
+                 store=None, order_base: int = ORDER_BASE, tag: str = "SPARKZ-S", owner: str = "scalper"):
+        self.order_base, self.tag, self.owner = order_base, tag, owner
+        self.can_start = lambda: True             # set by ScalpManager: the limit of runs open together
         self.cfg = cfg or ScalpConfig.from_env()
+        if store is None:
+            from app.market.providers.bridge_provider import STORE as store
+        self.store = store                        # the bridge's 2-second ticks and 1m candles (fastest view)
+        self.ticks: deque = deque(maxlen=600)     # (time, mid) of recent quotes: the seconds view
+        self._m1_key, self._m1_trend = None, 0
         self.book, self.watch, self.executor_fn, self.clock = book, watch, executor_fn, clock
         self.path, self.notify = path, notify
         self.lock = threading.RLock()
@@ -188,10 +230,52 @@ class ScalpRobot:
         return ex.account_problem()
 
     def _quote(self) -> dict | None:
-        q, age = self.watch.tick(self.cfg.symbol), self.watch.age(self.cfg.symbol)
-        if not q or age is None or age > self.cfg.quote_max_age or not q.get("bid") or not q.get("ask"):
-            return None
+        st = self.store
+        if st is not None and st.symbol == self.cfg.symbol and st.tick is not None and st.tick_received is not None \
+                and self.clock() - st.tick_received <= self.cfg.quote_max_age:
+            q = {"bid": st.tick.bid, "ask": st.tick.ask}             # every 2 seconds from the bridge
+        else:
+            q, age = self.watch.tick(self.cfg.symbol), self.watch.age(self.cfg.symbol)
+            if not q or age is None or age > self.cfg.quote_max_age or not q.get("bid") or not q.get("ask"):
+                return None
+        mid = (q["bid"] + q["ask"]) / 2
+        if not self.ticks or self.ticks[-1][0] != self.clock():
+            self.ticks.append((self.clock(), mid))
         return q
+
+    def seconds_against(self, d: int) -> bool:
+        """The seconds view: price over the last SCALP_SECONDS_WINDOW seconds moving against `d`."""
+        if len(self.ticks) < 2:
+            return False
+        now, mid = self.ticks[-1]
+        old = next((m for t, m in self.ticks if now - t <= self.cfg.seconds_window), None)
+        return old is not None and (mid - old) * d < 0
+
+    def m1_trend(self) -> int:
+        """The 1-minute market structure (+1 / -1 / 0): a CHoCH against the run flips it."""
+        st = self.store
+        f = st.frame() if st is not None and st.symbol == self.cfg.symbol else self.watch.frame(self.cfg.symbol, "5m", closed_only=True)
+        if len(f) < 30:
+            return 0
+        key = (len(f), str(f["timestamp"].iloc[-1]))
+        if key != self._m1_key:
+            self._m1_key, self._m1_trend = key, int(structure(f.tail(300).reset_index(drop=True), 3)["trend"].iloc[-1])
+        return self._m1_trend
+
+    def press_check(self, d: int) -> str | None:
+        """None when the market still agrees with the run; otherwise why the run stops."""
+        if self.clock() - self.cycle["t0"] >= self.cfg.max_minutes * 60:
+            return f"time limit ({self.cfg.max_minutes:g} min)"
+        f = self.frames()
+        if min(len(f["15m"]), len(f["1h"])) >= 60:
+            t, why = trend_of(features(f["15m"], "15m").iloc[-1], features(f["1h"], "1h").iloc[-1], self.signal_cfg())
+            if t != d:
+                return f"trend check: {why}"
+        if self.m1_trend() == -d:
+            return "change of character (CHoCH) on the 1-minute structure"
+        if self.seconds_against(d):
+            return f"the last {self.cfg.seconds_window:g} seconds moved against the trend"
+        return None
 
     def signal_cfg(self) -> SignalCfg:
         return SignalCfg(adx_min=self.cfg.adx_min, min_sl=self.cfg.min_sl, max_sl=self.cfg.max_sl, rr=self.cfg.rr)
@@ -222,23 +306,42 @@ class ScalpRobot:
     # ------------------------------------------------------------------ orders
     def _order(self, kind: str, **o) -> int:
         self.order_seq += 1
-        oid = ORDER_BASE + self.order_seq
-        self.book.add({"id": oid, "owner": "scalper", "kind": kind, "symbol": self.watch.broker_symbol(self.cfg.symbol)
-                       or self.cfg.symbol, "cycle": self.cycle["id"], "comment": f"SPARKZ-S{self.cycle['id']}",
+        oid = self.order_base + self.order_seq
+        self.book.add({"id": oid, "owner": self.owner, "kind": kind, "symbol": self.watch.broker_symbol(self.cfg.symbol)
+                       or self.cfg.symbol, "cycle": self.cycle["id"], "comment": self.comment(),
                        "created_at": _iso(self.clock()), **o})
         self.inflight = oid
         return oid
+
+    def comment(self, cid: int | None = None) -> str:
+        return f"{self.tag}{self.cycle['id'] if cid is None else cid}"[:31]
+
+    def press_distances(self) -> tuple[float, float]:
+        """Take profit and stop distances of one press trade: dollars on gold, x the 5-minute ATR elsewhere."""
+        if self.cfg.symbol in GOLD:
+            return self.cfg.press_tp, self.cfg.press_sl
+        f5 = self.watch.frame(self.cfg.symbol, "5m", closed_only=True)
+        a = float(features(f5, "5m")["atr"].iloc[-1]) if len(f5) >= 30 else float("nan")
+        if not a == a or a <= 0:
+            raise ValueError("no 5-minute ATR yet")
+        return self.cfg.press_tp_atr * a, self.cfg.press_sl_atr * a
 
     def _open_cycle(self, d: int, q: dict, sig: dict) -> None:
         self.seq += 1
         side = "BUY" if d == 1 else "SELL"
         price = q["ask"] if d == 1 else q["bid"]
-        lot = round(self.lot, 2)
-        risk = abs(sig["tp"] - sig["stop"]) / (1 + self.cfg.rr)          # the stop distance of the signal
+        press = self.cfg.mode == "press"
+        lot = round(self.cfg.lot_start if press else self.lot, 2)
+        if press:
+            tp_dist, risk = self.press_distances()
+        else:
+            risk = abs(sig["tp"] - sig["stop"]) / (1 + self.cfg.rr)
+            tp_dist = self.cfg.rr * risk
         self.cycle = {"id": self.seq, "side": side, "d": d, "state": "OPENING", "opened_at": _iso(self.clock()),
                       "t0": self.clock(), "first": price, "stop": round(price - d * risk, 3),
-                      "tp": round(price + d * self.cfg.rr * risk, 3), "legs": [], "adds": 0, "start_lot": lot,
-                      "prev": price, "profit": None, "why": sig["reason"]}
+                      "tp": round(price + d * tp_dist, 3), "legs": [], "adds": 0, "start_lot": lot,
+                      "prev": price, "profit": None, "why": sig["reason"], "mode": self.cfg.mode, "wins": 0,
+                      "symbol": self.cfg.symbol, "tp_dist": tp_dist, "sl_dist": risk}
         self._order("SCALP_OPEN", side=side, volume=lot, sl=self.cycle["stop"], tp=self.cycle["tp"], leg=0)
         self._say(f"{side} on {self.cfg.symbol}: {sig['reason']}. Opening {lot:g} lot (SL {self.cycle['stop']}, "
                   f"TP {self.cycle['tp']})", tell=True)
@@ -253,6 +356,32 @@ class ScalpRobot:
         c["pending_sl"], c["pending_level"] = new_sl, lvl
         self._say(f"price moved {self.cfg.step * c['adds']:g} $ in favour: adding {vol:g} lot, stop loss to {new_sl}")
 
+    def _press_next(self) -> None:
+        """Press mode: the last trade closed in profit and the market still agrees: the next one at double lots."""
+        c, q = self.cycle, self._quote()
+        if q is None:
+            self._finish(self._run_profit(), "no fresh price to continue")
+            return
+        d = c["d"]
+        price = q["ask"] if d == 1 else q["bid"]
+        last = c["legs"][-1]["volume"] or c["start_lot"]
+        vol = round(min(last * (2 if self.cfg.win_double else 1), self.cfg.lot_cap), 2)
+        tp_d, sl_d = c.get("tp_dist", self.cfg.press_tp), c.get("sl_dist", self.cfg.press_sl)
+        c["stop"], c["tp"] = round(price - d * sl_d, 6), round(price + d * tp_d, 6)
+        c["adds"] += 1
+        self._order("SCALP_OPEN", side=c["side"], volume=vol, sl=c["stop"], tp=c["tp"], leg=c["adds"])
+        self._say(f"{self.cfg.symbol}: trade closed in profit ({c['wins']} in a row), trend checked again: "
+                  f"{c['side']} {vol:g} lot (TP {c['tp']:.5g}, SL {c['stop']:.5g})")
+
+    @staticmethod
+    def _leg_profit(leg: dict, closed: dict) -> float | None:
+        ts = [t for t in (leg.get("tickets") or []) if t in closed]
+        return round(sum(closed[t] for t in ts), 2) if ts else None
+
+    def _run_profit(self) -> float | None:
+        ps = [leg.get("profit") for leg in self.cycle["legs"] if leg.get("profit") is not None]
+        return round(sum(ps), 2) if ps else self.cycle.get("floating")
+
     def _close(self, why: str) -> None:
         self.cycle["state"] = "CLOSING"
         self.cycle["close_reason"] = why
@@ -266,7 +395,9 @@ class ScalpRobot:
         win = profit is not None and profit > 0
         if not win:
             self.cool_until = self.clock() + self.cfg.cooldown_minutes * 60
-        if win and self.cfg.win_double:
+        if c.get("mode") == "press":
+            self.lot = self.cfg.lot_start                     # every run starts at 0.01
+        elif win and self.cfg.win_double:
             self.lot = round(min(self.lot * 2, self.cfg.lot_cap), 2)
         elif not win:
             self.lot = self.cfg.lot_start
@@ -283,6 +414,15 @@ class ScalpRobot:
             changed |= self._follow()
             if self.cycle is None:
                 changed |= self._maybe_open()
+            elif self.cycle["state"] == "OPEN" and self.inflight is None and self.cycle.get("mode") == "press":
+                self._quote()                                      # keep the seconds view fresh
+                c = self.cycle
+                if self.clock() - c["t0"] >= self.cfg.max_minutes * 60:
+                    self._close(f"time limit ({self.cfg.max_minutes:g} min)")
+                    changed = True
+                elif self.trend_against(c["d"]) or self.m1_trend() == -c["d"]:
+                    self._close("change of character: the structure turned against the run")
+                    changed = True
             elif self.cycle["state"] == "OPEN" and self.inflight is None:
                 q = self._quote()
                 c = self.cycle
@@ -311,6 +451,9 @@ class ScalpRobot:
         if self.clock() < self.cool_until:
             self._say(f"pause after a losing cycle until {_iso(self.cool_until)[11:16]} UTC")
             return False
+        if not self.can_start():
+            self._say(f"waiting: {self.cfg.max_markets} markets already have a run open (SCALP_MAX_MARKETS)")
+            return False
         f = self.frames()
         slot = f["5m"]["timestamp"].iloc[-1] if len(f["5m"]) else None
         if slot is None or slot == self.last_slot:
@@ -330,16 +473,22 @@ class ScalpRobot:
             return False
         self.last_slot = slot
         sig = self.analyse(f)
-        self.analysis = {"time": _iso(self.clock()), **{k: sig[k] for k in ("side", "trend", "reason")}}
+        self.analysis = {"time": _iso(self.clock()), "symbol": self.cfg.symbol,
+                         **{k: sig[k] for k in ("side", "trend", "reason")}}
         if not sig["side"]:
             self._say(f"{self.cfg.symbol}: {sig['reason']}")
             return False
-        self._open_cycle(sig["side"], q, sig)
+        try:
+            self._open_cycle(sig["side"], q, sig)
+        except ValueError as e:
+            self.cycle = None
+            self._say(f"{self.cfg.symbol}: waiting ({e})")
+            return False
         return True
 
     def _results(self) -> bool:
         changed = False
-        for r in self.book.take_results("scalper"):
+        for r in self.book.take_results(self.owner):
             if r["id"] == self.inflight:
                 self.inflight = None
             c, o = self.cycle, r["order"]
@@ -361,6 +510,14 @@ class ScalpRobot:
                     self.history.append(c)
                     self.cycle = None
                     self._say(f"MT5 refused the trade: {msg}", tell=True)
+            elif o["kind"] == "SCALP_OPEN" and c.get("mode") == "press":
+                if ok:
+                    c["legs"].append({"volume": r.get("volume"), "price": r.get("price"), "tickets": r.get("tickets"),
+                                      "risk_at_stop": r.get("risk_at_stop")})
+                    c.update(missing=0, seen=False)
+                    self._say(f"order executed: {c['side']} {r.get('volume')} lot at {r.get('price')}")
+                else:
+                    self._finish(self._run_profit(), f"next trade refused by MT5: {r.get('message')}")
             elif o["kind"] == "SCALP_OPEN":
                 if ok:
                     c["legs"].append({"volume": r.get("volume"), "price": r.get("price"), "tickets": r.get("tickets"),
@@ -375,7 +532,7 @@ class ScalpRobot:
             elif o["kind"] == "SCALP_CLOSE" and not ok:
                 c["state"] = "OPEN"
                 self._say(f"close refused by MT5: {r.get('message')}")
-        for o in self.book.expire("scalper"):
+        for o in self.book.expire(self.owner):
             if o["id"] == self.inflight:
                 self.inflight = None
             c = self.cycle
@@ -399,8 +556,8 @@ class ScalpRobot:
         if c.get("last_seq") == self.book.account_seq:
             return False
         c["last_seq"] = self.book.account_seq
-        tag = f"SPARKZ-S{c['id']}"
-        pos = [p for p in acc.get("scalp_positions") or [] if str(p.get("comment", "")).startswith(tag)]
+        tag = self.comment(c["id"])
+        pos = [p for p in acc.get("scalp_positions") or [] if str(p.get("comment", "")) == tag]
         if pos:
             c.update(missing=0, seen=True, floating=round(sum(p.get("profit", 0.0) for p in pos), 2),
                      current=pos[0].get("price_current"))
@@ -408,8 +565,26 @@ class ScalpRobot:
         c["missing"] = c.get("missing", 0) + 1
         if c["missing"] < 2:
             return False
-        tickets = {t for leg in c["legs"] for t in (leg.get("tickets") or [])}
         closed = {int(k): v for k, v in (acc.get("scalp_closed") or {}).items()}
+        if c.get("mode") == "press" and c["legs"]:
+            leg = c["legs"][-1]
+            p = self._leg_profit(leg, closed)
+            if p is None and c["missing"] < 6:
+                return False                              # wait a few reports for MT5's deal history
+            leg["profit"] = p if p is not None else c.get("floating")
+            if c["state"] == "CLOSING":
+                self._finish(self._run_profit(), c.get("close_reason") or "closed")
+            elif leg["profit"] is not None and leg["profit"] > 0:
+                c["wins"] += 1
+                why = self.press_check(c["d"])
+                if why is None:
+                    self._press_next()
+                else:
+                    self._finish(self._run_profit(), f"{c['wins']} profits taken, stopped: {why}")
+            else:
+                self._finish(self._run_profit(), "stop loss")
+            return True
+        tickets = {t for leg in c["legs"] for t in (leg.get("tickets") or [])}
         if tickets and not tickets <= set(closed) and c["missing"] < 6:
             return False                                  # wait a few reports for MT5's deal history
         profit = sum(closed[t] for t in tickets if t in closed) if tickets & set(closed) else c.get("floating")
@@ -444,6 +619,243 @@ class ScalpRobot:
                     self.tick()
                 except Exception as e:
                     self._say(f"error: {type(e).__name__}: {e}"[:200])
+                time.sleep(every)
+        self._thread = threading.Thread(target=loop, daemon=True, name="scalper")
+        self._thread.start()
+
+    def stop_loop(self) -> None:
+        self._stop = True
+        self._thread = None
+
+
+class ScalpManager:
+    """One ScalpRobot per market (SCALP_MARKETS), started and stopped together, at most SCALP_MAX_MARKETS runs open
+    together. Gold keeps the original order ids, trade comments and data/scalper.json."""
+
+    def __init__(self, cfg: ScalpConfig | None = None, book: OrderBook = ORDERS, watch: WatchStore = WATCH,
+                 executor_fn=lambda: None, clock=time.time, data_dir: Path | None = DATA_DIR, notify=None, store=None):
+        self.cfg = cfg or ScalpConfig.from_env()
+        self.book, self.watch, self.executor_fn, self.clock = book, watch, executor_fn, clock
+        self.data_dir, self._notify, self.store = data_dir, notify, store
+        self.lock = threading.RLock()
+        self.robots: dict[str, ScalpRobot] = {}
+        self.index: dict[str, int] = {}
+        self._paused, self._news = False, None
+        self.running = False
+        self._stop, self._thread = False, None
+        self._load()
+
+    # ------------------------------------------------------------------ markets
+    def _state_file(self) -> Path | None:
+        return self.data_dir / "scalper_markets.json" if self.data_dir else None
+
+    def _load(self) -> None:
+        f = self._state_file()
+        try:
+            d = json.loads(f.read_text()) if f and f.exists() else {}
+        except Exception:
+            d = {}
+        self.index = {k: int(v) for k, v in (d.get("index") or {}).items()}
+        self.running = bool(d.get("running", False))
+        if not d:                                     # before many markets: gold's own saved switch
+            g = self._robot(self.cfg.symbol if self.cfg.markets.lower() != "all" else "XAUUSD")
+            self.running = g.running
+
+    def _save(self) -> None:
+        f = self._state_file()
+        if not f:
+            return
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps({"running": self.running, "index": self.index}))
+        except Exception:
+            pass
+
+    def symbols(self) -> list[str]:
+        m = self.cfg.markets.strip()
+        if m.lower() == "all":
+            out = [w["symbol"] for w in self.watch.symbols()]
+            if not out:
+                out = ["XAUUSD"]
+        else:
+            out = [x.strip().upper() for x in m.split(",") if x.strip()]
+        gold = [x for x in out if x in GOLD]
+        return gold + [x for x in out if x not in GOLD]
+
+    def _robot(self, sym: str) -> ScalpRobot:
+        r = self.robots.get(sym)
+        if r is not None:
+            return r
+        if sym not in self.index:
+            self.index[sym] = 0 if sym in GOLD else max([0] + list(self.index.values())) + 1
+            self._save()
+        i = self.index[sym]
+        path = None if not self.data_dir else (self.data_dir / ("scalper.json" if i == 0 else f"scalper_{sym}.json"))
+        r = ScalpRobot(replace(self.cfg, symbol=sym), book=self.book, watch=self.watch, executor_fn=self.executor_fn,
+                       clock=self.clock, path=path, notify=self._notify, store=self.store,
+                       order_base=ORDER_BASE + i * MARKET_BLOCK, tag="SPARKZ-S" if i == 0 else f"SPARKZ-S{sym[:7]}-",
+                       owner="scalper" if i == 0 else f"scalper:{sym}")
+        r.can_start = self._room
+        r.paused, r.news = self._paused, self._news
+        self.robots[sym] = r
+        return r
+
+    def _room(self) -> bool:
+        return sum(1 for r in self.robots.values() if r.cycle is not None) < self.cfg.max_markets
+
+    # ------------------------------------------------------------------ the same face as one ScalpRobot
+    @property
+    def paused(self) -> bool:
+        return self._paused
+
+    @paused.setter
+    def paused(self, v: bool) -> None:
+        self._paused = v
+        for r in self.robots.values():
+            r.paused = v
+
+    @property
+    def news(self):
+        return self._news
+
+    @news.setter
+    def news(self, v) -> None:
+        self._news = v
+        for r in self.robots.values():
+            r.news = v
+
+    @property
+    def notify(self):
+        return self._notify
+
+    @notify.setter
+    def notify(self, v) -> None:
+        self._notify = v
+        for r in self.robots.values():
+            r.notify = v
+
+    @property
+    def lot(self) -> float:
+        return self.cfg.lot_start
+
+    @property
+    def cycle(self) -> dict | None:
+        return next((r.cycle for r in self.robots.values() if r.cycle), None)
+
+    @property
+    def status(self) -> str:
+        open_ = [f"{s}: {r.status}" for s, r in self.robots.items() if r.cycle]
+        if open_:
+            return "; ".join(open_)[:300]
+        if not self.running:
+            return "stopped"
+        return f"watching {len(self.robots)} market(s): " + "; ".join(f"{s}: {r.status}" for s, r in self.robots.items())[:280]
+
+    @property
+    def activity(self) -> list[dict]:
+        rows = [{**a, "text": a["text"] if a["text"].startswith(s) else f"{s}: {a['text']}"}
+                for s, r in self.robots.items() for a in r.activity]
+        return sorted(rows, key=lambda a: a["time"])[-60:]
+
+    @property
+    def analysis(self) -> dict | None:
+        xs = [r.analysis for r in self.robots.values() if r.analysis]
+        return max(xs, key=lambda a: a["time"]) if xs else None
+
+    @property
+    def history(self) -> list[dict]:
+        return sorted([c for r in self.robots.values() for c in r.history], key=lambda c: str(c.get("opened_at")))
+
+    def problem(self) -> str | None:
+        return self._robot(self.symbols()[0]).problem()
+
+    def start(self) -> dict:
+        with self.lock:
+            self.running = True
+            for s in self.symbols():
+                self._robot(s).running = True
+                self.robots[s]._save()
+            self._save()
+            self._tell(f"started on {', '.join(self.symbols())} (demo accounts only)")
+            return self.snapshot()
+
+    def stop(self) -> dict:
+        with self.lock:
+            self.running = False
+            for r in self.robots.values():
+                r.running = False
+                r._save()
+            self._save()
+            self._tell("stopped: no new run (open runs keep their stop loss and take profit)")
+            return self.snapshot()
+
+    def _tell(self, text: str) -> None:
+        if self._notify is not None:
+            try:
+                self._notify.message(f"⚡ Scalper (demo): {text}")
+            except Exception:
+                pass
+
+    def close_now(self) -> dict:
+        with self.lock:
+            done = 0
+            for r in self.robots.values():
+                if r.cycle and r.cycle.get("state") == "OPEN":
+                    r.close_now()
+                    done += 1
+            if not done:
+                raise ValueError("no open scalping run")
+            return self.snapshot()
+
+    def cancel_queued(self) -> int:
+        owners = {"scalper"} | {r.owner for r in self.robots.values()}
+        return sum(len(self.book.cancel_queued(o)) for o in owners)
+
+    def tick(self) -> None:
+        with self.lock:
+            syms = self.symbols()
+        for s in syms:
+            r = self._robot(s)
+            r.running = self.running
+            r.tick()
+        for s, r in list(self.robots.items()):          # a market no longer watched: finish what is open
+            if s not in syms and r.cycle is not None:
+                r.running = False
+                r.tick()
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            for s in self.symbols():
+                self._robot(s)
+            markets = []
+            for s, r in self.robots.items():
+                sn = r.snapshot()
+                markets.append({"symbol": s, "status": sn["status"], "cycle": sn["cycle"], "analysis": sn["analysis"],
+                                "summary": sn["summary"], "cooling_until": sn["cooling_until"]})
+            hist = self.history
+            done = [c for c in hist if c.get("state") == "CLOSED" and c.get("profit") is not None]
+            open_ = [r.cycle for r in self.robots.values() if r.cycle]
+            return {"demo_only": True, "enabled": self.cfg.enabled, "running": self.running, "paused": self._paused,
+                    "status": self.status, "next_lot": self.cfg.lot_start, "config": self.cfg.__dict__,
+                    "problem": self.problem(), "cycle": open_[0] if open_ else None, "cycles_open": open_,
+                    "analysis": self.analysis, "cooling_until": None, "markets": markets,
+                    "history": list(reversed(hist[-100:])), "activity": list(reversed(self.activity[-40:])),
+                    "summary": {"cycles": len(done), "won": sum(c["profit"] > 0 for c in done),
+                                "net_profit": round(sum(c["profit"] for c in done), 2),
+                                "best": max((c["profit"] for c in done), default=None),
+                                "worst": min((c["profit"] for c in done), default=None)}}
+
+    def start_loop(self, every: float = 2.0) -> None:
+        if self._thread is not None or not self.cfg.enabled:
+            return
+        self._stop = False
+
+        def loop():
+            while not self._stop:
+                try:
+                    self.tick()
+                except Exception:
+                    pass
                 time.sleep(every)
         self._thread = threading.Thread(target=loop, daemon=True, name="scalper")
         self._thread.start()
