@@ -269,6 +269,26 @@ the news if it is still valid. Closing is never blocked. Upcoming events are lis
 The daily robots decide at the daily close, which rarely falls on news, so the filter seldom acts. See
 `backend/app/market/news.py`.
 
+### Login, live updates, settings and real money from the phone
+
+- **Login** (`app/auth.py`):
+  - The dashboard password is kept only as a PBKDF2-SHA256 hash (`SPARKZ_DASHBOARD_PASSWORD_HASH`, written by `SETUP_SPARKZ.bat`).
+  - Logging in gives the phone or browser a signed token valid `SPARKZ_SESSION_DAYS` (7). The password itself is not sent again.
+  - **5 wrong passwords** from one device lock it for 15 minutes. **20 wrong passwords** in an hour lock every login for an hour. Telegram is told.
+  - There's a limit of 600 requests a minute per device.
+  - *Sign out everywhere* (app Settings) ends every session.
+- **Live updates:** the phone app receives every change within a second (`/ws/mobile`) and falls back to checking every 5 s if the connection drops.
+- **Settings from the phone** (app Settings, `/api/settings`, `app/settings_store.py`):
+  - What you can change: gold robot risk, the total risk limit, the scalper (mode, markets, take profit and stop, lot cap, run length, seconds view) and the multi-market robot's risk and open trades.
+  - Each value is checked before it applies, all or nothing. Changes apply at once, are kept over `.env` after a restart (`data/settings_overrides.json`), and are logged and sent to Telegram. *Reset* goes back to `.env`.
+- **Real money from the phone** (`app/live_switch.py`). Only possible when it is **armed on the PC**:
+  - `LIVE_SWITCH=armed`: the setup asks.
+  - The MT5 bridge (window 2) asks you to type `I ACCEPT THE RISK` at every start. Press Enter for demo only.
+  - Switching ON then needs your password again (with the lockout) and the word `LIVE`.
+  - Switching OFF is one tap, or Telegram `/live_off`.
+  - After a restart it is OFF. Telegram is told each time.
+  - The scalper stays demo only.
+
 ### Trade rules: the risk manager approves every gold robot trade
 
 `app/risk/risk_manager.py`: the AI (the tested assistant) proposes, the risk manager decides. Every new trade must pass these checks; closing a trade is never blocked.

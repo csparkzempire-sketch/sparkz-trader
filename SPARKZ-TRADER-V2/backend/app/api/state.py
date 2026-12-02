@@ -28,7 +28,9 @@ class AppState:
         self.weekly = None             # app.weekly_report.WeeklyReport
         self.news = None               # app.market.news.NewsFilter
         self.control = None            # app.control.TradingPause (one pause switch for both robots)
-        self.scalper = None            # app.scalper.robot.ScalpRobot (demo only)
+        self.scalper = None            # app.scalper.robot.ScalpManager (demo only)
+        self.settings_store = None     # app.settings_store.SettingsStore (changes from the phone)
+        self.live_switch = None        # app.live_switch.LiveSwitch (real money on/off, armed on the PC)
 
     def build(self, preset: str | None = None, overrides: dict | None = None) -> None:
         self.settings = load_settings(preset or os.getenv("SPARKZ_PRESET") or None, overrides=overrides)
@@ -76,11 +78,17 @@ class AppState:
         self.control = TradingPause(lambda: self.runner.robot if self.runner else None, lambda: self.approvals,
                                     lock_fn=lambda: self.runner.lock, scalper_fn=lambda: self.scalper)
         self.control.apply_saved()
+        from app.settings_store import SettingsStore
+        self.settings_store = SettingsStore(self)
+        self.settings_store.apply_saved()
+        from app.live_switch import LiveSwitch
+        self.live_switch = LiveSwitch(self)
         if self.approval_bot is not None:
             self.approval_bot.control = self.control
             self.approval_bot.status_fn = self.status_text
             self.approval_bot.link_fn = phone_link
             self.approval_bot.scalper = self.scalper
+            self.approval_bot.live_off = lambda: self.live_switch.turn_off("Telegram /live_off")
 
     def status_text(self) -> str:
         """The /status answer on Telegram."""
@@ -116,6 +124,10 @@ class AppState:
                          f"{sc['summary']['cycles']} cycles, net {sc['summary']['net_profit']:+.2f}")
             if c:
                 lines.append(f"  cycle #{c['id']} {c['side']}: {len(c.get('legs') or [])} trades, floating {c.get('floating')}")
+        if self.live_switch is not None:
+            ls = self.live_switch.status()
+            lines.append("🔴 REAL MONEY ON (/live_off to stop)" if ls["live"] else
+                         f"Real money: off{' (armed on the PC)' if ls['armed'] else ''}")
         if self.portfolio is not None:
             t = self.portfolio.snapshot()
             if t.get("cap"):

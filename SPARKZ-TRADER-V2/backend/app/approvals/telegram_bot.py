@@ -47,6 +47,7 @@ class TelegramApprovals:
         self.status_fn = None                     # () -> status text
         self.link_fn = None                       # () -> phone dashboard address or None
         self.scalper = None                       # app.scalper.robot.ScalpRobot (demo)
+        self.live_off = None                      # () -> switch real money off (app/live_switch.py)
         self.offset = 0
         self.errors = 0
         self.last_error: str | None = None
@@ -102,6 +103,11 @@ class TelegramApprovals:
                 return "Resume is not available."
             self.control.resume(by="Telegram")
             return "▶️ Trading RESUMED: both robots may open new trades again."
+        if name == "live_off":
+            if self.live_off is None:
+                return "Real money switch is not available."
+            st = self.live_off()
+            return "🟢 Real money is OFF: demo accounts only." if not st.get("live") else "Could not switch real money off."
         if name in ("scalp_start", "scalp_stop"):
             if self.scalper is None or not self.scalper.cfg.enabled:
                 return "The scalper is off (SCALPER=off)."
@@ -118,7 +124,7 @@ class TelegramApprovals:
                     "📱 Phone access is not running: start SPARKZ with PHONE_ACCESS on (SETUP_SPARKZ.bat).")
         return ("SPARKZ commands:\n/pause - stop all new trades\n/resume - allow new trades again\n/status - robots, "
                 "open trades, risk\n/link - the dashboard on your phone\n/scalp_start, /scalp_stop - the demo scalper\n"
-                "/menu - buttons")
+                "/live_off - switch real money off\n/menu - buttons")
 
     def handle(self, update: dict) -> str | None:
         """One update from getUpdates. Returns what was done (for tests and the log)."""

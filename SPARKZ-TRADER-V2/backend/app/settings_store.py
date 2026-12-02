@@ -1,0 +1,234 @@
+"""
+Settings you may change from the phone app or the dashboard (GET / POST /api/settings), checked here before they
+apply, applied at once (no restart), saved in data/settings_overrides.json (kept over .env at the next start), told
+to Telegram and written in the event log.
+
+Only the settings listed in SPEC can change this way; everything else stays in .env (SETUP_SPARKZ.bat). Changing
+real money on or off is not a setting: see app/live_switch.py.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Item:
+    key: str
+    group: str
+    label: str
+    kind: str                     # float / int / choice / markets
+    lo: float | None = None
+    hi: float | None = None
+    choices: tuple = ()
+    help: str = ""
+
+
+SPEC = [
+    Item("RISK_PERCENT", "Gold robot", "Risk per trade (% of equity)", "float", 0, 5,
+         help="Lot size so that the stop loss costs about this much of your current equity (0 = the preset's lots)."),
+    Item("MAX_RISK_PERCENT", "Gold robot", "Maximum risk per trade (%)", "float", 0.01, 10,
+         help="If even 0.01 lot would lose more than this at the stop, the trade is skipped."),
+    Item("MAX_TRADES_PER_SESSION", "Gold robot", "Trades per session", "int", 1, 50),
+    Item("MAX_CONSECUTIVE_LOSSES", "Gold robot", "Pause after this many losses in a row (0 = off)", "int", 0, 50),
+    Item("LOSS_STREAK_PAUSE_HOURS", "Gold robot", "Pause length after a losing streak (hours)", "float", 0, 720),
+    Item("TOTAL_RISK_PERCENT", "All robots", "Total risk limit (% of equity, 0 = off)", "float", 0, 100,
+         help="The most all open trades together may lose at their stop losses."),
+    Item("SCALP_MODE", "Scalper (demo)", "Mode", "choice", choices=("press", "ladder")),
+    Item("SCALP_MARKETS", "Scalper (demo)", "Markets (all, or e.g. XAUUSD,EURUSD,BTCUSD)", "markets"),
+    Item("SCALP_MAX_MARKETS", "Scalper (demo)", "Runs open at the same time", "int", 1, 20),
+    Item("SCALP_PRESS_TP", "Scalper (demo)", "Gold: take profit per trade ($)", "float", 0.1, 50),
+    Item("SCALP_PRESS_SL", "Scalper (demo)", "Gold: stop loss per trade ($)", "float", 0.2, 100),
+    Item("SCALP_PRESS_TP_ATR", "Scalper (demo)", "Other markets: take profit (x 5m ATR)", "float", 0.05, 10),
+    Item("SCALP_PRESS_SL_ATR", "Scalper (demo)", "Other markets: stop loss (x 5m ATR)", "float", 0.05, 20),
+    Item("SCALP_LOT_CAP", "Scalper (demo)", "Largest lot after doubling", "float", 0.01, 5),
+    Item("SCALP_MAX_MINUTES", "Scalper (demo)", "Longest run (minutes)", "float", 1, 240),
+    Item("SCALP_SECONDS_WINDOW", "Scalper (demo)", "Seconds view (seconds)", "float", 4, 600),
+    Item("APPROVAL_RISK", "Multi-market robot", "Risk per trade (account currency)", "float", 0.01, 1_000_000),
+    Item("APPROVAL_MAX_OPEN", "Multi-market robot", "Trades open at the same time", "int", 1, 50),
+]
+BY_KEY = {i.key: i for i in SPEC}
+RISK_FIELDS = {"RISK_PERCENT": "risk_percent", "MAX_RISK_PERCENT": "max_risk_percent",
+               "MAX_TRADES_PER_SESSION": "max_trades_per_session", "MAX_CONSECUTIVE_LOSSES": "max_consecutive_losses",
+               "LOSS_STREAK_PAUSE_HOURS": "loss_streak_pause_hours"}
+SCALP_FIELDS = {"SCALP_MODE": "mode", "SCALP_MARKETS": "markets", "SCALP_MAX_MARKETS": "max_markets",
+                "SCALP_PRESS_TP": "press_tp", "SCALP_PRESS_SL": "press_sl", "SCALP_PRESS_TP_ATR": "press_tp_atr",
+                "SCALP_PRESS_SL_ATR": "press_sl_atr", "SCALP_LOT_CAP": "lot_cap", "SCALP_MAX_MINUTES": "max_minutes",
+                "SCALP_SECONDS_WINDOW": "seconds_window"}
+APPROVAL_FIELDS = {"APPROVAL_RISK": "risk", "APPROVAL_MAX_OPEN": "max_open"}
+
+
+class SettingsError(ValueError):
+    pass
+
+
+def parse(item: Item, raw) -> object:
+    if item.kind in ("float", "int"):
+        try:
+            v = float(str(raw).strip().replace(",", "."))
+        except ValueError:
+            raise SettingsError(f"{item.label}: a number, please")
+        if item.kind == "int":
+            if v != int(v):
+                raise SettingsError(f"{item.label}: a whole number, please")
+            v = int(v)
+        if (item.lo is not None and v < item.lo) or (item.hi is not None and v > item.hi):
+            raise SettingsError(f"{item.label}: between {item.lo:g} and {item.hi:g}")
+        return v
+    if item.kind == "choice":
+        v = str(raw).strip().lower()
+        if v not in item.choices:
+            raise SettingsError(f"{item.label}: one of {', '.join(item.choices)}")
+        return v
+    if item.kind == "markets":
+        v = str(raw).strip().upper().replace(" ", "")
+        if v in ("ALL", ""):
+            return "all"
+        if not re.fullmatch(r"[A-Z0-9._]{2,20}(,[A-Z0-9._]{2,20}){0,19}", v):
+            raise SettingsError(f"{item.label}: 'all' or names separated by commas, e.g. XAUUSD,EURUSD")
+        return v
+    raise SettingsError(f"{item.key}: cannot be changed here")
+
+
+class SettingsStore:
+    def __init__(self, state, path: Path | None = None, env=os.environ):
+        from app.config import DATA_DIR
+        self.state, self.env = state, env
+        self.path = path or DATA_DIR / "settings_overrides.json"
+        self.overrides: dict = self._read()
+
+    def _read(self) -> dict:
+        try:
+            d = json.loads(self.path.read_text()) if self.path and self.path.exists() else {}
+            return {k: v for k, v in d.items() if k in BY_KEY}
+        except Exception:
+            return {}
+
+    def _write(self) -> None:
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.overrides, indent=1))
+            tmp.replace(self.path)
+        except OSError:
+            pass
+
+    # ------------------------------------------------------------------ current values
+    def current(self) -> dict:
+        S = self.state
+        out = {}
+        r = S.runner.robot.s.risk if S.runner else None
+        for k, f in RISK_FIELDS.items():
+            out[k] = getattr(r, f) if r is not None else None
+        out["TOTAL_RISK_PERCENT"] = S.portfolio.percent if S.portfolio is not None else None
+        sc = S.scalper.cfg if S.scalper is not None else None
+        for k, f in SCALP_FIELDS.items():
+            out[k] = getattr(sc, f) if sc is not None else None
+        ac = S.approvals.cfg if S.approvals is not None else None
+        for k, f in APPROVAL_FIELDS.items():
+            out[k] = getattr(ac, f) if ac is not None else None
+        return out
+
+    def view(self) -> dict:
+        cur = self.current()
+        groups: dict[str, list] = {}
+        for i in SPEC:
+            groups.setdefault(i.group, []).append({"key": i.key, "label": i.label, "kind": i.kind, "min": i.lo,
+                                                    "max": i.hi, "choices": list(i.choices), "help": i.help,
+                                                    "value": cur.get(i.key), "changed": i.key in self.overrides})
+        return {"groups": [{"name": n, "items": v} for n, v in groups.items()],
+                "note": "Checked by the SPARKZ server before they apply; kept over .env after a restart."}
+
+    # ------------------------------------------------------------------ changing
+    def apply(self, changes: dict, by: str = "the phone app", save: bool = True) -> dict:
+        """All or nothing: every value is checked (alone and together) before anything changes."""
+        if not changes:
+            return {}
+        vals = {}
+        for k, raw in changes.items():
+            if k not in BY_KEY:
+                raise SettingsError(f"{k} cannot be changed from here")
+            vals[k] = parse(BY_KEY[k], raw)
+        S = self.state
+        from app.config import RiskCfg
+        new_risk = None
+        if S.runner is not None and any(k in RISK_FIELDS for k in vals):
+            cur = S.runner.robot.s.risk.model_dump()
+            cur.update({RISK_FIELDS[k]: v for k, v in vals.items() if k in RISK_FIELDS})
+            try:
+                new_risk = RiskCfg.model_validate(cur)
+            except Exception as e:
+                msg = str(e).split("\n")
+                raise SettingsError(next((m for m in msg if "cannot be above" in m or "Value error" in m), msg[-1]).strip())
+        new_scalp = None
+        if S.scalper is not None and any(k in SCALP_FIELDS for k in vals):
+            new_scalp = replace(S.scalper.cfg, **{SCALP_FIELDS[k]: v for k, v in vals.items() if k in SCALP_FIELDS})
+        # apply
+        if new_risk is not None:
+            with S.runner.lock:
+                S.runner.robot.s.risk = new_risk
+        if "TOTAL_RISK_PERCENT" in vals and S.portfolio is not None:
+            S.portfolio.percent = float(vals["TOTAL_RISK_PERCENT"])
+        if new_scalp is not None:
+            S.scalper.cfg = new_scalp
+            for r in S.scalper.robots.values():
+                r.cfg = replace(new_scalp, symbol=r.cfg.symbol)
+        if S.approvals is not None:
+            for k, f in APPROVAL_FIELDS.items():
+                if k in vals:
+                    setattr(S.approvals.cfg, f, vals[k])
+        if save:
+            self.overrides.update(vals)
+            self._write()
+            text = ", ".join(f"{BY_KEY[k].label} = {v}" for k, v in vals.items())
+            if S.runner is not None:
+                try:
+                    from datetime import datetime, timezone
+                    S.runner.robot.log.add(datetime.now(timezone.utc), "SETTINGS_CHANGED", f"Changed from {by}: {text}",
+                                           {"changes": vals})
+                except Exception:
+                    pass
+            if S.approval_bot is not None:
+                try:
+                    S.approval_bot.message(f"⚙️ SPARKZ settings changed from {by}: {text}")
+                except Exception:
+                    pass
+        return vals
+
+    def apply_saved(self) -> None:
+        """At start: the changes made from the phone, over .env."""
+        if self.overrides:
+            try:
+                self.apply(dict(self.overrides), save=False)
+            except SettingsError:
+                pass
+
+    def reset(self, key: str) -> None:
+        """Back to the .env value."""
+        if key not in BY_KEY:
+            raise SettingsError(f"{key} cannot be changed from here")
+        self.overrides.pop(key, None)
+        self._write()
+        default = self.env_default(key)
+        if default is not None:
+            self.apply({key: default}, save=False)
+
+    def env_default(self, key: str):
+        from app.approvals.manager import ApprovalConfig
+        from app.config import load_settings
+        from app.risk.portfolio import total_risk_percent
+        from app.scalper.robot import ScalpConfig
+        if key in RISK_FIELDS:
+            s = load_settings(self.env.get("SPARKZ_PRESET") or None)
+            return getattr(s.risk, RISK_FIELDS[key])
+        if key == "TOTAL_RISK_PERCENT":
+            return total_risk_percent(self.env)
+        if key in SCALP_FIELDS:
+            return getattr(ScalpConfig.from_env(self.env), SCALP_FIELDS[key])
+        if key in APPROVAL_FIELDS:
+            return getattr(ApprovalConfig.from_env(self.env), APPROVAL_FIELDS[key])
+        return None

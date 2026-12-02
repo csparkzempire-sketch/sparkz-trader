@@ -117,4 +117,9 @@ The trading engine runs on the Windows PC with MT5. The phone only sends command
   * grids, adds and multipliers refused when orders go to MT5;
   * an indicator table on every decision, shown in the phone app with the rules.
 * **Measured:** the daily robot's stop is about $200 (median since July 2025), so 0.01 lot = 2 % of a $10,000 account. The maximum risk setting decides how many daily trades a small account can take.
+* **Phase E, done:**
+  * login with a hashed password, signed 7-day tokens, a lockout and Telegram alerts after wrong passwords, and a request rate limit;
+  * `/ws/mobile` live updates;
+  * settings from the phone, checked, applied at once, saved and reset;
+  * the real-money switch, armed on the PC (`LIVE_SWITCH` + the bridge's typed confirmation at every start), on with password + `LIVE`, off in one tap or with Telegram `/live_off`.
 

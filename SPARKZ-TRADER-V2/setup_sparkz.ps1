@@ -77,13 +77,26 @@ $mt5path = Ask "Full path of MT5's terminal64.exe, so SPARKZ can open MT5 itself
 $curPhone = if ($old["PHONE_ACCESS"] -eq "on") { "y" } else { "n" }
 $phone = Ask "Open the dashboard on your phone from anywhere (free Cloudflare link sent to Telegram)? y/n" "_PHONE" $curPhone
 $dashPw = ""
+$dashHash = $old["SPARKZ_DASHBOARD_PASSWORD_HASH"]
 if ($phone -match '^[yY]') {
     while ($true) {
-        $dashPw = Ask "Dashboard password for the phone (at least 10 characters; the dashboard asks for it)" "SPARKZ_DASHBOARD_PASSWORD" "" -Secret
+        $dashPw = Ask "Dashboard password for the phone (at least 10 characters; Enter = keep the saved one)" "SPARKZ_DASHBOARD_PASSWORD" "" -Secret
         if ($dashPw.Length -ge 10) { break }
+        if (-not $dashPw -and $dashHash) { break }
         Write-Host "At least 10 characters, please." -ForegroundColor Yellow
     }
 }
+# the password is never written to .env: only its PBKDF2-SHA256 hash (the server checks against it)
+function HashPw([string]$pw) {
+    $salt = New-Object byte[] 16
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($salt)
+    $kdf = New-Object Security.Cryptography.Rfc2898DeriveBytes($pw, $salt, 200000, [Security.Cryptography.HashAlgorithmName]::SHA256)
+    return "pbkdf2_sha256`$200000`$" + [Convert]::ToBase64String($salt) + "`$" + [Convert]::ToBase64String($kdf.GetBytes(32))
+}
+if ($dashPw) { $dashHash = HashPw $dashPw }
+$curLive = if ($old["LIVE_SWITCH"] -eq "armed") { "y" } else { "n" }
+Write-Host "Real money from the phone: the phone app can switch SPARKZ to your REAL MT5 account only if you allow it here AND confirm in window 2 at every start." -ForegroundColor Yellow
+$live = Ask "Allow switching to REAL money from the phone? y/n" "_LIVE" $curLive
 $tgToken = Ask "Telegram bot token from @BotFather" "TELEGRAM_BOT_TOKEN" "" -Secret
 $tgChat = Ask "Telegram chat id (a number; Enter = skip)" "TELEGRAM_CHAT_ID" ""
 
@@ -98,7 +111,7 @@ if (-not $token) {
 function Q([string]$v) { if ($v.Contains('"')) { return "'" + $v + "'" } return '"' + $v + '"' }
 $managed = @("MARKET_DATA_PROVIDER", "EXECUTION_MODE", "SPARKZ_PRESET", "SPARKZ_BRIDGE_TOKEN", "TELEGRAM_BOT_TOKEN",
              "TELEGRAM_CHAT_ID", "BRIDGE_SYMBOL", "BRIDGE_WATCH", "BRIDGE_SERVER", "BRIDGE_TRADE", "_MODE",
-             "APPROVAL_RISK", "TOTAL_RISK_PERCENT", "RISK_PERCENT", "MAX_RISK_PERCENT", "BRIDGE_MT5_PATH", "PHONE_ACCESS", "SPARKZ_DASHBOARD_PASSWORD", "_PHONE")
+             "APPROVAL_RISK", "TOTAL_RISK_PERCENT", "RISK_PERCENT", "MAX_RISK_PERCENT", "BRIDGE_MT5_PATH", "PHONE_ACCESS", "SPARKZ_DASHBOARD_PASSWORD", "SPARKZ_DASHBOARD_PASSWORD_HASH", "_PHONE", "LIVE_SWITCH", "_LIVE")
 $lines = @(
     "# SPARKZ TRADER V2 settings, written by setup_sparkz.ps1. Private: never share or upload this file.",
     "MARKET_DATA_PROVIDER=BRIDGE",
@@ -115,7 +128,8 @@ $lines = @(
     "MAX_RISK_PERCENT=$maxPct"
 )
 if ($mt5path) { $lines += "BRIDGE_MT5_PATH=" + (Q $mt5path.Trim([char]34)) }
-if ($dashPw) { $lines += "PHONE_ACCESS=on"; $lines += "SPARKZ_DASHBOARD_PASSWORD=$(Q $dashPw)" } else { $lines += "PHONE_ACCESS=off" }
+if (($phone -match '^[yY]') -and $dashHash) { $lines += "PHONE_ACCESS=on"; $lines += "SPARKZ_DASHBOARD_PASSWORD_HASH=$(Q $dashHash)" } else { $lines += "PHONE_ACCESS=off" }
+if ($live -match '^[yY]') { $lines += "LIVE_SWITCH=armed" } else { $lines += "LIVE_SWITCH=off" }
 if ($tgToken) { $lines += "TELEGRAM_BOT_TOKEN=$(Q $tgToken)" }
 if ($tgChat) { $lines += "TELEGRAM_CHAT_ID=$(Q $tgChat)" }
 foreach ($k in $old.Keys) {                       # anything else you added by hand stays

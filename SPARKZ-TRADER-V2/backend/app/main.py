@@ -11,7 +11,6 @@ simulated, unless EXECUTION_MODE=MT5_DEMO or MT5_LIVE sends them to the user's M
 from __future__ import annotations
 
 import asyncio
-import hmac
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,9 +21,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.api import auth as auth_api
+from app.api import settings as settings_api
+from app.api import live as live_api
 from app.api import (account, approvals, assistant, backtest, baskets, bot, bridge, chart, control, execution, market, mobile, scalper, strategy,
                      system, trades, weekly)
 from app.api.state import STATE
+from app.auth import client_ip, get_auth
 from app.config import load_env_file
 from app.utils.logging import setup as log_setup
 
@@ -37,24 +40,40 @@ async def lifespan(app: FastAPI):
     if os.getenv("SPARKZ_NO_PAPER") != "1":
         STATE.build()
         await STATE.start_loop()
+
+        def tell(text: str) -> None:                  # login alerts to Telegram
+            if STATE.approval_bot is not None:
+                STATE.approval_bot.message(text)
+        get_auth().notify = tell
     yield
     await STATE.stop_loop()
 
 
 app = FastAPI(title="SPARKZ TRADER V2", description="Market data + adaptive grid & basket SIMULATOR. "
               "No live trading.", lifespan=lifespan)
-def dashboard_key_ok(key: str | None) -> bool:
-    """SPARKZ_DASHBOARD_PASSWORD set (an online server): every dashboard request must carry it. Unset (on your
-    own PC): no password. The bridge endpoints use their own SPARKZ_BRIDGE_TOKEN."""
-    expected = os.getenv("SPARKZ_DASHBOARD_PASSWORD", "")
-    return not expected or bool(key) and hmac.compare_digest(key.encode(), expected.encode())
+def dashboard_key_ok(key: str | None, ip: str = "local") -> bool:
+    """A login token or (older pages) the password itself; always true when no dashboard password is set (on your
+    own PC). The bridge endpoints use their own SPARKZ_BRIDGE_TOKEN. See app/auth.py."""
+    return get_auth().request_ok(None, key, ip)            # a token, or (older pages) the password
+
+
+OPEN_PATHS = ("/api/auth/login", "/api/auth/status")
 
 
 async def _dashboard_guard(request, call_next):
     p = request.url.path
-    if (request.method != "OPTIONS" and p.startswith("/api/") and not p.startswith("/api/bridge/")
-            and not dashboard_key_ok(request.headers.get("x-dashboard-key"))):
-        return JSONResponse({"detail": "dashboard password required"}, status_code=401)
+    if request.method == "OPTIONS" or not p.startswith("/api/") or p.startswith("/api/bridge/"):
+        return await call_next(request)
+    a, ip = get_auth(), client_ip(request.headers, request.client)
+    if a.enabled and not a.rate_ok(ip):
+        return JSONResponse({"detail": "too many requests: slow down"}, status_code=429)
+    if p in OPEN_PATHS:
+        return await call_next(request)
+    bearer = request.headers.get("authorization", "")
+    bearer = bearer[7:].strip() if bearer.lower().startswith("bearer ") else None
+    if not a.request_ok(bearer, request.headers.get("x-dashboard-key"), ip):
+        why = a.blocked(ip)
+        return JSONResponse({"detail": why or "login required"}, status_code=429 if why else 401)
     return await call_next(request)
 
 
@@ -63,7 +82,7 @@ app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http
                    allow_methods=["*"], allow_headers=["*"])
 for r in (market.router, bot.router, mobile.router, scalper.router, strategy.router, baskets.router, account.router, backtest.router, system.router,
           bridge.router, assistant.router, execution.router, chart.router, trades.router, approvals.router, weekly.router,
-          control.router):
+          control.router, auth_api.router, settings_api.router, live_api.router):
     app.include_router(r)
 
 
@@ -76,7 +95,7 @@ def dashboard(events: int = 150):
 @app.websocket("/ws/live")
 async def live(ws: WebSocket):
     """Pushes the full dashboard state whenever something changed (checked every second)."""
-    if not dashboard_key_ok(ws.query_params.get("key")):
+    if not dashboard_key_ok(ws.query_params.get("token") or ws.query_params.get("key"), client_ip(ws.headers, ws.client)):
         await ws.close(code=4401)
         return
     await ws.accept()
@@ -90,6 +109,33 @@ async def live(ws: WebSocket):
                 if key != last:
                     last = key
                     await ws.send_json(r.dashboard(150))
+            await asyncio.sleep(1.0)
+    except (WebSocketDisconnect, RuntimeError):
+        return
+
+
+@app.websocket("/ws/mobile")
+async def mobile_live(ws: WebSocket):
+    """The phone app's live feed: the /api/mobile/summary payload, pushed within a second of any change."""
+    if not dashboard_key_ok(ws.query_params.get("token"), client_ip(ws.headers, ws.client)):
+        await ws.close(code=4401)
+        return
+    await ws.accept()
+    import json as _json
+
+    from app.api.mobile import summary
+    last = None
+    try:
+        while True:
+            try:
+                s = await asyncio.to_thread(summary)
+            except Exception:
+                s = None
+            if s is not None:
+                key = _json.dumps({k: v for k, v in s.items() if k != "time"}, sort_keys=True, default=str)
+                if key != last:
+                    last = key
+                    await ws.send_json(s)
             await asyncio.sleep(1.0)
     except (WebSocketDisconnect, RuntimeError):
         return
