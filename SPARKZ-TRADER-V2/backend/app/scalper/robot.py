@@ -5,15 +5,17 @@ section 26): it lost on every account size, so it trades only DEMO money; the se
 real account, whatever MT5_LIVE / --live say.
 
 One CYCLE:
-  1. analysis, every 5 minutes while flat: the trend of the last CLOSED 4h and 1h candles (4h EMA20 above EMA50
-     and the 1h close above its EMA50 = up; mirror = down; anything else = wait). Also waits while paused, while
-     a high-impact news window is near, or when MT5 is not fit to trade;
-  2. first trade: `lot` lots in the trend's direction, stop loss SCALP_SL dollars away, take profit SCALP_TP
-     dollars away, both set in MT5 on the order;
+  1. analysis at every closed 5-minute candle while flat (app/scalper/signals.py): FOLLOW THE TREND (1h EMAs and
+     the 15m market structure must agree: up = buys only, down = sells only), WAIT in consolidation (15m ADX
+     below SCALP_ADX_MIN), and enter only after a PULLBACK to support (resistance) confirmed by a 5m candle.
+     Also waits while paused, near high-impact news, when MT5 is not fit to trade, and SCALP_COOLDOWN_MINUTES
+     after a losing cycle;
+  2. first trade: `lot` lots, stop loss beyond the pullback (SCALP_MIN_SL..SCALP_MAX_SL dollars), take profit at
+     SCALP_RR x that distance, both set in MT5 on the order;
   3. adds: each time price moves SCALP_STEP more dollars its way, a new trade of DOUBLE the previous one's lots
      (at most SCALP_MAX_ADDS); the stop loss of every trade of the cycle moves up to the previous entry;
-  4. the cycle ends at the take profit or the stop loss (MT5 closes the trades itself), or after
-     SCALP_MAX_MINUTES (the robot closes them).
+  4. the cycle ends at the take profit or the stop loss (MT5 closes the trades itself), when the 15m structure
+     turns against it ("trend changed"), or after SCALP_MAX_MINUTES (the robot closes them).
   NEXT LOT: after a winning cycle the first lot doubles (up to SCALP_LOT_CAP); after a losing one, back to
   SCALP_LOT_START (0.01).
 
@@ -35,6 +37,7 @@ from pathlib import Path
 from app.config import DATA_DIR
 from app.execution.mt5_executor import ORDERS, OrderBook
 from app.market.watch import WATCH, WatchStore
+from app.scalper.signals import SignalCfg, against, decide, features
 
 ORDER_BASE = 3_000_000_000           # order ids of the scalper (robot ids are small, approvals use 2e9+)
 FEATURE = "scalper"                  # a bridge that understands SCALP_OPEN / SCALP_CLOSE says so
@@ -48,8 +51,11 @@ def _iso(t: float) -> str:
 class ScalpConfig:
     enabled: bool = True
     symbol: str = "XAUUSD"
-    sl: float = 3.0
-    tp: float = 6.0
+    min_sl: float = 1.5
+    max_sl: float = 8.0
+    rr: float = 2.0
+    adx_min: float = 20.0
+    cooldown_minutes: float = 30.0
     step: float = 2.0
     max_adds: int = 3
     add_double: bool = True
@@ -57,7 +63,6 @@ class ScalpConfig:
     lot_start: float = 0.01
     lot_cap: float = 1.28
     max_minutes: float = 30.0
-    every_minutes: int = 5
     quote_max_age: float = 30.0
 
     @classmethod
@@ -71,34 +76,14 @@ class ScalpConfig:
         def flag(key, default):
             return str(env.get(key, "on" if default else "off")).strip().lower() not in ("off", "0", "false", "no")
         return cls(enabled=flag("SCALPER", True), symbol=env.get("SCALP_SYMBOL", "XAUUSD").strip().upper() or "XAUUSD",
-                   sl=num("SCALP_SL", 3.0, 0.5, 100), tp=num("SCALP_TP", 6.0, 0.5, 200),
+                   min_sl=num("SCALP_MIN_SL", 1.5, 0.3, 50), max_sl=num("SCALP_MAX_SL", 8.0, 0.5, 100),
+                   rr=num("SCALP_RR", 2.0, 0.5, 10), adx_min=num("SCALP_ADX_MIN", 20.0, 0, 60),
+                   cooldown_minutes=num("SCALP_COOLDOWN_MINUTES", 30.0, 0, 600),
                    step=num("SCALP_STEP", 2.0, 0.2, 100), max_adds=int(num("SCALP_MAX_ADDS", 3, 0, 6)),
                    add_double=flag("SCALP_ADD_DOUBLE", True), win_double=flag("SCALP_WIN_DOUBLE", True),
                    lot_start=round(num("SCALP_LOT_START", 0.01, 0.01, 1.0), 2),
                    lot_cap=round(num("SCALP_LOT_CAP", 1.28, 0.01, 5.0), 2),
                    max_minutes=num("SCALP_MAX_MINUTES", 30, 1, 240))
-
-
-def ema(values: list[float], n: int) -> float | None:
-    if len(values) < n:
-        return None
-    k, e = 2 / (n + 1), sum(values[:n]) / n
-    for v in values[n:]:
-        e = e + k * (v - e)
-    return e
-
-
-def trend_from(h1_closes: list[float], h4_closes: list[float]) -> int:
-    """+1 / -1 / 0 from CLOSED candles: 4h EMA20 vs EMA50, and the last 1h close vs the 1h EMA50."""
-    e20, e50, h50 = ema(h4_closes, 20), ema(h4_closes, 50), ema(h1_closes, 50)
-    if None in (e20, e50, h50) or not h1_closes:
-        return 0
-    last = h1_closes[-1]
-    if e20 > e50 and last > h50:
-        return 1
-    if e20 < e50 and last < h50:
-        return -1
-    return 0
 
 
 class ScalpRobot:
@@ -117,7 +102,10 @@ class ScalpRobot:
         self.seq = 0
         self.order_seq = 0
         self.inflight: int | None = None          # one order at a time
-        self.last_slot: int | None = None         # the 5-minute slot last analysed
+        self.last_slot = None                     # the closed 5m candle last analysed
+        self.last_15m = None                      # the closed 15m candle last checked for a trend change
+        self.cool_until = 0.0                     # no new cycle before (after a losing one)
+        self.analysis: dict | None = None         # the latest decision and its reason
         self.status = "stopped"
         self.activity: list[dict] = []
         self._stop, self._thread = False, None
@@ -205,10 +193,31 @@ class ScalpRobot:
             return None
         return q
 
-    def trend(self) -> int:
-        h1 = self.watch.frame(self.cfg.symbol, "1h", closed_only=True)
-        h4 = self.watch.frame(self.cfg.symbol, "4h", closed_only=True)
-        return trend_from(list(h1["close"]) if len(h1) else [], list(h4["close"]) if len(h4) else [])
+    def signal_cfg(self) -> SignalCfg:
+        return SignalCfg(adx_min=self.cfg.adx_min, min_sl=self.cfg.min_sl, max_sl=self.cfg.max_sl, rr=self.cfg.rr)
+
+    def frames(self):
+        f = {tf: self.watch.frame(self.cfg.symbol, tf, closed_only=True) for tf in ("5m", "15m", "1h")}
+        return f
+
+    def analyse(self, f=None) -> dict:
+        """The decision on the latest CLOSED candles (signals.decide)."""
+        f = f or self.frames()
+        if min(len(f["5m"]), len(f["15m"]), len(f["1h"])) < 60:
+            return {"side": 0, "trend": 0, "reason": "not enough candle history from MT5 yet", "stop": None, "tp": None}
+        r15 = features(f["15m"], "15m").iloc[-1]
+        r1h = features(f["1h"], "1h").iloc[-1]
+        return decide(f["5m"].tail(10).reset_index(drop=True), r15, r1h, self.signal_cfg())
+
+    def trend_against(self, side: int) -> bool:
+        f15 = self.watch.frame(self.cfg.symbol, "15m", closed_only=True)
+        if len(f15) < 60:
+            return False
+        last = f15["timestamp"].iloc[-1]
+        if last == self.last_15m:
+            return False
+        self.last_15m = last
+        return against(features(f15, "15m").iloc[-1], side)
 
     # ------------------------------------------------------------------ orders
     def _order(self, kind: str, **o) -> int:
@@ -220,18 +229,19 @@ class ScalpRobot:
         self.inflight = oid
         return oid
 
-    def _open_cycle(self, d: int, q: dict) -> None:
+    def _open_cycle(self, d: int, q: dict, sig: dict) -> None:
         self.seq += 1
         side = "BUY" if d == 1 else "SELL"
         price = q["ask"] if d == 1 else q["bid"]
         lot = round(self.lot, 2)
+        risk = abs(sig["tp"] - sig["stop"]) / (1 + self.cfg.rr)          # the stop distance of the signal
         self.cycle = {"id": self.seq, "side": side, "d": d, "state": "OPENING", "opened_at": _iso(self.clock()),
-                      "t0": self.clock(), "first": price, "stop": round(price - d * self.cfg.sl, 3),
-                      "tp": round(price + d * self.cfg.tp, 3), "legs": [], "adds": 0, "start_lot": lot,
-                      "prev": price, "profit": None}
+                      "t0": self.clock(), "first": price, "stop": round(price - d * risk, 3),
+                      "tp": round(price + d * self.cfg.rr * risk, 3), "legs": [], "adds": 0, "start_lot": lot,
+                      "prev": price, "profit": None, "why": sig["reason"]}
         self._order("SCALP_OPEN", side=side, volume=lot, sl=self.cycle["stop"], tp=self.cycle["tp"], leg=0)
-        self._say(f"{side} signal on {self.cfg.symbol}: opening {lot:g} lot (SL {self.cycle['stop']}, TP {self.cycle['tp']})",
-                  tell=True)
+        self._say(f"{side} on {self.cfg.symbol}: {sig['reason']}. Opening {lot:g} lot (SL {self.cycle['stop']}, "
+                  f"TP {self.cycle['tp']})", tell=True)
 
     def _add(self, lvl: float) -> None:
         c = self.cycle
@@ -254,6 +264,8 @@ class ScalpRobot:
         c.update(state="CLOSED", closed_at=_iso(self.clock()), profit=None if profit is None else round(profit, 2),
                  close_reason=c.get("close_reason") or why, minutes=round((self.clock() - c["t0"]) / 60, 1))
         win = profit is not None and profit > 0
+        if not win:
+            self.cool_until = self.clock() + self.cfg.cooldown_minutes * 60
         if win and self.cfg.win_double:
             self.lot = round(min(self.lot * 2, self.cfg.lot_cap), 2)
         elif not win:
@@ -277,6 +289,9 @@ class ScalpRobot:
                 if self.clock() - c["t0"] >= self.cfg.max_minutes * 60:
                     self._close(f"time limit ({self.cfg.max_minutes:g} min)")
                     changed = True
+                elif self.trend_against(c["d"]):
+                    self._close("trend changed (the 15m structure turned against the trade)")
+                    changed = True
                 elif q is not None and c["adds"] < self.cfg.max_adds and c["legs"]:
                     price = q["bid"] if c["d"] == 1 else q["ask"]
                     lvl = c["first"] + c["d"] * self.cfg.step * (c["adds"] + 1)
@@ -293,8 +308,12 @@ class ScalpRobot:
         if self.paused:
             self._say("paused (Telegram /resume or RESUME on the dashboard)")
             return False
-        slot = int(self.clock() // (self.cfg.every_minutes * 60))
-        if slot == self.last_slot:
+        if self.clock() < self.cool_until:
+            self._say(f"pause after a losing cycle until {_iso(self.cool_until)[11:16]} UTC")
+            return False
+        f = self.frames()
+        slot = f["5m"]["timestamp"].iloc[-1] if len(f["5m"]) else None
+        if slot is None or slot == self.last_slot:
             return False
         why = self.problem()
         if why:
@@ -310,11 +329,12 @@ class ScalpRobot:
             self._say(f"waiting: no fresh {self.cfg.symbol} price from MT5")
             return False
         self.last_slot = slot
-        d = self.trend()
-        if d == 0:
-            self._say(f"analysing {self.cfg.symbol}: no clear 1h/4h trend, waiting for a setup")
+        sig = self.analyse(f)
+        self.analysis = {"time": _iso(self.clock()), **{k: sig[k] for k in ("side", "trend", "reason")}}
+        if not sig["side"]:
+            self._say(f"{self.cfg.symbol}: {sig['reason']}")
             return False
-        self._open_cycle(d, q)
+        self._open_cycle(sig["side"], q, sig)
         return True
 
     def _results(self) -> bool:
@@ -405,7 +425,8 @@ class ScalpRobot:
             done = [c for c in self.history if c.get("state") == "CLOSED" and c.get("profit") is not None]
             return {"demo_only": True, "enabled": self.cfg.enabled, "running": self.running, "paused": self.paused,
                     "status": self.status, "next_lot": self.lot, "config": self.cfg.__dict__,
-                    "problem": self.problem(), "cycle": self.cycle, "history": list(reversed(self.history[-100:])),
+                    "problem": self.problem(), "cycle": self.cycle, "analysis": self.analysis,
+                    "cooling_until": _iso(self.cool_until) if self.clock() < self.cool_until else None, "history": list(reversed(self.history[-100:])),
                     "activity": list(reversed(self.activity[-30:])),
                     "summary": {"cycles": len(done), "won": sum(c["profit"] > 0 for c in done),
                                 "net_profit": round(sum(c["profit"] for c in done), 2),

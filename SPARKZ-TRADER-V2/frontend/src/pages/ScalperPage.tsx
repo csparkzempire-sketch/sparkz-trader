@@ -19,7 +19,7 @@ export default function ScalperPage() {
   const cfg: Dict = d?.config ?? {};
   return (
     <>
-      <PageHeader title="Scalper (demo)" subtitle="Short gold scalps of minutes (30 at most): analysis, stop loss and take profit in MT5, doubling adds, and the next lot doubled after a win (back to 0.01 after a loss). DEMO accounts only." right={<HighRisk>DEMO ONLY</HighRisk>} />
+      <PageHeader title="Scalper (demo)" subtitle="Short gold scalps of minutes (30 at most). Follows the trend (buys in an uptrend, sells in a downtrend), waits in consolidation, and enters on a pullback to support / resistance. Stop loss and take profit in MT5, doubling adds, next lot doubled after a win (0.01 after a loss). DEMO accounts only." right={<HighRisk>DEMO ONLY</HighRisk>} />
       <Page>
         {error && <ErrorBox error={error} />}
         <Panel>
@@ -36,6 +36,8 @@ export default function ScalperPage() {
             </div>
           </div>
           <p className="mt-3 text-sm">{d?.status ?? "…"}</p>
+          {d?.analysis && <p className="mt-1 text-xs text-base-muted">Latest analysis ({when(d.analysis.time)}): {d.analysis.reason}</p>}
+          {d?.cooling_until && <p className="mt-1 text-xs text-base-muted">Pause after a losing cycle until {when(d.cooling_until)}</p>}
           {d?.problem && <p className="mt-1 text-xs text-accent-down">Not trading: {d.problem}</p>}
         </Panel>
         <StatGrid cols={4}>
@@ -67,7 +69,7 @@ export default function ScalperPage() {
             empty="No cycle yet." />
         </Panel>
         <p className="text-xs text-base-muted">
-          Settings: stop {cfg.sl} $, target {cfg.tp} $, add every {cfg.step} $ (up to {cfg.max_adds}), {cfg.max_minutes} min limit (.env SCALP_*).
+          Settings: stop {cfg.min_sl}–{cfg.max_sl} $ beyond the pullback, target {cfg.rr} × the stop, add every {cfg.step} $ (up to {cfg.max_adds}), {cfg.max_minutes} min limit, {cfg.cooldown_minutes} min pause after a loss, consolidation below 15m ADX {cfg.adx_min} (.env SCALP_*).
           Tested on real 2025 gold first: this robot lost on every account size (technical report §26), which is why it is locked to demo.
         </p>
       </Page>

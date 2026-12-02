@@ -1075,3 +1075,26 @@ At the user's request, the scalping robot (`app/scalper/robot.py`) was built as 
 - It has its own magic number and `--max-scalp-lots` (default 1.28).
 - It starts stopped, with Start/Stop on the dashboard and on Telegram.
 
+### 26.4 Following the trend: the scalper's new analysis (`app/research/scalp_trend.py`)
+
+On demo, the user saw the scalper keep selling while gold rose. On the 2025 data, the old rule (4h EMA20/50 plus the 1h close vs its EMA50) pointed **against the 15-minute market structure at 34.6 % of its entry checks**. A slow trend reading lags the market the user sees.
+
+**The new analysis** (`app/scalper/signals.py`):
+- The 1h EMAs and the 15m structure must agree on the trend.
+- It waits while the 15m ADX is below 20.
+- It enters only after a pullback to the 15m EMA20 zone, with the swing intact and a confirming 5m candle.
+- Stop loss beyond the pullback (1.5–8 $), target at 2R.
+- It closes when the 15m structure turns against the trade, after 30 minutes at most, and pauses 30 minutes after a loss.
+
+| run (Jan–Sep 2025) | cycles | buys / sells | win % | result |
+|---|---|---|---|---|
+| fixed 0.01, no costs | 481 | 303 / 178 | 46.6 | −0.03 R per trade (t −0.7) |
+| fixed 0.01, 0.24 spread + 0.05 slippage | 471 | 297 / 174 | 42.7 | −0.12 R per trade (t −2.9), −$208 |
+| requested ladder, $1,000 | 332 | 212 / 120 | 17.8 | blown on 9 Jul |
+| requested ladder, $10,000 | 472 | 297 / 175 | 20.8 | −$1,046 (old rule: $0 on 8 Sep) |
+
+What changed and what didn't:
+- **Fixed:** the robot now trades with the trend in every case, and waits in a range.
+- **Not fixed:** the entries carry no edge even before costs, and the spread makes them losing.
+- The ladder loses less than with the old rule, but still loses. The scalper stays demo only.
+

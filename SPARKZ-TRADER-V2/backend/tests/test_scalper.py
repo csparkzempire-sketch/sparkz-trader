@@ -8,7 +8,8 @@ import pytest
 
 from app.execution.mt5_executor import OrderBook
 from app.market.watch import WatchStore
-from app.scalper.robot import ScalpConfig, ScalpRobot, trend_from
+from app.scalper.robot import ScalpConfig, ScalpRobot
+from app.scalper.signals import SignalCfg, decide, features
 from tests.test_mt5_safety import SafeMT5, trader
 from tests.test_mt5_execution import mt
 
@@ -37,6 +38,15 @@ def bars(n, start, step, freq):
              "low": start + i * step - 1, "close": start + i * step} for i, t in enumerate(idx)]
 
 
+def patch(sc, clock, side):
+    """The analysis itself is tested below (signals.decide); here a fixed decision, one per 5m candle."""
+    sc.frames = lambda: {"5m": pd.DataFrame({"timestamp": [int(clock.t // 300)]})}
+    sc.analyse = lambda f=None: {"side": side, "trend": side, "reason": "trend UP; pullback to support confirmed: BUY"
+                                 if side == 1 else "trend DOWN; pullback to resistance confirmed: SELL",
+                                 "stop": 2650.0 - side * 3, "tp": 2650.0 + side * 6}
+    sc.trend_against = lambda d: False
+
+
 def watch_with(direction=1, clock=None):
     w = WatchStore(clock=clock)
     step = 2.0 * direction
@@ -56,6 +66,7 @@ def env(tmp_path):
     w = watch_with(1, clock)
     ex = Ex()
     sc = ScalpRobot(ScalpConfig(), book=book, watch=w, executor_fn=lambda: ex, clock=clock, path=tmp_path / "s.json")
+    patch(sc, clock, 1)
     acc = {"demo": True, "trade_allowed": True, "features": ["approvals", "scalper"], "balance": 1000, "equity": 1000,
            "scalp_positions": [], "scalp_closed": {}}
     book.set_account(acc)
@@ -72,9 +83,50 @@ def report(e, positions=(), closed=None):
     e.book.set_account({**e.acc, "scalp_positions": list(positions), "scalp_closed": closed or {}})
 
 
-def test_trend_from_closed_candles():
-    up = [2400 + i for i in range(80)]
-    assert trend_from(up, up) == 1 and trend_from(up[::-1], up[::-1]) == -1 and trend_from(up[:10], up) == 0
+def candles(closes, start="2026-10-01", freq="15min", wick=0.6):
+    ts = pd.date_range(start, periods=len(closes), freq=freq, tz="UTC")
+    opens = [closes[0]] + list(closes[:-1])
+    return pd.DataFrame({"timestamp": ts, "open": opens, "high": [max(o, c) + wick for o, c in zip(opens, closes)],
+                         "low": [min(o, c) - wick for o, c in zip(opens, closes)], "close": closes})
+
+
+def zigzag(n, drift, swing=3.0, period=8):
+    """A trending series with pullbacks (higher highs and higher lows when drift > 0)."""
+    import math
+    return [2600 + drift * i + swing * math.sin(2 * math.pi * i / period) for i in range(n)]
+
+
+def test_follows_the_trend_and_waits_in_consolidation():
+    up15 = features(candles(zigzag(200, 0.8)), "15m").iloc[-1]
+    up1h = features(candles(zigzag(200, 2.0), freq="1h"), "1h").iloc[-1]
+    dn15 = features(candles(zigzag(200, -0.8)), "15m").iloc[-1]
+    dn1h = features(candles(zigzag(200, -2.0), freq="1h"), "1h").iloc[-1]
+    flat15 = features(candles(zigzag(200, 0.0, swing=0.5)), "15m").iloc[-1]
+    from app.scalper.signals import trend
+    assert trend(up15, up1h)[0] == 1 and trend(dn15, dn1h)[0] == -1
+    assert trend(up15, dn1h)[0] == 0 and "no clear trend" in trend(up15, dn1h)[1]      # timeframes disagree: wait
+    d, why = trend(flat15, up1h)
+    assert d == 0
+
+
+def test_entry_needs_a_pullback_to_support_and_a_confirmation_candle():
+    cfg = SignalCfg(adx_min=0)
+    r15 = {"e20": 2650.0, "e50": 2640.0, "atr": 4.0, "adx": 30.0, "st_trend": 1, "st_sl": 2640.0, "st_sh": 2660.0,
+           "close": 2655.0}
+    r1h = {"e20": 2645.0, "e50": 2630.0, "close": 2655.0}
+    far = candles([2660, 2661, 2662, 2663], freq="5min", wick=0.3)                         # never came back
+    assert decide(far, r15, r1h, cfg)["side"] == 0 and "pullback" in decide(far, r15, r1h, cfg)["reason"]
+    dip = candles([2655, 2652, 2650.5, 2653.5], freq="5min", wick=0.3)                     # dip to EMA20, bullish close
+    res = decide(dip, r15, r1h, cfg)
+    assert res["side"] == 1 and res["stop"] < 2650.2 and res["tp"] > 2653.5 and "BUY" in res["reason"]
+    no_confirm = candles([2655, 2652, 2650.5, 2650.4], freq="5min", wick=0.3)
+    assert decide(no_confirm, r15, r1h, cfg)["side"] == 0
+    broken = candles([2655, 2645, 2638, 2652], freq="5min", wick=0.3)                      # closed below the swing low
+    assert "structure not intact" in decide(broken, r15, r1h, cfg)["reason"]
+    # a downtrend never buys: the same dip is not a buy signal
+    r15d = {**r15, "st_trend": -1, "e20": 2640.0, "e50": 2650.0}
+    r1hd = {"e20": 2630.0, "e50": 2645.0, "close": 2625.0}
+    assert decide(dip, r15d, r1hd, cfg)["side"] != 1
 
 
 def test_stopped_by_default_then_a_full_winning_cycle_doubles_the_next_lot(env):
@@ -124,6 +176,27 @@ def test_a_loss_sends_the_lot_back_to_001_and_the_time_limit_closes(env):
         e.sc.tick()
     assert e.sc.history[-1]["profit"] == -10.4 and "time limit" in e.sc.history[-1]["close_reason"]
     assert e.sc.lot == 0.01
+    # after a loss: a pause before the next cycle
+    e.clock.t += 300
+    e.sc.tick()
+    assert e.book.open_orders(None) == [] and "pause after a losing cycle" in e.sc.status
+    e.clock.t += 31 * 60
+    quote(e.w, 2650.0)                                       # fresh price and account report after the wait
+    report(e)
+    e.sc.tick()
+    assert e.book.open_orders(None)[0]["kind"] == "SCALP_OPEN"
+
+
+def test_trend_change_closes_the_cycle(env):
+    e = env
+    e.sc.start()
+    e.sc.tick()
+    fill(e, 2650.3, 0.01, 701)
+    e.sc.tick()
+    e.sc.trend_against = lambda d: True
+    e.sc.tick()
+    o = e.book.fetch()[0]
+    assert o["kind"] == "SCALP_CLOSE" and "trend changed" in e.sc.cycle["close_reason"]
 
 
 def test_lot_cap_and_one_cycle_per_five_minute_slot(env):
@@ -139,6 +212,11 @@ def test_lot_cap_and_one_cycle_per_five_minute_slot(env):
     assert o["volume"] == 0.04
     e.sc.tick()
     assert e.sc.last_slot == int(e.clock.t // 300)
+    e.sc.cycle = None
+    e.sc.inflight = None
+    e.book.cancel_queued("scalper")
+    e.sc.tick()                                              # same 5m candle: analysed once
+    assert e.book.open_orders(None) == []
 
 
 def test_real_account_paused_or_downtrend(env, tmp_path):
@@ -154,6 +232,7 @@ def test_real_account_paused_or_downtrend(env, tmp_path):
     e.sc.paused = False
     w = watch_with(-1, e.clock)
     sc = ScalpRobot(ScalpConfig(), book=e.book, watch=w, executor_fn=lambda: e.ex, clock=e.clock, path=tmp_path / "x.json")
+    patch(sc, e.clock, -1)
     sc.start()
     sc.tick()
     assert e.book.open_orders(None)[0]["side"] == "SELL"

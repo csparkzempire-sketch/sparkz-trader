@@ -1,0 +1,55 @@
+{
+ "meta": {
+  "spread": 0.24,
+  "slippage": 0.05,
+  "data": "2025-01-01 23:00:00+00:00 .. 2025-09-09 23:59:00+00:00",
+  "signals": 1039,
+  "old_rule_against_15m_structure_pct": 34.6
+ },
+ "runs": {
+  "analysis_fixed_0.01_$1000": {
+   "start_balance": 1000.0,
+   "final_balance": 791.62,
+   "blown_at": null,
+   "cycles": 471,
+   "buys": 297,
+   "sells": 174,
+   "win_pct": 42.7,
+   "net_usd": -208.38,
+   "avg_r": -0.123,
+   "t_stat": -2.88
+  },
+  "analysis_fixed_0.01_$10000": {
+   "start_balance": 10000.0,
+   "final_balance": 9791.62,
+   "blown_at": null,
+   "cycles": 471,
+   "buys": 297,
+   "sells": 174,
+   "win_pct": 42.7,
+   "net_usd": -208.38,
+   "avg_r": -0.123,
+   "t_stat": -2.88
+  },
+  "requested_ladder_$1000": {
+   "start_balance": 1000.0,
+   "final_balance": 0.0,
+   "blown_at": "2025-07-09 07:40:00+00:00",
+   "cycles": 332,
+   "buys": 212,
+   "sells": 120,
+   "win_pct": 17.8,
+   "net_usd": -1000.0
+  },
+  "requested_ladder_$10000": {
+   "start_balance": 10000.0,
+   "final_balance": 8954.19,
+   "blown_at": null,
+   "cycles": 472,
+   "buys": 297,
+   "sells": 175,
+   "win_pct": 20.8,
+   "net_usd": -1045.81
+  }
+ }
+}

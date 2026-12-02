@@ -226,10 +226,13 @@ the position). Modes are saved in `data/approvals.json`; `APPROVAL_DEFAULT_MODE`
 The scalping robot you asked for (Scalper (demo) page; Telegram `/scalp_start`, `/scalp_stop`; `app/scalper/robot.py`).
 
 **How it trades:**
-- Analysis: the 1h/4h trend of gold, checked every 5 minutes while flat.
-- First trade: in the trend's direction, with a stop loss `SCALP_SL` (3 $) and a take profit `SCALP_TP` (6 $), both set in MT5.
+- Analysis (`app/scalper/signals.py`), at every closed 5-minute candle while flat:
+  - **Follow the trend:** the 1h EMAs and the 15m market structure must agree. In an uptrend it only buys, in a downtrend it only sells.
+  - **Wait in consolidation:** no trade while the 15m ADX is below `SCALP_ADX_MIN` (20).
+  - **Enter at a level:** only after a pullback to support (15m EMA20 zone, structure intact), confirmed by a 5m candle closing beyond the previous one. Resistance and a bearish candle in a downtrend.
+- First trade: the stop loss goes beyond the pullback (`SCALP_MIN_SL` to `SCALP_MAX_SL`, 1.5–8 $) and the take profit at `SCALP_RR` (2) × that distance, both set in MT5.
 - Adds: a trade of double the lots each time price moves `SCALP_STEP` (2 $) further its way, up to `SCALP_MAX_ADDS` (3). The stop loss of the whole cycle then moves up to the previous entry.
-- End of a cycle: at the take profit, at the stop loss, or after `SCALP_MAX_MINUTES` (30).
+- End of a cycle: at the take profit, at the stop loss, when the 15m structure turns against it ("trend changed"), or after `SCALP_MAX_MINUTES` (30). After a losing cycle it pauses `SCALP_COOLDOWN_MINUTES` (30).
 - Next lot: doubles after a winning cycle (up to `SCALP_LOT_CAP`, 1.28), and goes back to 0.01 after a loss.
 
 **Safety:**
