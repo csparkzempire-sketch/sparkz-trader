@@ -10,8 +10,9 @@ to your Telegram. The address changes at every start; Telegram /link always give
 Safety: it refuses to start unless SPARKZ_DASHBOARD_PASSWORD is set (at least 10 characters): on the internet every
 dashboard page and button asks for that password. The MT5 bridge never goes through the tunnel.
 
-cloudflared: found on PATH, or in tools/cloudflared.exe; if missing, it is downloaded once from Cloudflare's GitHub
-releases into tools/.
+cloudflared: found on PATH, or in tools/cloudflared.exe; if missing (or the saved copy is damaged: an interrupted
+download, a file blocked by antivirus), it is downloaded from Cloudflare's GitHub releases into tools/ and checked
+(a real Windows program of several MB) before it is used. Any failure to start it is explained, never a traceback.
 """
 
 from __future__ import annotations
@@ -32,6 +33,13 @@ TOOLS = ROOT / "tools"
 DOWNLOAD = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
 URL_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 MIN_PASSWORD = 10
+MIN_EXE_BYTES = 5_000_000          # cloudflared.exe is about 50-60 MB; anything tiny is an error page or a cut download
+HELP = ("If this keeps happening:\n"
+        "  1. Your antivirus may block cloudflared.exe: allow it, or\n"
+        "  2. install it yourself: open Command Prompt and run   winget install --id Cloudflare.cloudflared\n"
+        "     (or download cloudflared-windows-amd64.exe from https://github.com/cloudflare/cloudflared/releases/latest,\n"
+        "     rename it cloudflared.exe and put it in the SPARKZ-TRADER-V2\\tools folder),\n"
+        "  then start SPARKZ again.")
 
 
 def load_env(path: Path = ROOT / ".env", environ=os.environ) -> None:
@@ -48,18 +56,71 @@ def check_password(environ=os.environ) -> str | None:
     return None
 
 
-def find_cloudflared(log=print) -> str:
-    for c in (shutil.which("cloudflared"), TOOLS / "cloudflared.exe", TOOLS / "cloudflared"):
-        if c and Path(c).exists():
-            return str(c)
+def valid_exe(path: Path) -> bool:
+    """A complete Windows program: big enough and starting with the 'MZ' header."""
+    try:
+        if path.stat().st_size < MIN_EXE_BYTES:
+            return False
+        with open(path, "rb") as f:
+            return f.read(2) == b"MZ"
+    except OSError:
+        return False
+
+
+def find_cloudflared(log=print, fetch=None) -> str:
+    on_path = shutil.which("cloudflared")
+    if on_path:
+        return on_path
+    for c in (TOOLS / "cloudflared.exe", TOOLS / "cloudflared"):
+        if c.exists():
+            if c.suffix != ".exe" or valid_exe(c):
+                return str(c)
+            log(f"{c} is damaged or incomplete: removing it and downloading it again.")
+            try:
+                c.unlink()
+            except OSError:
+                raise SystemExit(f"{c} is damaged and cannot be removed (in use or blocked by antivirus). "
+                                 "Delete it by hand, then start SPARKZ again.\n" + HELP)
     if os.name != "nt":
         raise SystemExit("cloudflared not found: install it (https://developers.cloudflare.com/cloudflare-one/"
                          "connections/connect-networks/downloads/)")
     TOOLS.mkdir(exist_ok=True)
-    dest = TOOLS / "cloudflared.exe"
-    log("Downloading cloudflared from Cloudflare's GitHub releases (once) ...")
-    urllib.request.urlretrieve(DOWNLOAD, dest)
+    dest, part = TOOLS / "cloudflared.exe", TOOLS / "cloudflared.exe.part"
+    log("Downloading cloudflared from Cloudflare's GitHub releases (once, about 60 MB) ...")
+    try:
+        (fetch or urllib.request.urlretrieve)(DOWNLOAD, part)
+    except Exception as e:
+        raise SystemExit(f"Could not download cloudflared ({type(e).__name__}: {e}).\n" + HELP)
+    if not valid_exe(part):
+        try:
+            part.unlink()
+        except OSError:
+            pass
+        raise SystemExit("The cloudflared download is incomplete or was blocked.\n" + HELP)
+    os.replace(part, dest)
     return str(dest)
+
+
+def start_problem(e: OSError, exe: str) -> str:
+    """Plain words for a cloudflared that Windows refuses to start."""
+    code = getattr(e, "winerror", None)
+    if code == 225:
+        why = "Windows Defender / your antivirus blocked cloudflared.exe."
+    elif code == 193:
+        why = "cloudflared.exe is damaged (not a complete Windows program)."
+    elif code == 5:
+        why = "Windows refused access to cloudflared.exe (antivirus or permissions)."
+    elif code == 2 or isinstance(e, FileNotFoundError):
+        why = "cloudflared.exe was not found (removed by antivirus?)."
+    else:
+        why = f"cloudflared could not start ({type(e).__name__}: {e})."
+    if Path(exe).parent == TOOLS:
+        try:
+            Path(exe).unlink()
+            why += " The saved copy was removed: the next start downloads a fresh one."
+        except OSError:
+            pass
+    return why + "\n" + HELP
 
 
 def telegram(text: str, environ=os.environ) -> None:
@@ -105,8 +166,12 @@ def main() -> None:
     exe = find_cloudflared()
     port = os.environ.get("SPARKZ_PORT", "8010")
     print(f"Opening phone access to http://127.0.0.1:{port} ...")
-    proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    try:
+        proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
+                                encoding="utf-8", errors="replace")
+    except OSError as e:
+        raise SystemExit(start_problem(e, exe))
 
     def found(link: str) -> None:
         save_link(link)

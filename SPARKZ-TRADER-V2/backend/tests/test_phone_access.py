@@ -42,3 +42,34 @@ def test_server_reads_the_saved_link(tmp_path, monkeypatch):
     assert state.phone_link() is None
     (tmp_path / "phone_link.txt").write_text("https://x.trycloudflare.com\n")
     assert state.phone_link() == "https://x.trycloudflare.com"
+
+
+def test_a_damaged_cloudflared_is_replaced_and_a_bad_download_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(pa, "TOOLS", tmp_path)
+    monkeypatch.setattr(pa.shutil, "which", lambda name: None)
+    monkeypatch.setattr(pa.os, "name", "nt")
+    (tmp_path / "cloudflared.exe").write_bytes(b"<html>not a program</html>")          # cut download / error page
+    good = b"MZ" + b"\0" * pa.MIN_EXE_BYTES
+
+    def fetch(url, dest):
+        dest.write_bytes(good)
+    assert pa.find_cloudflared(log=lambda m: None, fetch=fetch) == str(tmp_path / "cloudflared.exe")
+    assert pa.valid_exe(tmp_path / "cloudflared.exe") and not (tmp_path / "cloudflared.exe.part").exists()
+    (tmp_path / "cloudflared.exe").unlink()
+    import pytest
+    with pytest.raises(SystemExit, match="incomplete or was blocked"):
+        pa.find_cloudflared(log=lambda m: None, fetch=lambda url, dest: dest.write_bytes(b"blocked"))
+    assert not (tmp_path / "cloudflared.exe.part").exists()
+
+
+def test_start_problems_are_explained(tmp_path, monkeypatch):
+    monkeypatch.setattr(pa, "TOOLS", tmp_path)
+    exe = tmp_path / "cloudflared.exe"
+    exe.write_bytes(b"x")
+    e = OSError("blocked")
+    e.winerror = 225
+    msg = pa.start_problem(e, str(exe))
+    assert "antivirus" in msg and "winget install" in msg and not exe.exists()
+    e2 = OSError("bad")
+    e2.winerror = 193
+    assert "damaged" in pa.start_problem(e2, "C:/elsewhere/cloudflared.exe")
