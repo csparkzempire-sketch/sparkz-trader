@@ -1,0 +1,338 @@
+import { useEffect, useMemo, useState } from "react";
+import { buzz, Dict, get, post, setKey } from "./api";
+import { clock, Curve, day, Icon, isNum, money, px, Row, Sheet, signed, Stat, tone } from "./ui";
+
+type Ctx = { s: Dict | null; reload: () => void; say: (m: string) => void };
+
+const STATE_CLS: Record<string, string> = { RUNNING: "run", PAUSED: "pause", STOPPED: "stop", "EMERGENCY STOP": "emergency" };
+
+function StatePill({ state }: { state?: string }) {
+  return <span className={`pill ${STATE_CLS[state ?? ""] ?? ""}`}><span className={`dot ${state === "RUNNING" ? "on" : ""}`} />{state ?? "…"}</span>;
+}
+
+// ------------------------------------------------------------------ Home
+export function HomeScreen({ s, go }: Ctx & { go: (t: any) => void }) {
+  const a: Dict = s?.account ?? {};
+  const cur = a.currency ?? "";
+  const pos: Dict[] = s?.positions ?? [];
+  const floating = pos.reduce((t, p) => t + (isNum(p.profit) ? p.profit : 0), 0);
+  return (
+    <>
+      {s?.problem && <div className="banner">Not trading: {s.problem}</div>}
+      {a.source !== "MT5" && <div className="banner info">{a.source === "PAPER" ? "Paper account: the server runs SIMULATION, no orders reach MT5." : "Waiting for the MT5 account report (bridge window running with --trade?)."}</div>}
+      <section className="card hero">
+        <h3>Equity</h3>
+        <div className="big num">{money(a.equity)}<span className="cur">{cur}</span></div>
+        <div className="grid3" style={{ marginTop: 14 }}>
+          <Stat l="Balance" v={money(a.balance)} />
+          <Stat l="Floating" v={signed(a.floating ?? floating)} cls={tone(a.floating ?? floating)} />
+          <Stat l="Today" v={signed(a.daily)} cls={tone(a.daily)} />
+        </div>
+      </section>
+      <section className="card" onClick={() => go("bot")} role="button">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div><h3 style={{ marginBottom: 6 }}>Robot</h3><StatePill state={s?.bot?.state} /></div>
+          <span className="gold" style={{ fontSize: 13, fontWeight: 600 }}>Control ›</span>
+        </div>
+        <p className="muted" style={{ margin: "10px 0 0", fontSize: 13.5 }}>{s?.activity?.[0]?.text ?? "No activity yet."}</p>
+      </section>
+      <div className="grid2">
+        <section className="card" style={{ marginBottom: 14 }}>
+          <h3>{s?.symbol ?? "XAUUSD"}</h3>
+          <div className="num" style={{ fontSize: 22, fontWeight: 700 }}>{px(s?.price?.bid)}</div>
+          <div className="muted num" style={{ fontSize: 12.5 }}>ask {px(s?.price?.ask)}{isNum(s?.price?.bid) && isNum(s?.price?.ask) ? ` · spread ${(s!.price.ask - s!.price.bid).toFixed(2)}` : ""}</div>
+        </section>
+        <section className="card" style={{ marginBottom: 14 }} onClick={() => go("trade")} role="button">
+          <h3>Open trades</h3>
+          <div className="num" style={{ fontSize: 22, fontWeight: 700 }}>{pos.length}</div>
+          <div className={`num ${tone(floating)}`} style={{ fontSize: 12.5 }}>{pos.length ? signed(floating) : "none open"}</div>
+        </section>
+      </div>
+      <section className="card">
+        <h3>Robots</h3>
+        {(s?.bot?.robots ?? []).map((r: Dict) => <Row key={r.id} k={r.name} v={<span style={{ fontSize: 12.5 }}>{String(r.status ?? "—").slice(0, 60)}</span>} />)}
+      </section>
+      <section className="card">
+        <h3>Account</h3>
+        <Row k="Type" v={a.type ?? "—"} cls={a.type === "REAL" ? "down" : "gold"} />
+        <Row k="Server" v={a.server || "—"} />
+        <Row k="Margin level" v={isNum(a.margin_level) ? `${money(a.margin_level)} %` : "—"} />
+        <Row k="Free margin" v={money(a.free_margin)} />
+      </section>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Bot (AI control centre)
+type Action = { path: string; title: string; text: string; kind: "gold" | "dark" | "red"; close?: boolean };
+
+export function BotScreen({ s, reload, say }: Ctx) {
+  const st: string = s?.bot?.state ?? "";
+  const [ask, setAsk] = useState<Action | null>(null);
+  const [closePos, setClosePos] = useState<boolean>(!!s?.bot?.emergency_close_positions);
+  const [busy, setBusy] = useState(false);
+  const real = s?.account?.type === "REAL";
+  const A: Record<string, Action> = {
+    start: { path: "start", title: "Start trading?", kind: "gold", text: `The robots may open new trades again${real ? " on your REAL account" : ""}.` },
+    pause: { path: "pause", title: "Pause trading?", kind: "dark", text: "No new trades until you resume. Open trades keep their stop loss and take profit in MT5." },
+    resume: { path: "resume", title: "Resume trading?", kind: "gold", text: "The robots may open new trades again." },
+    stop: { path: "stop", title: "Stop the robots?", kind: "dark", text: "No new trades until START, and the scalper is switched off. Open trades are not abandoned: they keep their stop loss and take profit." },
+    emergency: { path: "emergency-stop", title: "EMERGENCY STOP", kind: "red", close: true, text: "Blocks every new order at once and cancels orders not yet sent to MT5." },
+  };
+  const run = async (a: Action) => {
+    setBusy(true); buzz(20);
+    try {
+      const q = a.close ? `?close_positions=${closePos}` : "";
+      const r = await post(`/api/bot/${a.path}${q}`);
+      const closed = r?.emergency?.closing?.length ? ` Closing: ${r.emergency.closing.join(", ")}.` : "";
+      say(`${r.state ?? "Done"}.${closed}`);
+      reload();
+    } catch (e) { say((e as Error).message); } finally { setBusy(false); setAsk(null); }
+  };
+  const live = st === "RUNNING";
+  const sc: Dict | null = s?.scalper ?? null;
+  const scalper = async () => {
+    setBusy(true); buzz();
+    try { await post(`/api/scalper/${sc?.running ? "stop" : "start"}`); say(sc?.running ? "Scalper stopped." : "Scalper started (demo accounts only)."); reload(); }
+    catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <section className="card hero" style={{ textAlign: "center" }}>
+        <div className={`emblem ${live ? "live" : ""}`}>
+          <div className={`ring ${live ? "spin" : ""}`} /><div className="core">{Icon.bolt}</div>
+        </div>
+        <div className="brand" style={{ fontSize: 15, marginBottom: 6 }}>SPARKZ AI ENGINE</div>
+        <StatePill state={st} />
+        <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 16px" }}>{s?.bot?.by ? `${s.bot.by} · ${day(s.bot.since)}` : "Runs on your PC with MT5: the phone only sends commands."}</p>
+        <div className="btns">
+          {(st === "STOPPED" || st === "EMERGENCY STOP") && <button className="btn gold" disabled={busy} onClick={() => setAsk(A.start)}>{Icon.play}Start</button>}
+          {st === "PAUSED" && <button className="btn gold" disabled={busy} onClick={() => setAsk(A.resume)}>{Icon.play}Resume</button>}
+          {st === "RUNNING" && <button className="btn dark" disabled={busy} onClick={() => setAsk(A.pause)}>{Icon.pause}Pause</button>}
+          {(st === "RUNNING" || st === "PAUSED") && <button className="btn dark" disabled={busy} onClick={() => setAsk(A.stop)}>{Icon.stop}Stop</button>}
+        </div>
+        {st !== "EMERGENCY STOP" && <button className="btn red" style={{ marginTop: 10 }} disabled={busy} onClick={() => setAsk(A.emergency)}>{Icon.alert}Emergency stop</button>}
+      </section>
+      <section className="card">
+        <h3>What the AI decided</h3>
+        {(s?.decisions ?? []).map((d: Dict, i: number) => (
+          <div key={i} className="row" style={{ alignItems: "flex-start" }}>
+            <span className="k" style={{ minWidth: 92 }}>{d.robot}</span>
+            <span style={{ textAlign: "right", fontSize: 13.5 }}>
+              <b className={d.action === "BUY" ? "up" : d.action === "SELL" ? "down" : "gold"}>{d.action ?? "WAIT"}</b>
+              {(d.reasons ?? []).filter(Boolean).slice(0, 2).map((r: string, j: number) => <div key={j} className="muted" style={{ fontSize: 12.5 }}>{r}</div>)}
+            </span>
+          </div>
+        ))}
+      </section>
+      {sc && (
+        <section className="card">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <div><h3 style={{ marginBottom: 4 }}>Scalper · demo only</h3><div style={{ fontSize: 13 }} className="muted">next lot {money(sc.next_lot)}</div></div>
+            <button className={`btn ${sc.running ? "dark" : "gold"}`} style={{ width: "auto", padding: "10px 16px" }} disabled={busy} onClick={scalper}>{sc.running ? "Stop" : "Start"}</button>
+          </div>
+          <p className="muted" style={{ fontSize: 13, margin: "10px 0 0" }}>{sc.status}</p>
+        </section>
+      )}
+      <section className="card">
+        <h3>Live activity</h3>
+        <ul className="feed">
+          {(s?.activity ?? []).slice(0, 25).map((x: Dict, i: number) => (
+            <li key={i}><time>{clock(x.time)}</time><span><b>{x.robot}</b>{x.text}</span></li>
+          ))}
+          {!(s?.activity ?? []).length && <li><time /><span className="muted">Nothing yet.</span></li>}
+        </ul>
+      </section>
+      {ask && (
+        <Sheet onClose={() => setAsk(null)}>
+          <h2 className={ask.kind === "red" ? "down" : ""}>{ask.title}</h2>
+          <p>{ask.text}</p>
+          {ask.close && (
+            <label className="check"><input type="checkbox" checked={closePos} onChange={(e) => setClosePos(e.target.checked)} />
+              <span>Also close every open SPARKZ trade now<br /><span className="muted" style={{ fontSize: 12.5 }}>Trades you opened yourself in MT5 are never touched.</span></span></label>
+          )}
+          <div className="btns">
+            <button className="btn ghost" onClick={() => setAsk(null)}>Cancel</button>
+            <button className={`btn ${ask.kind}`} disabled={busy} onClick={() => run(ask)}>Confirm</button>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Trade (MT5 style)
+export function TradeScreen({ s }: Ctx) {
+  const a: Dict = s?.account ?? {};
+  const pos: Dict[] = s?.positions ?? [];
+  const [open, setOpen] = useState<number | null>(null);
+  const floating = isNum(a.floating) ? a.floating : pos.reduce((t, p) => t + (isNum(p.profit) ? p.profit : 0), 0);
+  return (
+    <>
+      <div className="mt-head"><span className={`num ${tone(floating)}`}>{signed(floating)} {a.currency ?? ""}</span></div>
+      <section className="card">
+        <Row k="Balance" v={money(a.balance)} />
+        <Row k="Equity" v={money(a.equity)} />
+        <Row k="Margin" v={money(a.margin)} />
+        <Row k="Free margin" v={money(a.free_margin)} />
+        <Row k="Margin level (%)" v={isNum(a.margin_level) ? money(a.margin_level) : "—"} />
+      </section>
+      <section className="card">
+        <h3>Positions</h3>
+        {!pos.length && <div className="empty">No SPARKZ trade is open.</div>}
+        {pos.map((p, i) => {
+          const buy = String(p.side).toUpperCase() === "BUY";
+          return (
+            <div key={`${p.ticket ?? i}`} className="pos" onClick={() => setOpen(open === i ? null : i)} role="button">
+              <div><span className="sym">{p.symbol}</span><span className={`side ${buy ? "blue" : "down"}`}>{buy ? "buy" : "sell"} {money(p.volume)}</span><span className="tag">{p.robot}</span></div>
+              <div className={`pl num ${tone(p.profit)}`}>{signed(p.profit)}</div>
+              <div className="px num">{px(p.price_open)} → {px(p.price_current)}</div>
+              {open === i && (
+                <div className="more num">
+                  <span>S/L {px(p.sl || null)}</span><span>T/P {px(p.tp || null)}</span>
+                  <span>Ticket {p.ticket ?? "—"}</span><span>{p.comment ?? ""}</span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </section>
+      <p className="muted" style={{ fontSize: 12, textAlign: "center" }}>From MT5 every few seconds. Stop loss and take profit live in MT5 itself.</p>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ History
+export function HistoryScreen({ h }: { h: Dict | null }) {
+  const [f, setF] = useState("All");
+  const rows: Dict[] = h?.trades ?? [];
+  const robots = useMemo(() => ["All", ...Array.from(new Set(rows.map((r) => r.robot)))], [rows]);
+  const shown = f === "All" ? rows : rows.filter((r) => r.robot === f);
+  if (!h) return <div className="empty">Loading history…</div>;
+  return (
+    <>
+      <div className="chips">{robots.map((r) => <button key={r} className={f === r ? "on" : ""} onClick={() => setF(r)}>{r}</button>)}</div>
+      {!shown.length && <div className="empty">No closed trade yet.</div>}
+      {shown.map((t, i) => {
+        const buy = String(t.side).toUpperCase() === "BUY";
+        return (
+          <section key={i} className="card" style={{ padding: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+              <div><b>{t.symbol}</b> <span className={buy ? "blue" : "down"}>{buy ? "buy" : "sell"} {money(t.lots)}</span><span className="tag">{t.robot}</span></div>
+              <b className={`num ${tone(t.profit)}`} style={{ fontSize: 17 }}>{signed(t.profit)}</b>
+            </div>
+            <div className="muted num" style={{ fontSize: 12.5, marginTop: 6 }}>
+              {px(t.entry)}{isNum(t.exit) ? ` → ${px(t.exit)}` : ""} · {day(t.closed_at)}{isNum(t.minutes) ? ` · ${t.minutes >= 60 ? `${(t.minutes / 60).toFixed(1)} h` : `${Math.round(t.minutes)} min`}` : ""}
+            </div>
+            <div className="muted" style={{ fontSize: 12.5 }}>{[t.reason, t.strategy].filter(Boolean).join(" · ")}</div>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Stats
+export function StatsScreen({ h }: { h: Dict | null }) {
+  if (!h) return <div className="empty">Loading…</div>;
+  const a: Dict = h.analytics ?? {};
+  const wr = isNum(a.win_rate_pct) ? a.win_rate_pct : 0;
+  const C = 2 * Math.PI * 52;
+  return (
+    <>
+      <section className="card hero" style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label={`Win rate ${wr}%`}>
+          <circle cx="62" cy="62" r="52" stroke="rgba(214,175,55,.15)" strokeWidth="10" fill="none" />
+          <circle cx="62" cy="62" r="52" stroke="#d6af37" strokeWidth="10" fill="none" strokeLinecap="round"
+            strokeDasharray={`${(C * wr) / 100} ${C}`} transform="rotate(-90 62 62)" />
+          <text x="62" y="60" textAnchor="middle" fill="#f6dc84" fontSize="24" fontWeight="700">{isNum(a.win_rate_pct) ? `${Math.round(wr)}%` : "—"}</text>
+          <text x="62" y="80" textAnchor="middle" fill="#8f8676" fontSize="11">win rate</text>
+        </svg>
+        <div>
+          <div className="muted" style={{ fontSize: 12, letterSpacing: ".1em", textTransform: "uppercase" }}>Net profit</div>
+          <div className={`big num ${tone(a.net_profit)}`} style={{ fontSize: 28 }}>{signed(a.net_profit)}</div>
+          <div className="muted num" style={{ fontSize: 13 }}>{a.trades ?? 0} trades · {a.wins ?? 0} won · {a.losses ?? 0} lost</div>
+        </div>
+      </section>
+      <div className="grid2" style={{ marginBottom: 14 }}>
+        <Stat l="Profit factor" v={isNum(a.profit_factor) ? a.profit_factor.toFixed(2) : "—"} />
+        <Stat l="Max drawdown" v={isNum(a.max_drawdown) ? `${money(a.max_drawdown)}${isNum(a.max_drawdown_pct) ? ` (${a.max_drawdown_pct}%)` : ""}` : "—"} cls="down" />
+        <Stat l="Average win" v={signed(a.avg_win)} cls="up" />
+        <Stat l="Average loss" v={signed(a.avg_loss)} cls="down" />
+      </div>
+      <section className="card">
+        <h3>Equity curve (closed trades)</h3>
+        <Curve points={a.equity_curve ?? []} />
+      </section>
+      <section className="card">
+        <h3>By robot</h3>
+        {Object.entries(a.by_robot ?? {}).map(([k, v]: [string, any]) => (
+          <Row key={k} k={k} v={<span>{v.trades} trades · <span className={tone(v.net)}>{signed(v.net)}</span></span>} />
+        ))}
+        {!Object.keys(a.by_robot ?? {}).length && <div className="empty">No closed trade yet.</div>}
+      </section>
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Settings
+export function SettingsSheet({ s, onClose, say }: Ctx & { onClose: () => void }) {
+  const [ap, setAp] = useState<Dict | null>(null);
+  const [sc, setSc] = useState<Dict | null>(null);
+  useEffect(() => {
+    get("/api/approvals").then(setAp).catch(() => setAp(null));
+    get("/api/scalper").then(setSc).catch(() => setSc(null));
+  }, []);
+  const setMode = async (sym: string, mode: string) => {
+    buzz();
+    try { await post(`/api/approvals/markets/${encodeURIComponent(sym)}`, { mode }); setAp(await get("/api/approvals")); say(`${sym}: ${mode}`); }
+    catch (e) { say((e as Error).message); }
+  };
+  const a: Dict = s?.account ?? {};
+  const c: Dict = sc?.config ?? {};
+  return (
+    <Sheet onClose={onClose}>
+      <h2>Settings</h2>
+      <p>Changes here are checked by the SPARKZ server before they apply.</p>
+      <section className="card">
+        <h3>Account</h3>
+        <Row k="Account" v={a.type ?? "—"} cls={a.type === "REAL" ? "down" : "gold"} />
+        <Row k="Broker server" v={a.server || "—"} />
+        <Row k="Orders" v={s?.execution_mode ?? "—"} />
+        <Row k="Emergency stop closes trades" v={s?.bot?.emergency_close_positions ? "yes" : "no (ask each time)"} />
+        <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Real money is switched on the PC (SETUP_SPARKZ.bat and the bridge's typed confirmation): the phone can never turn it on by itself.</p>
+      </section>
+      <section className="card">
+        <h3>Multi-market robot</h3>
+        {(ap?.market_modes ?? []).map((m: Dict) => (
+          <div key={m.symbol} className="row">
+            <span className="k">{m.symbol}{m.robot_market ? " (gold robot)" : ""}</span>
+            <div className="seg" style={{ width: 180 }}>
+              {["off", "ask", "auto"].map((x) => (
+                <button key={x} className={m.mode === x ? "on" : ""} disabled={m.robot_market} onClick={() => setMode(m.symbol, x)}>{x}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {!(ap?.market_modes ?? []).length && <div className="empty">No market from the MT5 bridge yet.</div>}
+      </section>
+      <section className="card">
+        <h3>Scalper (demo)</h3>
+        <Row k="Stop loss" v={c.min_sl != null ? `${c.min_sl}–${c.max_sl} $ beyond the pullback` : "—"} />
+        <Row k="Take profit" v={c.rr != null ? `${c.rr} × the stop` : "—"} />
+        <Row k="Adds" v={c.step != null ? `every ${c.step} $, up to ${c.max_adds}, double lots` : "—"} />
+        <Row k="Time limit" v={c.max_minutes != null ? `${c.max_minutes} min` : "—"} />
+        <Row k="Lot after a win" v={c.lot_cap != null ? `doubles, up to ${c.lot_cap}` : "—"} />
+        <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Changed in the .env file on the PC (SCALP_*).</p>
+      </section>
+      <section className="card">
+        <h3>App</h3>
+        <p className="muted" style={{ fontSize: 13, margin: "0 0 12px" }}>Install: Android Chrome menu ⋮ → "Install app". iPhone Safari → Share → "Add to Home Screen".</p>
+        <div className="btns">
+          <a className="btn dark" href="/" style={{ textDecoration: "none" }}>Full dashboard</a>
+          <button className="btn ghost" onClick={() => { setKey(""); location.reload(); }}>Sign out</button>
+        </div>
+      </section>
+    </Sheet>
+  );
+}

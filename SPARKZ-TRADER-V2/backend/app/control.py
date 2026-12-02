@@ -27,7 +27,7 @@ class TradingPause:
         self.robot_fn, self.approvals_fn, self.scalper_fn = robot_fn, approvals_fn, scalper_fn
         self.lock_fn = lock_fn or (lambda: threading.RLock())
         self.path = path
-        self.state = {"paused": False, "since": None, "by": None}
+        self.state = {"paused": False, "since": None, "by": None, "kind": None}
         if path and path.exists():
             try:
                 self.state.update(json.loads(path.read_text()))
@@ -66,14 +66,15 @@ class TradingPause:
         if self.paused:
             self._apply()
 
-    def pause(self, by: str = "the dashboard") -> dict:
-        self.state.update(paused=True, since=datetime.now(timezone.utc).isoformat(), by=by)
+    def pause(self, by: str = "the dashboard", kind: str = "pause") -> dict:
+        """kind: pause (temporary), stop (no new trading until START) or emergency (EMERGENCY STOP)."""
+        self.state.update(paused=True, since=datetime.now(timezone.utc).isoformat(), by=by, kind=kind)
         self._save()
         self._apply()
         return self.status()
 
     def resume(self, by: str = "the dashboard") -> dict:
-        self.state.update(paused=False, since=datetime.now(timezone.utc).isoformat(), by=by)
+        self.state.update(paused=False, since=datetime.now(timezone.utc).isoformat(), by=by, kind=None)
         self._save()
         self._apply()
         return self.status()

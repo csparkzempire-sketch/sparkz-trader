@@ -99,3 +99,14 @@ The trading engine runs on the Windows PC with MT5. The phone only sends command
   * bridge auto-reconnect;
   * `GET /api/execution/checks`.
 * **Broker interface:** `ExecutionAdapter` (`app/execution/simulator.py`). The simulator and `MT5BridgeExecutor` implement it, and another broker adds one more.
+* **Phase D, done:**
+  * the SPARKZ phone app at `/app` (installable PWA, black and gold) with Home, Bot, Trade, History, Stats and Settings;
+  * `/api/bot/*` (START / PAUSE / RESUME / STOP / EMERGENCY STOP, with an optional close of SPARKZ trades);
+  * `/api/mobile/summary` and `/api/mobile/history`;
+  * margin and margin level from the bridge.
+* **Still to do:**
+  * login with hashed password + JWT and rate limiting;
+  * WebSocket push for the app;
+  * a settings editor with server validation;
+  * the live-trading switch armed on the PC.
+

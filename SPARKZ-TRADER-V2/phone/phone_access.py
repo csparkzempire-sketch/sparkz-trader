@@ -110,10 +110,11 @@ def main() -> None:
 
     def found(link: str) -> None:
         save_link(link)
-        print(f"\nYour SPARKZ dashboard on your phone: {link}\n(it asks for your dashboard password; "
-              "Telegram /link gives this address any time)\n")
-        telegram(f"📱 Your SPARKZ dashboard: {link}\nIt asks for your dashboard password. The address changes "
-                 "each time SPARKZ starts: send /link for the current one.")
+        print(f"\nThe SPARKZ phone app: {link}/app   (full dashboard: {link})\n(it asks for your dashboard "
+              "password; Telegram /link gives this address any time)\n")
+        telegram(f"📱 SPARKZ phone app: {link}/app\nFull dashboard: {link}\nIt asks for your dashboard password. "
+                 "Open the app link and choose \"Install app\" / \"Add to Home Screen\". The address changes each "
+                 "time SPARKZ starts: send /link for the current one.")
     try:
         if watch(proc.stdout, found) is None:
             print("cloudflared stopped before giving an address.")

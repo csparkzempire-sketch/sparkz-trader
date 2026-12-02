@@ -96,6 +96,8 @@ class AccountIn(BaseModel):
     balance: float = 0.0
     equity: float = 0.0
     margin_free: float = 0.0
+    margin: float = 0.0
+    margin_level: float = 0.0                                            # % (equity / margin x 100), 0 = no trade
     leverage: int = 0
     positions: list[PositionIn] = Field(default_factory=list, max_length=200)    # SPARKZ positions only
     approved_positions: list[ApprovedPositionIn] = Field(default_factory=list, max_length=200)

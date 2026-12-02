@@ -144,6 +144,8 @@ class Trader:
                 "trade_allowed": bool(term is not None and term.trade_allowed and info.trade_allowed),
                 "currency": str(info.currency)[:8], "balance": float(info.balance), "equity": float(info.equity),
                 "margin_free": float(info.margin_free), "leverage": int(info.leverage),
+                "margin": float(getattr(info, "margin", 0.0) or 0.0),
+                "margin_level": float(getattr(info, "margin_level", 0.0) or 0.0),
                 "server": str(getattr(info, "server", ""))[:64], "company": str(getattr(info, "company", ""))[:64],
                 "connected": bool(getattr(term, "connected", True)) if term is not None else False,
                 "symbol": self.symbol, "symbol_tradable": self.symbol_problem(self.symbol) is None,

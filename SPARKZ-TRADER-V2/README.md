@@ -250,6 +250,33 @@ the news if it is still valid. Closing is never blocked. Upcoming events are lis
 The daily robots decide at the daily close, which rarely falls on news, so the filter seldom acts. See
 `backend/app/market/news.py`.
 
+### SPARKZ phone app (installable, black and gold)
+
+Open **`/app`** on the SPARKZ address: `http://127.0.0.1:8010/app` on the PC, or the phone link Telegram sends (`/link`). Then install it:
+- **Android Chrome:** menu ⋮ → *Install app*.
+- **iPhone Safari:** Share → *Add to Home Screen*.
+
+It is a PWA built from `frontend/mobile.html` and `frontend/src/mobile`, served by the same server, behind the same dashboard password.
+
+**Screens:**
+- **Home:** equity, balance, floating and today's P&L, gold price, robot state, open trades, account type and server.
+- **Bot (AI control centre):** **START / PAUSE / RESUME / STOP / EMERGENCY STOP**, the scalper switch (demo), what the AI decided and why, and live activity from every robot.
+- **Trade:** laid out like the MT5 phone app: balance, equity, margin, free margin, margin level, and every SPARKZ position with entry → current price, profit, S/L, T/P and ticket.
+- **History:** closed trades of all three robots, filtered by robot.
+- **Stats:** win rate, net profit, profit factor, max drawdown, average win and loss, equity curve, and results by robot.
+- **Settings (gear):** account and broker server, the multi-market robot's off / ask / auto per market, the scalper's settings, and sign out.
+
+**Commands** (`app/api/bot.py`, `POST /api/bot/...`):
+- **PAUSE:** no new trades. Open trades keep their stop loss and take profit.
+- **STOP:** the same until START, and the scalper is switched off.
+- **EMERGENCY STOP:** blocks every new order and cancels orders not yet sent to MT5. With the box ticked, or `EMERGENCY_CLOSE_POSITIONS=true`, it also closes every SPARKZ trade. Positions you opened yourself are never touched.
+
+**Where the figures come from:** MT5 through the bridge (`GET /api/mobile/summary`, refreshed every 3 s) and the robots' own trade records (`GET /api/mobile/history`). The paper account is labelled SIMULATION.
+
+**Safety:**
+- The phone only sends commands. Trading runs on the PC with MT5, so closing the app or losing signal changes nothing.
+- Real money can only be switched on at the PC.
+
 ### Pause from your phone (Telegram) and the dashboard on your phone
 
 **One pause switch for both robots** (`app/control.py`): Telegram **/pause** (or the button from **/menu**), or

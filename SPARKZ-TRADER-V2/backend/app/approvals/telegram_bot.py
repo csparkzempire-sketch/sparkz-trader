@@ -113,7 +113,8 @@ class TelegramApprovals:
             return self.status_fn() if self.status_fn else "Status is not available."
         if name == "link":
             link = self.link_fn() if self.link_fn else None
-            return (f"📱 Your SPARKZ dashboard: {link}\n(it asks for your dashboard password)" if link else
+            return (f"📱 SPARKZ phone app: {link}/app\nFull dashboard: {link}\n(it asks for your dashboard password)"
+                    if link else
                     "📱 Phone access is not running: start SPARKZ with PHONE_ACCESS on (SETUP_SPARKZ.bat).")
         return ("SPARKZ commands:\n/pause - stop all new trades\n/resume - allow new trades again\n/status - robots, "
                 "open trades, risk\n/link - the dashboard on your phone\n/scalp_start, /scalp_stop - the demo scalper\n"
