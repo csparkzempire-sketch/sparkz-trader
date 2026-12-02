@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AuthError, Dict, get, getKey, setKey } from "./api";
+import { AuthError, Dict, get, getKey, login } from "./api";
 import { BotScreen, HistoryScreen, HomeScreen, SettingsSheet, StatsScreen, TradeScreen } from "./screens";
 import { Icon } from "./ui";
 
@@ -32,13 +32,29 @@ export default function App() {
     try { setHist(await get("/api/mobile/history")); } catch (e) { if (e instanceof AuthError) setAuth(true); }
   }, []);
 
+  // live: a WebSocket pushes every change within a second; polling every 5 s only while it is down
+  const [live, setLive] = useState(false);
   useEffect(() => {
+    let ws: WebSocket | null = null, stop = false, retry: ReturnType<typeof setTimeout> | null = null;
+    const open = () => {
+      if (stop) return;
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${location.host}/ws/mobile?token=${encodeURIComponent(getKey())}`);
+      ws.onopen = () => setLive(true);
+      ws.onmessage = (m) => { try { setS(JSON.parse(m.data)); setErr(null); setAuth(false); lastOk.current = Date.now(); } catch { /* ignore */ } };
+      ws.onclose = (e) => {
+        setLive(false);
+        if (e.code === 4401) { setAuth(true); return; }
+        retry = setTimeout(open, 3000);
+      };
+    };
+    open();
     load();
-    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 3000);
-    const v = () => { if (document.visibilityState === "visible") load(); };
+    const t = setInterval(() => { if (document.visibilityState === "visible" && ws?.readyState !== WebSocket.OPEN) load(); }, 5000);
+    const v = () => { if (document.visibilityState === "visible" && ws?.readyState !== WebSocket.OPEN) { ws?.close(); open(); } };
     document.addEventListener("visibilitychange", v);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); };
-  }, [load]);
+    return () => { stop = true; if (retry) clearTimeout(retry); ws?.close(); clearInterval(t); document.removeEventListener("visibilitychange", v); };
+  }, [load, auth]);
   useEffect(() => {
     if (tab !== "history" && tab !== "stats") return;
     loadHist();
@@ -60,7 +76,7 @@ export default function App() {
         <div className="brand">SPARKZ TRADER<small>{s?.symbol ?? "XAUUSD"} · AI</small></div>
         <div className="grow" />
         {type && <span className={`badge ${type === "REAL" ? "real" : ""}`}>{type}</span>}
-        <span className={`dot ${s ? (acc.connected ? "on" : "off") : ""}`} title={acc.connected ? "connected" : "not connected"} />
+        <span className={`dot ${s ? (acc.connected ? "on" : "off") : ""}`} title={`${acc.connected ? "MT5 connected" : "MT5 not connected"}${live ? " · live" : " · polling"}`} />
         <button className="iconbtn" aria-label="Settings" onClick={() => setSettings(true)} style={{ width: 38 }}>
           <span style={{ width: 20, height: 20, display: "grid" }}>{Icon.gear}</span>
         </button>
@@ -91,16 +107,26 @@ export default function App() {
 }
 
 function Login({ onDone }: { onDone: () => void }) {
-  const [k, setK] = useState(getKey());
+  const [k, setK] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    const why = await login(k).catch(() => "no connection to SPARKZ");
+    setBusy(false);
+    if (why) { setErr(why); setK(""); } else onDone();
+  };
   return (
     <div className="app login">
       <img src="/icons/icon-512.png" alt="" />
       <div className="brand" style={{ fontSize: 24 }}>SPARKZ TRADER</div>
       <p className="muted" style={{ margin: "8px 0 22px" }}>Enter your SPARKZ dashboard password.</p>
-      <form onSubmit={(e) => { e.preventDefault(); setKey(k); onDone(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <input className="field" type="password" autoComplete="current-password" placeholder="Password" value={k} onChange={(e) => setK(e.target.value)} autoFocus />
-        <button className="btn gold" type="submit">Unlock</button>
+        {err && <div className="banner" role="alert">{err}</div>}
+        <button className="btn gold" type="submit" disabled={busy || !k}>{busy ? "Checking…" : "Unlock"}</button>
       </form>
+      <p className="muted" style={{ fontSize: 12, marginTop: 18 }}>5 wrong passwords lock this device for 15 minutes, and you get a Telegram alert.</p>
     </div>
   );
 }

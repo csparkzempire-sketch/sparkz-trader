@@ -23,3 +23,9 @@ data/phone_link.txt
 tools/
 data/scalper.json
 data/scalper.tmp
+data/auth_secret
+data/settings_overrides.json
+data/settings_overrides.tmp
+data/live_switch.json
+data/scalper_*.json
+data/scalper_markets.json

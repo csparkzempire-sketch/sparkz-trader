@@ -7,7 +7,8 @@ It starts `cloudflared tunnel --url http://127.0.0.1:8010` (a Cloudflare "quick 
 settings), reads the https://....trycloudflare.com address it prints, saves it in data/phone_link.txt and sends it
 to your Telegram. The address changes at every start; Telegram /link always gives the current one.
 
-Safety: it refuses to start unless SPARKZ_DASHBOARD_PASSWORD is set (at least 10 characters): on the internet every
+Safety: it refuses to start unless a dashboard password is set (SPARKZ_DASHBOARD_PASSWORD_HASH from the setup, or
+an older plain SPARKZ_DASHBOARD_PASSWORD of at least 10 characters): on the internet every
 dashboard page and button asks for that password. The MT5 bridge never goes through the tunnel.
 
 cloudflared: found on PATH, or in tools/cloudflared.exe; if missing (or the saved copy is damaged: an interrupted
@@ -49,6 +50,8 @@ def load_env(path: Path = ROOT / ".env", environ=os.environ) -> None:
 
 
 def check_password(environ=os.environ) -> str | None:
+    if environ.get("SPARKZ_DASHBOARD_PASSWORD_HASH", "").startswith("pbkdf2_sha256$"):
+        return None                                   # SETUP_SPARKZ.bat checked its length before hashing it
     pw = environ.get("SPARKZ_DASHBOARD_PASSWORD", "")
     if len(pw) < MIN_PASSWORD:
         return (f"Phone access needs a dashboard password of at least {MIN_PASSWORD} characters "

@@ -348,10 +348,20 @@ def main(argv=None, environ=os.environ) -> None:
     a = parse_args(argv, environ)
     if a.allow_real_account and not a.trade:
         sys.exit("--live only makes sense with --trade")
+    armed = a.trade and not a.allow_real_account and (env("LIVE_SWITCH") or "").strip().lower() == "armed"
     if a.allow_real_account:
         print("WARNING: REAL MONEY. Every study of this robot lost money after costs; you can lose what you trade.")
         if input("Type I ACCEPT THE RISK to allow a real account: ").strip().upper() != "I ACCEPT THE RISK":
             sys.exit("not confirmed: nothing started")
+    elif armed:
+        # .env LIVE_SWITCH=armed: the phone app may switch real money on, but only if you confirm it here, now
+        print("Real money switch is ARMED on this PC: the phone app may switch SPARKZ to your REAL account.")
+        print("Your money can be lost. Press Enter to keep DEMO ONLY for this session.")
+        if input("Type I ACCEPT THE RISK to allow it for this session: ").strip().upper() == "I ACCEPT THE RISK":
+            a.allow_real_account = True
+            print("Real money may be switched on from the phone for this session (it starts OFF).")
+        else:
+            print("Demo only for this session.")
     token = env("SPARKZ_BRIDGE_TOKEN", "")
     if not token:
         sys.exit("set SPARKZ_BRIDGE_TOKEN in the environment or in SPARKZ-TRADER-V2/.env (run setup_sparkz.ps1)")

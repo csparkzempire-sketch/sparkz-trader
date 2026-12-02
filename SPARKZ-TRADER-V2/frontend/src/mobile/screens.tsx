@@ -280,32 +280,35 @@ export function StatsScreen({ h }: { h: Dict | null }) {
 // ------------------------------------------------------------------ Settings
 export function SettingsSheet({ s, onClose, say }: Ctx & { onClose: () => void }) {
   const [ap, setAp] = useState<Dict | null>(null);
-  const [sc, setSc] = useState<Dict | null>(null);
-  useEffect(() => {
+  const [st, setSt] = useState<Dict | null>(null);
+  const [live, setLive] = useState<Dict | null>(null);
+  const reload = () => {
     get("/api/approvals").then(setAp).catch(() => setAp(null));
-    get("/api/scalper").then(setSc).catch(() => setSc(null));
-  }, []);
+    get("/api/settings").then(setSt).catch(() => setSt(null));
+    get("/api/live").then(setLive).catch(() => setLive(null));
+  };
+  useEffect(reload, []);
   const setMode = async (sym: string, mode: string) => {
     buzz();
     try { await post(`/api/approvals/markets/${encodeURIComponent(sym)}`, { mode }); setAp(await get("/api/approvals")); say(`${sym}: ${mode}`); }
     catch (e) { say((e as Error).message); }
   };
   const a: Dict = s?.account ?? {};
-  const c: Dict = sc?.config ?? {};
   return (
     <Sheet onClose={onClose}>
       <h2>Settings</h2>
-      <p>Changes here are checked by the SPARKZ server before they apply.</p>
+      <p>Every change is checked by the SPARKZ server, applies at once, is kept after a restart and is sent to your Telegram.</p>
+      <LiveCard live={live} reload={reload} say={say} />
       <section className="card">
         <h3>Account</h3>
         <Row k="Account" v={a.type ?? "—"} cls={a.type === "REAL" ? "down" : "gold"} />
         <Row k="Broker server" v={a.server || "—"} />
         <Row k="Orders" v={s?.execution_mode ?? "—"} />
         <Row k="Emergency stop closes trades" v={s?.bot?.emergency_close_positions ? "yes" : "no (ask each time)"} />
-        <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Real money is switched on the PC (SETUP_SPARKZ.bat and the bridge's typed confirmation): the phone can never turn it on by itself.</p>
       </section>
+      {(st?.groups ?? []).map((g: Dict) => <SettingsGroup key={g.name} g={g} onSaved={(v) => { setSt(v); say(`${g.name}: saved`); }} say={say} />)}
       <section className="card">
-        <h3>Multi-market robot</h3>
+        <h3>Multi-market robot · markets</h3>
         {(ap?.market_modes ?? []).map((m: Dict) => (
           <div key={m.symbol} className="row">
             <span className="k">{m.symbol}{m.robot_market ? " (gold robot)" : ""}</span>
@@ -319,22 +322,109 @@ export function SettingsSheet({ s, onClose, say }: Ctx & { onClose: () => void }
         {!(ap?.market_modes ?? []).length && <div className="empty">No market from the MT5 bridge yet.</div>}
       </section>
       <section className="card">
-        <h3>Scalper (demo)</h3>
-        <Row k="Mode" v={c.mode === "press" ? "press (take small profits, double)" : c.mode ?? "—"} />
-        <Row k="Take profit / stop" v={c.mode === "press" ? `${c.press_tp} $ / ${c.press_sl} $ per trade` : c.rr != null ? `${c.rr} × the stop / ${c.min_sl}–${c.max_sl} $` : "—"} />
-        <Row k="Lots" v={c.lot_cap != null ? `0.01, doubling after each profit, up to ${c.lot_cap}` : "—"} />
-        <Row k="Run ends" v={c.max_minutes != null ? `CHoCH, consolidation, seconds against, a stop, or ${c.max_minutes} min` : "—"} />
-        <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Changed in the .env file on the PC (SCALP_*).</p>
-      </section>
-      <section className="card">
         <h3>App</h3>
         <p className="muted" style={{ fontSize: 13, margin: "0 0 12px" }}>Install: Android Chrome menu ⋮ → "Install app". iPhone Safari → Share → "Add to Home Screen".</p>
         <div className="btns">
           <a className="btn dark" href="/" style={{ textDecoration: "none" }}>Full dashboard</a>
           <button className="btn ghost" onClick={() => { setKey(""); location.reload(); }}>Sign out</button>
         </div>
+        <button className="btn ghost" style={{ marginTop: 10 }} onClick={async () => {
+          if (!window.confirm("Sign out every phone and browser? Everyone must log in again.")) return;
+          try { await post("/api/auth/logout-all"); } catch { /* already out */ }
+          setKey(""); location.reload();
+        }}>Sign out everywhere</button>
       </section>
     </Sheet>
+  );
+}
+
+function SettingsGroup({ g, onSaved, say }: { g: Dict; onSaved: (v: Dict) => void; say: (m: string) => void }) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const changed = Object.keys(vals).filter((k) => vals[k] !== String(g.items.find((i: Dict) => i.key === k)?.value ?? ""));
+  const save = async () => {
+    setBusy(true); buzz();
+    try { const r = await post("/api/settings", { changes: Object.fromEntries(changed.map((k) => [k, vals[k]])) }); setVals({}); onSaved(r); }
+    catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card">
+      <h3>{g.name}</h3>
+      {g.items.map((i: Dict) => {
+        const v = vals[i.key] ?? String(i.value ?? "");
+        return (
+          <div key={i.key} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: i.kind === "markets" ? "wrap" : "nowrap" }}>
+              <label htmlFor={i.key} className="k" style={{ fontSize: 13.5, color: "var(--muted)" }}>{i.label}{i.changed ? <span className="tag">changed</span> : null}</label>
+              {i.kind === "choice" ? (
+                <select id={i.key} className="field" style={{ width: 130, margin: 0, padding: 8 }} value={v} onChange={(e) => setVals({ ...vals, [i.key]: e.target.value })}>
+                  {i.choices.map((c: string) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              ) : (
+                <input id={i.key} className="field num" style={{ width: i.kind === "markets" ? "100%" : 110, flexShrink: 0, margin: 0, padding: 8, textAlign: i.kind === "markets" ? "left" : "right" }}
+                  inputMode={i.kind === "markets" ? "text" : "decimal"} value={v} onChange={(e) => setVals({ ...vals, [i.key]: e.target.value })} />
+              )}
+            </div>
+            {i.help && <div className="muted" style={{ fontSize: 11.5, marginTop: 4 }}>{i.help}</div>}
+          </div>
+        );
+      })}
+      {changed.length > 0 && (
+        <div className="btns" style={{ marginTop: 12 }}>
+          <button className="btn ghost" onClick={() => setVals({})}>Undo</button>
+          <button className="btn gold" disabled={busy} onClick={save}>Save {changed.length}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LiveCard({ live, reload, say }: { live: Dict | null; reload: () => void; say: (m: string) => void }) {
+  const [ask, setAsk] = useState(false);
+  const [pw, setPw] = useState("");
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!live) return null;
+  const on = async () => {
+    setBusy(true); buzz(30);
+    try { await post("/api/live/on", { password: pw, confirm: word }); say("REAL MONEY trading is ON"); setAsk(false); reload(); }
+    catch (e) { say((e as Error).message); } finally { setBusy(false); setPw(""); setWord(""); }
+  };
+  const off = async () => {
+    setBusy(true); buzz();
+    try { await post("/api/live/off"); say("Real money OFF: demo only"); reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="card" style={live.live ? { borderColor: "rgba(255,107,107,.6)" } : undefined}>
+      <h3>Real money</h3>
+      {live.live ? (
+        <>
+          <div className="banner" style={{ marginBottom: 10 }}>REAL MONEY trading is ON: the gold robot and the multi-market robot may trade your real account (the scalper never).</div>
+          <button className="btn gold" disabled={busy} onClick={off}>Back to demo only</button>
+        </>
+      ) : (
+        <>
+          <Row k="Now" v="OFF: demo accounts only" cls="up" />
+          <Row k="Armed on the PC" v={live.armed ? "yes" : "no"} />
+          <Row k="Confirmed in window 2" v={live.bridge_confirmed ? "yes" : "no"} />
+          {live.why_not
+            ? <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Not available: {live.why_not}.</p>
+            : <button className="btn red" style={{ marginTop: 10 }} disabled={busy} onClick={() => setAsk(true)}>Switch to REAL money</button>}
+        </>
+      )}
+      {ask && (
+        <Sheet onClose={() => setAsk(false)}>
+          <h2 className="down">Switch to REAL money?</h2>
+          <p>The gold robot and the multi-market robot will trade the real account MT5 is logged into. You can lose money. Telegram is told.</p>
+          <input className="field" type="password" autoComplete="current-password" placeholder="Dashboard password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input className="field" placeholder="Type LIVE to confirm" autoCapitalize="characters" value={word} onChange={(e) => setWord(e.target.value)} />
+          <div className="btns">
+            <button className="btn ghost" onClick={() => setAsk(false)}>Cancel</button>
+            <button className="btn red" disabled={busy || !pw || word !== "LIVE"} onClick={on}>Confirm</button>
+          </div>
+        </Sheet>
+      )}
+    </section>
   );
 }
 
