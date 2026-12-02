@@ -75,7 +75,8 @@ def summary():
                                  f"{p['symbol']}: {ev['note']}"})
     activity.sort(key=lambda x: str(x.get("time") or ""), reverse=True)
     sig = snap.get("signal") or {}
-    decisions = [{"robot": "Gold robot", "action": sig.get("action"), "reasons": (sig.get("reasons") or [])[:3]}]
+    decisions = [{"robot": "Gold robot", "action": sig.get("action"), "reasons": (sig.get("reasons") or [])[:3],
+                  "indicators": snap.get("indicators"), "rules": snap.get("trade_rules")}]
     if sc is not None and sc.analysis:
         decisions.append({"robot": "Scalper", "action": {1: "BUY", -1: "SELL"}.get(sc.analysis.get("side"), "WAIT"),
                           "reasons": [sc.analysis.get("reason")], "time": sc.analysis.get("time")})

@@ -182,6 +182,14 @@ class RiskCfg(BaseModel):
     close_basket_on_limit: bool = True                # at the basket loss limit: close (True) or only stop adding
     cooldown_bars_after_close: int = 1                # extra bars to wait after the bar a basket closed in
     cooldown_bars_after_loss: int = 8                 # further bars after a losing basket
+    # trade rules of the trading robot (entry mode ASSISTANT; app/risk/risk_manager.py):
+    risk_percent: float = Field(default=0.25, ge=0, le=5)        # lot size from CURRENT equity: this % lost at the
+                                                                  # stop loss (0 = the preset's fixed lots)
+    max_risk_percent: float = Field(default=0.5, gt=0, le=10)    # never more: if even the smallest lot would lose
+                                                                  # more at the stop, the trade is skipped
+    max_trades_per_session: int = Field(default=2, ge=1, le=50)  # Asia 00-07, London 07-12, New York 12-21, late 21-24 UTC
+    max_consecutive_losses: int = Field(default=2, ge=0, le=50)  # after this many losing trades in a row: pause (0 = off)
+    loss_streak_pause_hours: float = Field(default=24, ge=0, le=720)
 
     @field_validator("max_positions")
     @classmethod
@@ -196,6 +204,12 @@ class RiskCfg(BaseModel):
         if not 0 < v <= 100:
             raise ValueError("every basket needs a loss limit (0-100% of equity)")
         return v
+
+    @model_validator(mode="after")
+    def _risk_caps(self) -> "RiskCfg":
+        if self.risk_percent > self.max_risk_percent:
+            raise ValueError(f"RISK_PERCENT ({self.risk_percent}) cannot be above MAX_RISK_PERCENT ({self.max_risk_percent})")
+        return self
 
 
 class ExecutionCfg(BaseModel):
@@ -264,6 +278,19 @@ class Settings(BaseModel):
         if self.execution.mode != "SIMULATION" and self.market.provider != ProviderKind.BRIDGE:
             raise ValueError(f"EXECUTION_MODE={self.execution.mode} needs MARKET_DATA_PROVIDER=BRIDGE (prices and orders both "
                              "go through the MT5 bridge)")
+        if self.execution.mode != "SIMULATION":
+            # no grid, no adding to a position, no lot multipliers when orders reach MT5 (backtests only)
+            bad = []
+            if self.grid.mode != GridMode.NONE:
+                bad.append(f"GRID_MODE={self.grid.mode.value}")
+            if self.sizing.mode != SizingMode.FIXED:
+                bad.append(f"POSITION_SIZE_MODE={self.sizing.mode.value}")
+            if self.risk.max_positions > 1:
+                bad.append(f"MAX_POSITIONS={self.risk.max_positions}")
+            if bad:
+                raise ValueError(f"EXECUTION_MODE={self.execution.mode} refuses grids, adding to a position and lot "
+                                 f"multipliers ({', '.join(bad)}): they are for backtests only. Use the "
+                                 "assistant_daily robot (SETUP_SPARKZ.bat).")
         if self.sizing.mode == SizingMode.MULTIPLIER:
             if not self.sizing.allow_multiplier_sizing:
                 raise ValueError("MULTIPLIER sizing is HIGH RISK and disabled by default. "
@@ -320,6 +347,11 @@ ENV_KEYS: dict[str, tuple[str, ...]] = {
     "CLOSE_BASKET_ON_LIMIT": ("risk", "close_basket_on_limit"),
     "COOLDOWN": ("risk", "cooldown_bars_after_close"),
     "COOLDOWN_AFTER_LOSS": ("risk", "cooldown_bars_after_loss"),
+    "RISK_PERCENT": ("risk", "risk_percent"),
+    "MAX_RISK_PERCENT": ("risk", "max_risk_percent"),
+    "MAX_TRADES_PER_SESSION": ("risk", "max_trades_per_session"),
+    "MAX_CONSECUTIVE_LOSSES": ("risk", "max_consecutive_losses"),
+    "LOSS_STREAK_PAUSE_HOURS": ("risk", "loss_streak_pause_hours"),
     "SPREAD_OVERRIDE": ("execution", "spread_override"),
     "EXECUTION_MODE": ("execution", "mode"),
     "MAX_LIVE_LOTS": ("execution", "max_live_lots"),

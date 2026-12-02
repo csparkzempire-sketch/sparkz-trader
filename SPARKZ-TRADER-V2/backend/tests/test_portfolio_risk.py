@@ -38,7 +38,8 @@ def test_open_trades_count_against_the_equity_cap():
 
 
 def demo_robot(book):
-    s = load_settings("assistant", env={}, overrides={"market": {"provider": "BRIDGE"}, "execution": {"mode": "MT5_DEMO"}})
+    s = load_settings("assistant", env={}, overrides={"market": {"provider": "BRIDGE"}, "execution": {"mode": "MT5_DEMO"},
+                                                     "risk": {"risk_percent": 0}})
     import app.execution.mt5_executor as mx
     r = Robot(s, mode="PAPER")
     r.executor.book = book
@@ -73,7 +74,8 @@ def test_an_open_robot_basket_counts_with_its_stop():
     d.tick(2000.0)
     pr = PortfolioRisk(3.0, book, robot_fn=lambda: d.robot)
     risk = pr.robot_risk()
-    assert risk == pytest.approx(10.15, abs=0.2) and pr.items()[0]["source"] == "gold robot"
+    # 0.02 lot (0.25% of the 10,000 paper equity at a 10 $ stop): about 20.4 at risk
+    assert risk == pytest.approx(20.4, abs=0.4) and pr.items()[0]["source"] == "gold robot"
 
 
 def test_approval_refused_by_the_total_limit():

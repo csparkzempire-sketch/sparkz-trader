@@ -250,6 +250,27 @@ the news if it is still valid. Closing is never blocked. Upcoming events are lis
 The daily robots decide at the daily close, which rarely falls on news, so the filter seldom acts. See
 `backend/app/market/news.py`.
 
+### Trade rules: the risk manager approves every gold robot trade
+
+`app/risk/risk_manager.py`: the AI (the tested assistant) proposes, the risk manager decides. Every new trade must pass these checks; closing a trade is never blocked.
+
+- **Lot size from your current equity.**
+  - The lots are chosen so that the stop loss costs about `RISK_PERCENT` (0.25 %) of the equity. That's MT5's equity when trading through the bridge.
+  - Lots are rounded down to 0.01, and the smallest lot is 0.01.
+  - If even 0.01 lot would lose more than `MAX_RISK_PERCENT` (0.5 %), the trade is **skipped** and the reason is logged.
+  - Lots are never raised after a loss: no martingale, no grid, no averaging down.
+  - The bridge checks the money at risk again with MT5's own `order_calc_profit`.
+- **At most `MAX_TRADES_PER_SESSION` (2) trades per session.** Sessions (UTC): Asia 00–07, London 07–12, New York 12–21, late 21–24.
+- **After `MAX_CONSECUTIVE_LOSSES` (2) losing trades in a row**, no new trade for `LOSS_STREAK_PAUSE_HOURS` (24 h).
+- **Never without a stop loss.** The plan's stop is used, or else the robot's basket loss limit, which must fit under the maximum.
+- **No grid, adds or multipliers on MT5.** With `EXECUTION_MODE=MT5_DEMO` or `MT5_LIVE`, the server refuses to start with a grid, adds or lot multipliers. Those stay for backtests only.
+- **Explained with numbers:** every decision shows its indicators, as numbers and in plain words, on the phone app's Bot screen (`app/market/indicator_table.py`): EMA 20/50/200, RSI 14, MACD, ATR 14, Bollinger Bands, support and resistance.
+
+**What this means for the daily robot.**
+- Its stops are wide: the median since July 2025 is about **$200**. 0.01 lot then risks about $200, which is 2 % of $10,000.
+- With a 0.5 % maximum, a $10,000 account takes only about 1 in 10 of those trades. It needs about $50,000 for most of them.
+- To trade more of them on a smaller account, raise `MAX_RISK_PERCENT` in the setup. You choose the risk.
+
 ### SPARKZ phone app (installable, black and gold)
 
 Open **`/app`** on the SPARKZ address: `http://127.0.0.1:8010/app` on the PC, or the phone link Telegram sends (`/link`). Then install it:

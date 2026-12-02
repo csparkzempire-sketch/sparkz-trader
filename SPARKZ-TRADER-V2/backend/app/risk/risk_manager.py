@@ -16,6 +16,18 @@ blocked (reducing risk is always allowed). Refusal codes, in check order:
   MARGIN           margin after the fill / equity > max_margin_usage_percent
   NO_EQUITY        equity at or below zero
 
+For the trading robot (entry mode ASSISTANT), a new trade also needs:
+
+  SESSION_LIMIT    at most risk.max_trades_per_session trades opened in this session (UTC: Asia 00-07, London
+                   07-12, New York 12-21, late 21-24)
+  LOSS_STREAK      after risk.max_consecutive_losses losing trades in a row, no new trade for
+                   risk.loss_streak_pause_hours
+  NO_STOP          no stop loss: never trade without one (no plan stop: the basket loss limit is the stop)
+  RISK_TOO_HIGH    the LOT SIZE comes from the CURRENT equity (MT5's when trading through the bridge): the lots that
+                   lose risk.risk_percent of it at the stop loss, rounded DOWN to the lot step. If even the
+                   smallest lot would lose more than risk.max_risk_percent, the trade is skipped. Lots are never
+                   raised after a loss (no martingale): only the equity and the stop distance decide them.
+
 `check_account` runs on every tick: at max_account_drawdown_percent below the
 equity peak it returns CLOSE_AND_HALT, and the robot closes the basket and stops
 (fail closed) until a person resumes it.
@@ -38,6 +50,8 @@ class RiskDecision:
     allowed: bool
     code: str = "OK"
     detail: str = ""
+    lots: float | None = None          # the lot size set by the risk manager (None: unchanged)
+    risk_usd: float | None = None      # money lost at the stop with those lots
 
 
 @dataclass
@@ -51,6 +65,22 @@ class RiskContext:
     cooldown_until_bar: int
     stopped: str | None
     data_ok: bool
+    broker_equity: float | None = None     # MT5 equity (trading through the bridge): used for the lot size
+    session_trades: int = 0                # trades opened in the current session
+    session: str = ""
+    loss_streak: int = 0                   # losing trades in a row, newest first
+    streak_pause_until: object = None      # datetime: no new trade before (after a losing streak)
+    now: object = None                     # datetime of the decision
+
+
+SESSIONS = (("Asia", 0, 7), ("London", 7, 12), ("New York", 12, 21), ("late", 21, 24))
+
+
+def session_of(t) -> str:
+    """'2026-12-02 London' for a UTC datetime."""
+    h = t.hour
+    name = next(n for n, a, b in SESSIONS if a <= h < b)
+    return f"{t.date().isoformat()} {name}"
 
 
 class RiskManager:
@@ -82,14 +112,66 @@ class RiskManager:
                                 f">= {r.max_daily_loss_percent}%")
         if intent.type == IntentType.OPEN_BASKET and ctx.bar < ctx.cooldown_until_bar:
             return RiskDecision(False, "COOLDOWN", f"cooldown until bar {ctx.cooldown_until_bar}")
-        lots_after = ctx.basket_lots + intent.lots
+        sized: RiskDecision | None = None
+        if intent.type == IntentType.OPEN_BASKET and self.s.entry.mode.value == "ASSISTANT":
+            rule = self.trade_rules(intent, ctx)
+            if not rule.allowed:
+                return rule
+            sized = rule
+        lots = sized.lots if sized is not None and sized.lots is not None else intent.lots
+        lots_after = ctx.basket_lots + lots
         lev = leverage(lots_after, ctx.price, ctx.equity, self.inst)
         if lev > r.max_exposure_leverage:
             return RiskDecision(False, "EXPOSURE", f"leverage would be {lev:.1f}x > {r.max_exposure_leverage}x")
         mu = margin_usage_pct(lots_after, ctx.price, ctx.equity, self.inst)
         if mu > r.max_margin_usage_percent:
             return RiskDecision(False, "MARGIN", f"margin use would be {mu:.1f}% > {r.max_margin_usage_percent}%")
-        return RiskDecision(True)
+        return sized or RiskDecision(True)
+
+    def trade_rules(self, intent: OrderIntent, ctx: RiskContext) -> RiskDecision:
+        """Session limit, losing streak, stop loss required, and the lot size from the current equity."""
+        r = self.s.risk
+        if ctx.session_trades >= r.max_trades_per_session:
+            return RiskDecision(False, "SESSION_LIMIT", f"{ctx.session_trades} trades already opened this session "
+                                f"({ctx.session}); limit {r.max_trades_per_session}")
+        if (r.max_consecutive_losses and ctx.loss_streak >= r.max_consecutive_losses and ctx.streak_pause_until
+                and ctx.now is not None and ctx.now < ctx.streak_pause_until):
+            return RiskDecision(False, "LOSS_STREAK", f"{ctx.loss_streak} losing trades in a row: no new trade until "
+                                f"{ctx.streak_pause_until:%Y-%m-%d %H:%M} UTC")
+        exits = (intent.meta or {}).get("exits")
+        equity = ctx.broker_equity if ctx.broker_equity else ctx.equity
+        if r.risk_percent <= 0:
+            return RiskDecision(True)
+        if not exits or exits.get("stop") is None:
+            # no usable plan stop: the robot's own basket loss limit is the stop (closed there, and a protective stop
+            # is set in MT5); the preset's lots stay, the loss limit must fit under the maximum
+            limit = r.max_basket_loss_usd if r.max_basket_loss_usd else equity * r.max_basket_loss_percent / 100
+            if not limit or limit <= 0:
+                return RiskDecision(False, "NO_STOP", "no stop loss and no loss limit: no trade without one")
+            cap = equity * r.max_risk_percent / 100
+            if limit > cap + 1e-9:
+                return RiskDecision(False, "RISK_TOO_HIGH", f"the loss limit {limit:,.2f} is {100 * limit / equity:.2f}% "
+                                    f"of equity {equity:,.2f}, above the {r.max_risk_percent:g}% maximum: trade skipped")
+            return RiskDecision(True, "OK", f"{intent.lots:g} lot, stop = the loss limit {limit:,.2f} "
+                                f"({100 * limit / equity:.2f}% of equity)", lots=intent.lots, risk_usd=round(limit, 2))
+        dist = abs(ctx.price - float(exits["stop"]))
+        per_lot = self.inst.contract_size * dist                       # money lost per 1.00 lot at the stop
+        if per_lot <= 0:
+            return RiskDecision(False, "NO_STOP", "the stop loss is at the entry price")
+        step, lo = self.inst.lot_step, self.inst.min_lot
+        lots = int(equity * r.risk_percent / 100 / per_lot / step + 1e-9) * step
+        why = f"{r.risk_percent:g}% of equity {equity:,.2f}"
+        if lots < lo:
+            lots = lo
+            why = f"smallest lot (the {r.risk_percent:g}% target is below {lo:g} lot)"
+        risk = lots * per_lot
+        cap = equity * r.max_risk_percent / 100
+        if risk > cap + 1e-9:
+            return RiskDecision(False, "RISK_TOO_HIGH", f"{lots:g} lot would lose {risk:,.2f} at the stop "
+                                f"({dist:.2f} away) = {100 * risk / equity:.2f}% of equity {equity:,.2f}, above the "
+                                f"{r.max_risk_percent:g}% maximum: trade skipped")
+        return RiskDecision(True, "OK", f"{lots:g} lot from {why}: loses {risk:,.2f} at the stop "
+                            f"({100 * risk / equity:.2f}% of equity)", lots=round(lots, 8), risk_usd=round(risk, 2))
 
     def check_account(self, equity: float) -> str | None:
         if self.dd.current_pct(equity) >= self.s.risk.max_account_drawdown_percent:

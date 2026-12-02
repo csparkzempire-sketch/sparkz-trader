@@ -50,7 +50,9 @@ def test_closed_basket_records_its_planned_risk():
     d.tick(2000.0)
     d.path(2021.0, 2021.0)
     rec = d.robot.completed[-1]
-    assert rec.planned_risk_usd == pytest.approx(10.15, abs=0.2) and rec.to_dict()["planned_risk_usd"] == rec.planned_risk_usd
+    # lot size from equity: 0.25% of 10,000 = 25 at a 10 $ stop -> 0.02 lot (rounded down), about 20.4 at risk
+    assert rec.total_lots == pytest.approx(0.02)
+    assert rec.planned_risk_usd == pytest.approx(20.4, abs=0.4) and rec.to_dict()["planned_risk_usd"] == rec.planned_risk_usd
 
 
 def test_api(client):
