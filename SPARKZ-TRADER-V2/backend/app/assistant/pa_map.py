@@ -8,13 +8,12 @@ happened before on this same chart.
               swing high in an uptrend: a new BOS) and the level whose break REVERSES it (the last swing low: a CHoCH)
   scenarios   A "trend continues": price breaks the continuation level, then a measured move (one range further);
               B "trend reverses": price breaks the reversal level, then toward the previous swing beyond it.
-              LIKELIHOOD: every earlier structure state of this chart with the same trend (one per pair of levels,
-              not per candle) is followed until a close crosses one of its two levels: the share of states that
-              continued first vs reversed first, with the number of cases and the median candles it took. When there
-              are fewer than 8 cases no percentage is given.
-
-A reading of past prices, not a prediction: the percentages say what happened before in similar structure, nothing
-more; they ignore news, costs and everything else.
+  base rate   NO PERCENTAGE PER SCENARIO. Earlier versions gave each scenario "how often it came first" on this chart;
+              tested out of sample on 5 years of gold 1h (1,808 forecasts, app/research/pa_calibration.py, technical
+              report section 27) those percentages were no better than the plain base rate "the trend continued
+              first about 61% of the time", and their low values were wrong more often than right. So the map shows
+              only that base rate (all earlier structures of this chart, both directions) and says it is not a
+              trade signal: the two paths are the levels to watch, not a forecast.
 """
 
 from __future__ import annotations
@@ -145,14 +144,20 @@ def pa_map(df: pd.DataFrame, seconds_per_candle: int, digits: int = 2, show: int
     out["levels"] = {"continue": r(cont_level), "reverse": r(rev_level),
                      "continue_name": "BOS level (new higher high)" if up else "BOS level (new lower low)",
                      "reverse_name": "CHoCH level (trend flips down)" if up else "CHoCH level (trend flips up)"}
-    out["history"] = hist
+    both = [history(st, close, t_) for t_ in (1, -1)]
+    cases = sum(x["cases"] for x in both)
+    cont = sum(x["continued"] for x in both)
+    out["history"] = {**hist, "base_rate_cases": cases,
+                      "base_rate_continue_pct": round(100 * cont / cases, 1) if cases >= MIN_CASES else None}
+    out["note"] = ("Not a trade signal: tested on 5 years of gold, scenario percentages were no better than this base "
+                   "rate, so none is given. The paths show the levels to watch.")
     out["scenarios"] = [
-        {"id": "A", "name": "Trend continues", "direction": "UP" if up else "DOWN", "pct": hist["continue_pct"],
+        {"id": "A", "name": "Trend continues", "direction": "UP" if up else "DOWN", "pct": None,
          "level": r(cont_level), "target": r(cont_target),
          "path": [{"time": last_t, "price": r(price)}, {"time": at(k), "price": r(cont_level)},
                   {"time": at(2 * k), "price": r(cont_target)}],
          "text": f"break {r(cont_level)} ({'a higher high' if up else 'a lower low'}), then a measured move toward {r(cont_target)}"},
-        {"id": "B", "name": "Trend reverses", "direction": "DOWN" if up else "UP", "pct": hist["reverse_pct"],
+        {"id": "B", "name": "Trend reverses", "direction": "DOWN" if up else "UP", "pct": None,
          "level": r(rev_level), "target": r(rev_target),
          "path": [{"time": last_t, "price": r(price)}, {"time": at(k), "price": r(rev_level)},
                   {"time": at(2 * k), "price": r(rev_target)}],

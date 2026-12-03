@@ -48,6 +48,7 @@ SPEC = [
     Item("SCALP_LOT_CAP", "Scalper (demo)", "Largest lot after doubling", "float", 0.01, 5),
     Item("SCALP_MAX_MINUTES", "Scalper (demo)", "Longest run (minutes)", "float", 1, 240),
     Item("SCALP_SECONDS_WINDOW", "Scalper (demo)", "Seconds view (seconds)", "float", 4, 600),
+    Item("APPROVAL_RISK_PERCENT", "Multi-market robot", "Risk per trade (% of equity, 0 = the amount below)", "float", 0, 5),
     Item("APPROVAL_RISK", "Multi-market robot", "Risk per trade (account currency)", "float", 0.01, 1_000_000),
     Item("APPROVAL_MAX_OPEN", "Multi-market robot", "Trades open at the same time", "int", 1, 50),
 ]
@@ -59,7 +60,7 @@ SCALP_FIELDS = {"SCALP_MODE": "mode", "SCALP_MARKETS": "markets", "SCALP_MAX_MAR
                 "SCALP_PRESS_TP": "press_tp", "SCALP_PRESS_SL": "press_sl", "SCALP_PRESS_TP_ATR": "press_tp_atr",
                 "SCALP_PRESS_SL_ATR": "press_sl_atr", "SCALP_LOT_CAP": "lot_cap", "SCALP_MAX_MINUTES": "max_minutes",
                 "SCALP_SECONDS_WINDOW": "seconds_window"}
-APPROVAL_FIELDS = {"APPROVAL_RISK": "risk", "APPROVAL_MAX_OPEN": "max_open"}
+APPROVAL_FIELDS = {"APPROVAL_RISK_PERCENT": "risk_percent", "APPROVAL_RISK": "risk", "APPROVAL_MAX_OPEN": "max_open"}
 
 
 class SettingsError(ValueError):

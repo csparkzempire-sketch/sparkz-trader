@@ -68,6 +68,8 @@ class ApprovalConfig:
     include_robot_symbol: bool = False
     quote_max_age: float = 120.0
     default_mode: str = "ask"
+    risk_percent: float = 0.0            # > 0: each trade risks this % of the CURRENT MT5 equity (else `risk`)
+    auto_markets: tuple = ()             # markets that start in "auto" (the recommended BTCUSD, ETHUSD daily)
 
     @classmethod
     def from_env(cls, env=os.environ) -> "ApprovalConfig":
@@ -88,7 +90,9 @@ class ApprovalConfig:
                    max_drift_r=num("APPROVAL_MAX_DRIFT_R", 0.5, 0.0, 2.0),
                    include_robot_symbol=env.get("APPROVAL_INCLUDE_ROBOT_SYMBOL", "").strip().lower() in ("1", "true", "yes", "on"),
                    default_mode=env.get("APPROVAL_DEFAULT_MODE", "ask").strip().lower()
-                   if env.get("APPROVAL_DEFAULT_MODE", "ask").strip().lower() in MODES else "ask")
+                   if env.get("APPROVAL_DEFAULT_MODE", "ask").strip().lower() in MODES else "ask",
+                   risk_percent=num("APPROVAL_RISK_PERCENT", 0.0, 0.0, 5.0),
+                   auto_markets=tuple(x.strip().upper() for x in env.get("APPROVAL_AUTO_MARKETS", "").split(",") if x.strip()))
 
 
 def _iso(t: float) -> str:
@@ -169,7 +173,18 @@ class ApprovalManager:
             return "off"
         if symbol in self.modes:
             return self.modes[symbol]
+        if symbol in self.cfg.auto_markets:
+            return "auto"
         return self.cfg.default_mode
+
+    def trade_risk(self) -> float:
+        """Money one trade risks: APPROVAL_RISK_PERCENT of the current MT5 equity, else APPROVAL_RISK."""
+        if self.cfg.risk_percent > 0:
+            acc = self.book.account_report() or {}
+            eq = float(acc.get("equity") or 0.0)
+            if eq > 0:
+                return round(eq * self.cfg.risk_percent / 100, 2)
+        return self.cfg.risk
 
     def set_mode(self, symbol: str, mode: str) -> str:
         symbol, mode = symbol.upper(), mode.lower()
@@ -242,7 +257,7 @@ class ApprovalManager:
                  "past_samples": (plan.get("history") or {}).get("samples"),
                  "digits": self.watch.digits(sym), "candle": last.isoformat(), "created_at": _iso(self.clock()),
                  "expires_at": _iso(self.clock() + self.cfg.expiry_minutes * 60),
-                 "risk_per_trade": self.cfg.risk, "events": []}
+                 "risk_per_trade": self.trade_risk(), "events": []}
             self._set(p, "PENDING", f"{side} setup on the {tf} close ({rep.get('confidence_pct')}% confidence)")
             self.proposals[p["id"]] = p
             self._save()
@@ -340,7 +355,7 @@ class ApprovalManager:
             self.order_seq += 1
             oid = ORDER_BASE + self.order_seq
             self.book.add({"id": oid, "owner": "approval", "kind": "OPEN_PLAN", "symbol": p["broker_symbol"],
-                           "side": p["side"], "stop": p["stop"], "target": p["target"], "risk": self.cfg.risk,
+                           "side": p["side"], "stop": p["stop"], "target": p["target"], "risk": float(p.get("risk_per_trade") or self.trade_risk()),
                            "proposal": pid, "created_at": _iso(self.clock())})
             self.orders[oid] = (pid, "OPEN_PLAN")
             p["approved_price"], p["approved_via"] = price, via

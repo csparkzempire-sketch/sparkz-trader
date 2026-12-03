@@ -131,7 +131,9 @@ export function BotScreen({ s, reload, say }: Ctx) {
         <section className="card">
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <div><h3 style={{ marginBottom: 4 }}>Scalper · demo only</h3><div style={{ fontSize: 13 }} className="muted">next lot {money(sc.next_lot)}</div></div>
-            <button className={`btn ${sc.running ? "dark" : "gold"}`} style={{ width: "auto", padding: "10px 16px" }} disabled={busy} onClick={scalper}>{sc.running ? "Stop" : "Start"}</button>
+            {sc.enabled === false
+              ? <span className="muted" style={{ fontSize: 12.5 }}>off (SCALPER=off)</span>
+              : <button className={`btn ${sc.running ? "dark" : "gold"}`} style={{ width: "auto", padding: "10px 16px" }} disabled={busy} onClick={scalper}>{sc.running ? "Stop" : "Start"}</button>}
           </div>
           <p className="muted" style={{ fontSize: 13, margin: "10px 0 0" }}>{sc.status}</p>
         </section>

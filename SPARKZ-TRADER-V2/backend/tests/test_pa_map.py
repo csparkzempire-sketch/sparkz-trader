@@ -31,7 +31,8 @@ def test_uptrend_map():
     assert a["target"] > a["level"] and b["target"] < b["level"]
     assert a["path"][0]["time"] == int(df["timestamp"].iloc[-1].timestamp()) and a["path"][-1]["time"] > a["path"][1]["time"]
     h = m["history"]
-    assert h["cases"] >= MIN_CASES and a["pct"] + b["pct"] == 100.0 and a["pct"] > 50   # a steady uptrend continued
+    assert h["cases"] >= MIN_CASES and a["pct"] is None and b["pct"] is None          # no per-scenario forecast
+    assert h["base_rate_continue_pct"] > 50 and "Not a trade signal" in m["note"]
 
 
 def test_zigzag_alternates_and_uses_only_confirmed_swings():

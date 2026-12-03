@@ -1,0 +1,35 @@
+{
+ "forecasts": 1808,
+ "continued_pct": 61.3,
+ "average_forecast_pct": 56.6,
+ "bands": {
+  "(0, 50]": {
+   "n": 398,
+   "forecast_pct": 44.2,
+   "actual_pct": 57.3
+  },
+  "(50, 55]": {
+   "n": 318,
+   "forecast_pct": 52.8,
+   "actual_pct": 60.7
+  },
+  "(55, 60]": {
+   "n": 370,
+   "forecast_pct": 57.6,
+   "actual_pct": 59.7
+  },
+  "(60, 65]": {
+   "n": 431,
+   "forecast_pct": 62.7,
+   "actual_pct": 63.6
+  },
+  "(65, 100]": {
+   "n": 291,
+   "forecast_pct": 67.6,
+   "actual_pct": 66.3
+  }
+ },
+ "brier_map": 0.2417,
+ "brier_base_rate": 0.2371,
+ "brier_coin_flip": 0.25
+}

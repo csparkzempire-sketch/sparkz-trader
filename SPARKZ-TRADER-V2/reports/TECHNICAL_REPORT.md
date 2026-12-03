@@ -1124,3 +1124,21 @@ The user's strategy, as described:
   - No minute-level history exists here for those markets, so they are untested at this speed.
   - The daily tests (§23–24) found no edge on EURUSD, GBPUSD or USDJPY.
 
+## 27. The chart's price action map, tested out of sample (`app/research/pa_calibration.py`)
+
+The map (`app/assistant/pa_map.py`) gave each of its two scenarios a percentage: how often, on the same chart, earlier structures with the same trend continued first. One forecast was replayed every 24 hours over the last 5 years of gold 1h, using only the 1,500 candles before that moment. What happened next was then recorded: a close beyond the continuation level first, or beyond the reversal level first.
+
+| forecast "continues" | cases | forecast | what happened |
+|---|---|---|---|
+| up to 50 % | 398 | 44.2 % | 57.3 % continued |
+| 50–55 % | 318 | 52.8 % | 60.7 % |
+| 55–60 % | 370 | 57.6 % | 59.7 % |
+| 60–65 % | 431 | 62.7 % | 63.6 % |
+| over 65 % | 291 | 67.6 % | 66.3 % |
+
+**Score** (Brier, lower is better): the map 0.2417; always forecasting the base rate (61.3 % continued) 0.2371; a coin flip 0.25.
+
+- The percentages added **nothing beyond the base rate**, and the low ones were wrong more often than right.
+- Even the base rate is not a trading edge: the two levels are at different distances, and costs come on top.
+- **The map now shows no percentage per scenario.** It shows the base rate, labelled as a base rate and not a trade signal, and the two paths show the levels to watch.
+
