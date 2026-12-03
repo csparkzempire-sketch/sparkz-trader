@@ -139,6 +139,11 @@ def chart(symbol: str = Query("XAUUSD", max_length=20), tf: str = Query("1h"), b
                                                      "low": min(last_c["low"], px)}]
         if q is not None:
             out["tick"] = tick = {"time": q["time"], "bid": q["bid"], "ask": q["ask"]}
+    try:                                                          # price action map (app/assistant/pa_map.py)
+        from app.assistant.pa_map import pa_map
+        out["pa"] = pa_map(frames.get(tf), TF_MINUTES[tf] * 60, digits or 2, bars)
+    except Exception as e:
+        out["pa"] = {"error": f"{type(e).__name__}: {e}"[:200]}
     out["symbol"] = symbol
     out["feed"] = feed
     out["name"] = NAMES.get(symbol)

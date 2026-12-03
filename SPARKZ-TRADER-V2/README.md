@@ -214,6 +214,18 @@ and the open trade's entry, target and loss limit).
 `STRUCTURE`), the Chart page and Telegram. Timeframes: `CHART_ALERT_TFS` (default `1h,4h,1d`; `off` disables).
 `GET /api/chart?symbol=EURUSD&tf=1h` returns the same data as JSON.
 
+
+**Price action map** (on by default; `app/assistant/pa_map.py`):
+- **The structure path:** a gold zigzag through the confirmed swings, labelled HH / HL / LH / LL.
+- **The two levels that matter now:** the **BOS level**, whose break continues the trend, and the **CHoCH level**, whose break reverses it.
+- **Two scenario paths drawn ahead of the last candle:**
+  - **A, trend continues:** the break, then a measured move.
+  - **B, trend reverses:** the change of character, then toward the previous swing beyond it.
+- **How likely each one is:**
+  - The percentage is how often each came first in this chart's own earlier structures with the same trend. Each pair of levels counts once, every state is followed until a close breaks one of its two levels, and the number of cases is shown.
+  - Fewer than 8 cases: no percentage.
+  - It is a reading of past prices, not a prediction.
+
 ### Multi-market robot: other markets, Off / Ask me / Automatic
 
 Each market the bridge watches has a mode on the **Multi-market robot** page: **Off** (not scanned), **Ask me**

@@ -7,7 +7,7 @@ import { Empty, ErrorBox, Page, PageHeader, Panel, StatCard, StatGrid, Table } f
 import { Dict, get } from "../services/api";
 
 const TFS = ["5m", "15m", "1h", "4h", "1d"];
-const LAYERS: [string, string][] = [["structure", "BOS / CHoCH"], ["swings", "HH / HL / LH / LL"], ["sweeps", "Liquidity sweeps"],
+const LAYERS: [string, string][] = [["pa", "Price action map"], ["structure", "BOS / CHoCH"], ["swings", "HH / HL / LH / LL"], ["sweeps", "Liquidity sweeps"],
   ["signals", "Strategy setups"], ["levels", "Support / resistance"], ["zones", "Supply / demand"], ["trendlines", "Trendlines"],
   ["plan", "Plan (analysis only)"], ["robot", "SPARKZ trades"]];
 const NAMES: Record<string, string> = {
@@ -16,7 +16,7 @@ const NAMES: Record<string, string> = {
   liquidity_sweep: "Liquidity sweep", scalping_momentum: "Scalping momentum",
 };
 const C = { up: "#5cc488", down: "#ff7068", ink: "#f0eae8", muted: "#aa9898", line: "#4a2628", grid: "rgba(74,38,40,0.35)",
-  entry: "#78bed2", warn: "#e0a64a", bg: "#120d0e" };
+  entry: "#78bed2", warn: "#e0a64a", bg: "#120d0e", pa: "#e8c15a" };
 // lightweight-charts draws times as UTC: shift them so the axis shows this computer's local time
 const SHIFT = -new Date().getTimezoneOffset() * 60;
 const T = (t: number) => (t + SHIFT) as UTCTimestamp;
@@ -25,6 +25,7 @@ function loadLayers(): Record<string, boolean> {
   try { const v = JSON.parse(localStorage.getItem("sparkz-chart-layers") ?? "null"); if (v) return v; } catch { /* none */ }
   return Object.fromEntries(LAYERS.map(([k]) => [k, k !== "swings" && k !== "sweeps"]));
 }
+function withPa(l: Record<string, boolean>): Record<string, boolean> { return "pa" in l ? l : { ...l, pa: true }; }
 
 export default function ChartPage() {
   const [symbols, setSymbols] = useState<string[]>([]);
@@ -32,7 +33,7 @@ export default function ChartPage() {
   const [robot, setRobot] = useState("XAUUSD");
   const [symbol, setSymbol] = useState(() => { try { return localStorage.getItem("sparkz-chart-symbol") ?? ""; } catch { return ""; } });
   const [tf, setTf] = useState(() => { try { return localStorage.getItem("sparkz-chart-tf") ?? "1h"; } catch { return "1h"; } });
-  const [layers, setLayers] = useState<Record<string, boolean>>(loadLayers);
+  const [layers, setLayers] = useState<Record<string, boolean>>(() => withPa(loadLayers()));
   const [only, setOnly] = useState(() => { try { return localStorage.getItem("sparkz-chart-only") ?? "top3"; } catch { return "top3"; } });
   const [data, setData] = useState<Dict | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +131,33 @@ export default function ChartPage() {
       (s as any).__lines.push(s.createPriceLine({ price, color, lineWidth: width, lineStyle: style, axisLabelVisible: true, title }));
 
     const markers: SeriesMarker<Time>[] = [];
+    const pa: Dict = data.pa ?? {};
+    if (layers.pa && (pa.zigzag?.length ?? 0) > 1) {
+      // the structure path through the confirmed swings, labelled HH / HL / LH / LL
+      const zz = c.addLineSeries({ color: C.pa, lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
+        crosshairMarkerVisible: false, priceFormat: fmt });
+      const pts = (pa.zigzag as Dict[]).filter((p, i, a) => i === 0 || p.time > a[i - 1].time);
+      zz.setData(pts.map((p) => ({ time: T(p.time), value: p.price })));
+      zz.setMarkers(pts.map((p) => ({ time: T(p.time), position: p.kind === "high" ? "aboveBar" : "belowBar",
+        color: p.label === "HH" || p.label === "HL" ? C.up : p.label === "LH" || p.label === "LL" ? C.down : C.muted,
+        shape: "circle", size: 0.2, text: p.label })) as SeriesMarker<Time>[]);
+      extras.current.push(zz);
+      // where it can go next: two dashed paths into the future, with how often each came first before
+      for (const sc of (pa.scenarios ?? []) as Dict[]) {
+        const col = sc.direction === "UP" ? C.up : C.down;
+        const ln = c.addLineSeries({ color: col, lineWidth: 2, lineStyle: sc.id === "A" ? LineStyle.Dashed : LineStyle.Dotted,
+          priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt });
+        ln.setData((sc.path as Dict[]).map((p) => ({ time: T(p.time), value: p.price })));
+        const end = sc.path[sc.path.length - 1];
+        ln.setMarkers([{ time: T(end.time), position: sc.direction === "UP" ? "aboveBar" : "belowBar", color: col,
+          shape: sc.direction === "UP" ? "arrowUp" : "arrowDown", text: `${sc.id} ${sc.pct != null ? `${Math.round(sc.pct)}%` : ""} ${sc.name}` }]);
+        extras.current.push(ln);
+      }
+      if (pa.levels) {
+        line(pa.levels.continue, C.pa, pa.levels.continue_name, LineStyle.Dashed);
+        line(pa.levels.reverse, C.warn, pa.levels.reverse_name, LineStyle.Dashed);
+      }
+    }
     if (layers.structure) for (const e of (data.structure ?? []).slice(-25)) {
       const up = e.direction === "UP";
       markers.push({ time: T(e.time), position: up ? "aboveBar" : "belowBar", color: up ? C.up : C.down, shape: "square", size: 0.4,
@@ -184,9 +212,11 @@ export default function ChartPage() {
       line(plan.stop, C.down, "PLAN SL", LineStyle.Dashed);
       line(plan.target, C.up, "PLAN TP", LineStyle.Dashed);
     }
-    const key = `${data.symbol}|${data.timeframe}`;
+    const ahead = layers.pa && (pa.scenarios?.length ?? 0) > 0 ? 30 : 5;   // room for the scenario paths
+    c.timeScale().applyOptions({ rightOffset: ahead + 3 });
+    const key = `${data.symbol}|${data.timeframe}|${ahead}`;
     if (fitted.current !== key) { const n = (box.current?.clientWidth ?? 1000) < 600 ? 60 : 150;
-      c.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.candles.length - n), to: data.candles.length + 5 }); fitted.current = key; }
+      c.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.candles.length - n), to: data.candles.length + ahead }); fitted.current = key; }
   }, [data, layers, plan, shown]);
 
   const a: Dict = data?.analysis ?? {};
@@ -253,6 +283,8 @@ export default function ChartPage() {
           }) : <span className="text-accent-warn">none. Start window 2 (the bridge) with <code>--watch EURUSDm,GBPUSDm,USDJPYm</code>, using the names in MT5's Market Watch.</span>}
           {" "}Forex, commodities, index futures, stocks and crypto in the other lists come from Yahoo Finance.
         </p>
+
+        <PaPanel pa={data?.pa} tf={tf} />
 
         <div className="grid gap-5 lg:grid-cols-2">
           <Panel title={`Assistant on ${data?.name ? `${data.name} (${data.symbol})` : data?.symbol ?? symbol} ${tf}`} right={a.timeframes_read ? `reads ${a.timeframes_read.join(" · ")}` : undefined}>
@@ -328,4 +360,37 @@ function planOf(d: Dict | null): Dict | null {
   const recentFrom = d.candles[Math.max(0, d.candles.length - 4)].time;
   const g = [...sigs].reverse().find((s) => s.time >= recentFrom);
   return g ? { ...g, source: "Latest setup" } : null;
+}
+
+/** The price action map in words: structure now, the two ways it can go, and how often each came first before. */
+function PaPanel({ pa, tf }: { pa?: Dict | null; tf: string }) {
+  if (!pa) return null;
+  if (pa.error) return <ErrorBox error={`Price action map: ${pa.error}`} />;
+  const h: Dict = pa.history ?? {};
+  return (
+    <Panel title="Price action map" right={pa.trend ? `structure ${pa.trend.toLowerCase()} · ${tf}` : undefined}>
+      <p className="text-sm mb-3">{pa.summary}</p>
+      {(pa.scenarios ?? []).length > 0 && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {(pa.scenarios as Dict[]).map((sc) => (
+            <div key={sc.id} className="border border-base-border p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <b className={sc.direction === "UP" ? "text-accent-up" : "text-accent-down"}>{sc.id}. {sc.name} {sc.direction === "UP" ? "↑" : "↓"}</b>
+                <span className="text-lg font-semibold tabular-nums">{sc.pct != null ? `${num(sc.pct, 0)}%` : "—"}</span>
+              </div>
+              <div className="h-1.5 bg-base-tint my-2"><span className={`block h-1.5 ${sc.direction === "UP" ? "bg-accent-up" : "bg-accent-down"}`} style={{ width: `${sc.pct ?? 0}%` }} /></div>
+              <p className="text-sm text-base-muted">{sc.text}.</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {h.cases != null && (
+        <p className="text-xs text-base-muted mt-3">
+          How often each came first: {h.cases} earlier {pa.trend === "UP" ? "up" : "down"}trend structures on this chart
+          ({h.continued} continued, {h.reversed} reversed{h.median_candles ? `; typically decided within ${h.median_candles} candles` : ""}).
+          {h.cases < 8 ? " Too few cases for a percentage." : ""} A reading of past prices, not a prediction: news and costs are not in it.
+        </p>
+      )}
+    </Panel>
+  );
 }
