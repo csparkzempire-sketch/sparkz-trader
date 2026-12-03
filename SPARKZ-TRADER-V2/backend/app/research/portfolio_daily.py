@@ -43,7 +43,7 @@ def load_trades() -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("entry_time").reset_index(drop=True)
 
 
-def simulate(tr: pd.DataFrame, start: float, risk: float, max_risk: float, total: float) -> dict:
+def simulate(tr: pd.DataFrame, start: float, risk: float, max_risk: float, total: float, gold_pause: bool = True) -> dict:
     ev = [(row.entry_time, 1, i) for i, row in tr.iterrows()] + [(row.exit_time, 0, i) for i, row in tr.iterrows()]
     ev.sort(key=lambda e: (e[0], e[1]))                 # exits before entries at the same time
     eq, open_risk, money = start, {}, {}
@@ -76,7 +76,7 @@ def simulate(tr: pd.DataFrame, start: float, risk: float, max_risk: float, total
             curve.append((t, eq))
             if row.market == "XAUUSD":
                 gold_streak = gold_streak + 1 if pnl <= 0 else 0
-                if gold_streak >= 2:
+                if gold_streak >= 2 and gold_pause:
                     gold_pause_until = t + pd.Timedelta(hours=24)
     c = pd.DataFrame(curve, columns=["time", "equity"]).set_index("time")["equity"]
     peak = c.cummax()
@@ -104,19 +104,21 @@ def main(argv=None) -> None:
     ap.add_argument("--risk", type=float, default=0.5)
     ap.add_argument("--max-risk", type=float, default=1.0)
     ap.add_argument("--total", type=float, default=3.0)
+    ap.add_argument("--no-gold-pause", action="store_true", help="without the 24 h pause after 2 gold losses")
+    ap.add_argument("--out", default="portfolio_daily")
     a = ap.parse_args(argv)
     tr = load_trades()
     out = {"settings": vars(a), "trades": {m: int((tr.market == m).sum()) for m in MARKETS}, "runs": {}}
     for start in (1_000, 5_000, 10_000, 50_000):
         for label, sub in (("all three (2018-2026)", tr[tr.entry_time >= pd.Timestamp("2018-05-01", tz="UTC")]),
                            ("gold alone (2008-2026)", tr[tr.market == "XAUUSD"])):
-            res = simulate(sub.reset_index(drop=True), start, a.risk, a.max_risk, a.total)
+            res = simulate(sub.reset_index(drop=True), start, a.risk, a.max_risk, a.total, not a.no_gold_pause)
             out["runs"][f"{label} ${start:,}"] = res
             print(f"{label:24s} ${start:>7,}: {res['final_balance']:>12,.2f}  yearly {res['yearly_return_pct']}%  "
                   f"maxDD {res['max_drawdown_pct']}%  worst month {res['worst_month_pct']}%  "
                   f"months+ {res['profitable_months_pct']}%  losing run {res['longest_losing_run']}  "
                   f"taken {res['trades_taken']} skipped {res['skipped']}", flush=True)
-    (REPORTS_DIR / "studies" / "portfolio_daily.json").write_text(json.dumps(out, indent=1, default=str))
+    (REPORTS_DIR / "studies" / f"{a.out}.json").write_text(json.dumps(out, indent=1, default=str))
 
 
 if __name__ == "__main__":

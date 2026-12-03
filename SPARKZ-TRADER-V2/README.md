@@ -293,10 +293,15 @@ These are the only robots that held up after costs in the 2008–2026 tests (tec
 
 A market you set yourself in the app (off / ask / auto) keeps your choice. Before any real money, follow `docs/PHASE_F_CHECKLIST.md`.
 
-**What to expect:**
-- about 6–7 trades a month in total;
-- losing runs, losing months and some losing years;
-- no guarantee. History is not a promise.
+**What to expect** (technical report §28: all three together on one account, 2018–2026, 0.5 % risk, after costs, without swap):
+- about **7–8 % a year**;
+- a **worst fall of about 6 %**;
+- a **worst month of about −3 %**;
+- about **6 months in 10 profitable**;
+- losing runs of up to 12 trades;
+- at 1 % risk, about 14 % a year with a fall of about 10 %.
+
+Small accounts skip many trades, because 0.01 lot is too big for the risk limit. Live results are usually worse (swap on crypto, fills). No guarantee: history is not a promise.
 
 ### Login, live updates, settings and real money from the phone
 

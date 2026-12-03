@@ -1142,3 +1142,38 @@ The map (`app/assistant/pa_map.py`) gave each of its two scenarios a percentage:
 - Even the base rate is not a trading edge: the two levels are at different distances, and costs come on top.
 - **The map now shows no percentage per scenario.** It shows the base rate, labelled as a base rate and not a trade signal, and the two paths show the levels to watch.
 
+## 28. The recommended setup as one account (`app/research/portfolio_daily.py`)
+
+**Trades:** the daily gold robot (2008–2026, 488 trades), BTC daily (2018–2026, 232) and ETH daily (2018–2026, 206), from the history studies, after costs.
+
+**Run as one account with the live rules:**
+- risk from the equity at entry, in steps of 0.01 lot, skipped if 0.01 lot would lose more than the maximum;
+- a 3 % total risk limit;
+- gold's 24 h pause after 2 losses in a row.
+
+**Drawdown note:** drawdown is measured on closed trades. Floating losses in between make it somewhat deeper.
+
+| 2018–2026, all three | $1,000 | $5,000 | $10,000 | $50,000 |
+|---|---|---|---|---|
+| 0.5 % risk (max 1 %): yearly | 3.8 % | 8.5 % | 7.5 % | 8.3 % |
+| max drawdown | 5.2 % | 5.0 % | 5.8 % | 5.5 % |
+| worst month | −2.0 % | −2.6 % | −2.8 % | −2.9 % |
+| profitable months | 63 % | 63 % | 61 % | 65 % |
+| longest losing run (trades) | 10 | 9 | 12 | 12 |
+| trades skipped: 0.01 lot too big | 376 | 100 | 35 | 0 |
+| 1 % risk (max 2 %, total 4 %): yearly / max drawdown | — | 12.9 % / 11.0 % | 14.5 % / 10.1 % | — |
+
+**Gold alone, 2008–2026, 0.5 % risk:** about 1.5–1.8 % a year with a 3 % drawdown. On $1,000, 455 of 488 trades are skipped because 0.01 lot is too big.
+
+**Without gold's pause after 2 losses:** returns are about the same and the drawdown is a little deeper, so the pause stays on.
+
+**Reading:**
+- The combination is steadier than any one market: roughly 6 months in 10 profitable, and a worst month of about −3 % at 0.5 % risk.
+- Most of the return comes from BTC and ETH.
+- Small accounts skip many trades, because 0.01 lot is already more than 1 % risk on wide daily stops.
+
+**Not included, so expect less live:**
+- overnight swap, which can be large on crypto CFDs held up to 20 days;
+- worse fills;
+- the fact that 2018–2026 was a strong period for BTC and ETH.
+
