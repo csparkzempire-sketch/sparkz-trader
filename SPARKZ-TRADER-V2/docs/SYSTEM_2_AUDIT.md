@@ -122,4 +122,10 @@ The trading engine runs on the Windows PC with MT5. The phone only sends command
   * `/ws/mobile` live updates;
   * settings from the phone, checked, applied at once, saved and reset;
   * the real-money switch, armed on the PC (`LIVE_SWITCH` + the bridge's typed confirmation at every start), on with password + `LIVE`, off in one tap or with Telegram `/live_off`.
+* **Phase F, done in code:**
+  * automated disconnect drill (`tests/test_drills.py`);
+  * `docs/PHASE_F_CHECKLIST.md` (hands-on drills, demo forward test, go/no-go);
+  * the portfolio backtest of the recommended setup (report §28);
+  * the chart map's percentages tested out of sample and removed (report §27).
+* **Left to you:** the drills on your demo account and 2–3 months of demo trading.
 

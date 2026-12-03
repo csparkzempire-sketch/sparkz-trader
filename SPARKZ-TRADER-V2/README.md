@@ -281,6 +281,28 @@ the news if it is still valid. Closing is never blocked. Upcoming events are lis
 The daily robots decide at the daily close, which rarely falls on news, so the filter seldom acts. See
 `backend/app/market/news.py`.
 
+### Recommended setup (SETUP_SPARKZ.bat asks first)
+
+These are the only robots that held up after costs in the 2008–2026 tests (technical report §21, §24 and §28):
+- the **daily gold robot** (`assistant_daily`);
+- the multi-market robot on **BTCUSD and ETHUSD**, daily timeframe and **automatic** (`APPROVAL_AUTO_MARKETS=BTCUSD,ETHUSD`, `APPROVAL_DEFAULT_MODE=off`).
+
+**Risk:** 0.5 % per trade (`RISK_PERCENT`, `APPROVAL_RISK_PERCENT`), never above 1 % (`MAX_RISK_PERCENT`), with a 3 % total risk limit.
+
+**Off:** the scalper (`SCALPER=off`), because every intraday version lost.
+
+A market you set yourself in the app (off / ask / auto) keeps your choice. Before any real money, follow `docs/PHASE_F_CHECKLIST.md`.
+
+**What to expect** (technical report §28: all three together on one account, 2018–2026, 0.5 % risk, after costs, without swap):
+- about **7–8 % a year**;
+- a **worst fall of about 6 %**;
+- a **worst month of about −3 %**;
+- about **6 months in 10 profitable**;
+- losing runs of up to 12 trades;
+- at 1 % risk, about 14 % a year with a fall of about 10 %.
+
+Small accounts skip many trades, because 0.01 lot is too big for the risk limit. Live results are usually worse (swap on crypto, fills). No guarantee: history is not a promise.
+
 ### Login, live updates, settings and real money from the phone
 
 - **Login** (`app/auth.py`):

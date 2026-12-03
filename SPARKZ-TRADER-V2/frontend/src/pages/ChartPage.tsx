@@ -150,7 +150,7 @@ export default function ChartPage() {
         ln.setData((sc.path as Dict[]).map((p) => ({ time: T(p.time), value: p.price })));
         const end = sc.path[sc.path.length - 1];
         ln.setMarkers([{ time: T(end.time), position: sc.direction === "UP" ? "aboveBar" : "belowBar", color: col,
-          shape: sc.direction === "UP" ? "arrowUp" : "arrowDown", text: `${sc.id} ${sc.pct != null ? `${Math.round(sc.pct)}%` : ""} ${sc.name}` }]);
+          shape: sc.direction === "UP" ? "arrowUp" : "arrowDown", text: `${sc.id}: ${sc.name}` }]);
         extras.current.push(ln);
       }
       if (pa.levels) {
@@ -362,7 +362,7 @@ function planOf(d: Dict | null): Dict | null {
   return g ? { ...g, source: "Latest setup" } : null;
 }
 
-/** The price action map in words: structure now, the two ways it can go, and how often each came first before. */
+/** The price action map in words: structure now, the two levels to watch, and the plain base rate (no forecast). */
 function PaPanel({ pa, tf }: { pa?: Dict | null; tf: string }) {
   if (!pa) return null;
   if (pa.error) return <ErrorBox error={`Price action map: ${pa.error}`} />;
@@ -374,23 +374,16 @@ function PaPanel({ pa, tf }: { pa?: Dict | null; tf: string }) {
         <div className="grid gap-3 md:grid-cols-2">
           {(pa.scenarios as Dict[]).map((sc) => (
             <div key={sc.id} className="border border-base-border p-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <b className={sc.direction === "UP" ? "text-accent-up" : "text-accent-down"}>{sc.id}. {sc.name} {sc.direction === "UP" ? "↑" : "↓"}</b>
-                <span className="text-lg font-semibold tabular-nums">{sc.pct != null ? `${num(sc.pct, 0)}%` : "—"}</span>
-              </div>
-              <div className="h-1.5 bg-base-tint my-2"><span className={`block h-1.5 ${sc.direction === "UP" ? "bg-accent-up" : "bg-accent-down"}`} style={{ width: `${sc.pct ?? 0}%` }} /></div>
-              <p className="text-sm text-base-muted">{sc.text}.</p>
+              <b className={sc.direction === "UP" ? "text-accent-up" : "text-accent-down"}>{sc.id}. {sc.name} {sc.direction === "UP" ? "↑" : "↓"}</b>
+              <p className="text-sm text-base-muted mt-1">{sc.text}.</p>
             </div>
           ))}
         </div>
       )}
-      {h.cases != null && (
-        <p className="text-xs text-base-muted mt-3">
-          How often each came first: {h.cases} earlier {pa.trend === "UP" ? "up" : "down"}trend structures on this chart
-          ({h.continued} continued, {h.reversed} reversed{h.median_candles ? `; typically decided within ${h.median_candles} candles` : ""}).
-          {h.cases < 8 ? " Too few cases for a percentage." : ""} A reading of past prices, not a prediction: news and costs are not in it.
-        </p>
+      {h.base_rate_continue_pct != null && (
+        <p className="text-sm mt-3">On this chart, the trend continued first in <b>{num(h.base_rate_continue_pct, 0)}%</b> of {h.base_rate_cases} earlier structures (both directions). That's a base rate, not a forecast for now.</p>
       )}
+      <p className="text-xs text-accent-warn mt-2">{pa.note ?? "Not a trade signal."}</p>
     </Panel>
   );
 }

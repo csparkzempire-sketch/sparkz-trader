@@ -84,7 +84,8 @@ def summary():
                   "symbol": r.s.market.symbol, "price": {"bid": bid, "ask": ask, "time": tick.time.isoformat() if tick else None},
                   "account": account, "positions": positions, "activity": activity[:40], "decisions": decisions,
                   "execution_mode": r.s.execution.mode, "problem": rb.executor.account_problem() if live else None,
-                  "scalper": None if sc is None else {"running": sc.running, "status": sc.status, "next_lot": sc.lot}})
+                  "scalper": None if sc is None else {"running": sc.running, "status": sc.status, "next_lot": sc.lot,
+                                                       "enabled": sc.cfg.enabled}})
 
 
 def _closed_trades() -> list[dict]:

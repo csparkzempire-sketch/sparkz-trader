@@ -47,6 +47,26 @@ if ($old["EXECUTION_MODE"] -eq "MT5_LIVE") {
     if ((Read-Host) -match '^[yY]') { $mode = "MT5_LIVE" }
 }
 
+Write-Host ""
+Write-Host "RECOMMENDED SETUP (the only robots that held up in the 2008-2026 tests, see the README):" -ForegroundColor Green
+Write-Host "  the daily gold robot + the daily BTC and ETH robots (automatic), 0.5% risk per trade (never above 1%),"
+Write-Host "  3% total risk, the scalper OFF. No strategy is guaranteed: expect losing trades, months and some losing years."
+$curRec = "y"
+$rec = Ask "Use the recommended setup? y/n" "_RECOMMENDED" $curRec
+if ($rec -match '^[yY]') {
+    $sfx = ""
+    $g = if ($old["BRIDGE_SYMBOL"]) { $old["BRIDGE_SYMBOL"] } else { "XAUUSDm" }
+    if ($g.ToUpper().StartsWith("XAUUSD")) { $sfx = $g.Substring(6) }
+    $w = @()
+    if ($old["BRIDGE_WATCH"]) { $w = @($old["BRIDGE_WATCH"].Split(",") | Where-Object { $_ }) }
+    foreach ($c in @("BTCUSD" + $sfx, "ETHUSD" + $sfx)) { if ($w -notcontains $c) { $w += $c } }
+    $old["BRIDGE_WATCH"] = ($w -join ",")
+    $old["SPARKZ_PRESET"] = "assistant_daily"
+    $old["RISK_PERCENT"] = "0.5"; $old["MAX_RISK_PERCENT"] = "1"; $old["TOTAL_RISK_PERCENT"] = "3"
+    $old["APPROVAL_TF"] = "1d"; $old["APPROVAL_AUTO_MARKETS"] = "BTCUSD,ETHUSD"; $old["APPROVAL_DEFAULT_MODE"] = "off"
+    $old["APPROVAL_RISK_PERCENT"] = "0.5"; $old["SCALPER"] = "off"
+    Write-Host "Recommended values filled in below: press Enter to keep them." -ForegroundColor Green
+}
 $presets = @(Get-ChildItem (Join-Path $root "config\presets") -Filter *.yaml | ForEach-Object { $_.BaseName })
 if ($old["SPARKZ_PRESET"] -and $presets -notcontains $old["SPARKZ_PRESET"]) { $old.Remove("SPARKZ_PRESET") }
 while ($true) {
@@ -111,7 +131,7 @@ if (-not $token) {
 function Q([string]$v) { if ($v.Contains('"')) { return "'" + $v + "'" } return '"' + $v + '"' }
 $managed = @("MARKET_DATA_PROVIDER", "EXECUTION_MODE", "SPARKZ_PRESET", "SPARKZ_BRIDGE_TOKEN", "TELEGRAM_BOT_TOKEN",
              "TELEGRAM_CHAT_ID", "BRIDGE_SYMBOL", "BRIDGE_WATCH", "BRIDGE_SERVER", "BRIDGE_TRADE", "_MODE",
-             "APPROVAL_RISK", "TOTAL_RISK_PERCENT", "RISK_PERCENT", "MAX_RISK_PERCENT", "BRIDGE_MT5_PATH", "PHONE_ACCESS", "SPARKZ_DASHBOARD_PASSWORD", "SPARKZ_DASHBOARD_PASSWORD_HASH", "_PHONE", "LIVE_SWITCH", "_LIVE")
+             "APPROVAL_RISK", "TOTAL_RISK_PERCENT", "RISK_PERCENT", "MAX_RISK_PERCENT", "BRIDGE_MT5_PATH", "PHONE_ACCESS", "SPARKZ_DASHBOARD_PASSWORD", "SPARKZ_DASHBOARD_PASSWORD_HASH", "_PHONE", "LIVE_SWITCH", "_LIVE", "_RECOMMENDED")
 $lines = @(
     "# SPARKZ TRADER V2 settings, written by setup_sparkz.ps1. Private: never share or upload this file.",
     "MARKET_DATA_PROVIDER=BRIDGE",
