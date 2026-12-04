@@ -70,12 +70,10 @@ def symbols():
             "catalog_note": "Yahoo Finance: free, delayed about 10-20 min for stocks and futures; chart only, never traded"}
 
 
-@router.get("")
-def chart(symbol: str = Query("XAUUSD", max_length=20), tf: str = Query("1h"), bars: int = Query(300, ge=60, le=1000),
-          source: str = Query("auto", pattern="^(auto|mt5|yahoo)$")):
+def _load(symbol: str, tf: str, source: str):
+    """The candles behind a chart: (frames of closed candles, display frame, tick, spread, digits, feed)."""
     if tf not in CHART_TFS:
         raise HTTPException(422, f"timeframe must be one of {', '.join(CHART_TFS)}")
-    symbol = symbol.upper()
     r = runner()
     display = None
     feed = "MT5"
@@ -111,20 +109,52 @@ def chart(symbol: str = Query("XAUUSD", max_length=20), tf: str = Query("1h"), b
         tick = None
     else:
         raise HTTPException(404, f"no MT5 data for {symbol}: start the MT5 bridge with --watch {symbol}")
+    return frames, display, tick, spread, digits, feed
+
+
+def _analysed(symbol: str, tf: str, bars: int, frames, display, spread, digits, feed) -> dict:
+    """analyse_chart, cached until a new candle closes."""
     last = tuple(str(df["timestamp"].iloc[-1]) if len(df) else "" for df in frames.values())
     key = (symbol, tf, bars, feed, last)
     with _lock:
         hit = _cache.get((symbol, tf, bars, feed))
     if hit and hit[0] == key:
-        out = dict(hit[1])
-    else:
-        out = analyse_chart(frames, tf, spread, bars, display, digits, r.s.assistant.min_confidence)
-        with _lock:
-            _cache[(symbol, tf, bars, feed)] = (key, out)
-            if len(_cache) > 300:
-                for k in list(_cache)[:100]:
-                    del _cache[k]
-        out = dict(out)
+        return dict(hit[1])
+    out = analyse_chart(frames, tf, spread, bars, display, digits, runner().s.assistant.min_confidence)
+    with _lock:
+        _cache[(symbol, tf, bars, feed)] = (key, out)
+        if len(_cache) > 300:
+            for k in list(_cache)[:100]:
+                del _cache[k]
+    return dict(out)
+
+
+@router.get("/scan")
+def scan_chart(symbol: str = Query("XAUUSD", max_length=20), tf: str = Query("1h"),
+               source: str = Query("auto", pattern="^(auto|mt5|yahoo)$")):
+    """Scan the whole chart: market state with its track record on this chart, the strategy that fits, an
+    entry / stop / target computed from the candles, and what to draw. Read-only."""
+    from app.assistant.scan import scan
+    symbol = symbol.upper()
+    frames, display, tick, spread, digits, feed = _load(symbol, tf, source)
+    base = _analysed(symbol, tf, 300, frames, display, spread, digits, feed)
+    if base.get("error"):
+        raise HTTPException(409, base["error"])
+    out = scan(frames, tf, spread, digits, base)
+    if out.get("error"):
+        raise HTTPException(409, out["error"])
+    out.update({"symbol": symbol, "timeframe": tf, "feed": feed, "name": NAMES.get(symbol),
+                "spread": spread, "spread_assumed": feed == "YAHOO", "tick": tick})
+    return clean(out)
+
+
+@router.get("")
+def chart(symbol: str = Query("XAUUSD", max_length=20), tf: str = Query("1h"), bars: int = Query(300, ge=60, le=1000),
+          source: str = Query("auto", pattern="^(auto|mt5|yahoo)$")):
+    symbol = symbol.upper()
+    r = runner()
+    frames, display, tick, spread, digits, feed = _load(symbol, tf, source)
+    out = _analysed(symbol, tf, bars, frames, display, spread, digits, feed)
     if display is not None and len(display):                     # the forming candle changes between closes
         from app.assistant.chart import candles_payload
         tail = candles_payload(display.tail(1), digits)
