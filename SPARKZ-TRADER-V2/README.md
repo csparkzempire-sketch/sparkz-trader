@@ -184,14 +184,29 @@ the future (the usual sign of a wrong `--utc-offset`).
   decision rule: the study of the technical report, sections 21–22, from the dashboard. `POST /api/backtest/assistant`.
   The older Backtest, Stress tests, Walk-forward and Parameter lab pages test the grid / basket presets.
 
-### Chart page: candles with the strategy labels
+### Chart page: a clean chart and a Scan button
 
-The dashboard's **Chart** page draws live candles (5m, 15m, 1h, 4h, 1d) with what the assistant's detectors see:
-BOS / CHoCH with the broken level, swing points (HH / HL / LH / LL), liquidity sweeps, each strategy's setups
-(arrows; by default only the top 3 strategies of the current ranking), support / resistance levels, fresh supply /
-demand zones and trendlines. It also shows the assistant's decision for that timeframe with its plan: entry,
-stop loss, take profit, and how often the same setup reached its target first on this chart before. Labels use
-closed candles only; they read past and present prices and are not predictions.
+The dashboard's **Chart** page shows live candles only (5m, 15m, 1h, 4h, 1d). Nothing is drawn until you press
+**Scan this chart** (`GET /api/chart/scan?symbol=...&tf=...`, `backend/app/assistant/scan.py`). The scan reads the
+whole chart and shows:
+
+1. **What the market is doing:** BULLISH, BEARISH or CONSOLIDATING, from the swing structure (last BOS / CHoCH),
+   EMA20 vs EMA50, the close vs EMA50 and ADX, with the evidence and the higher timeframes' reading.
+   **Was it right before?** The same rule applied to every past candle of this chart (only the candles known at the
+   time): how often price then moved 1 ATR in that direction before 1 ATR against it within 10 candles (for a range:
+   still inside it), next to the same figure for any candle. Gold lines drawn ahead of the last candle show where
+   price actually went 10 candles after those past readings (typical, and 1 in 4 further / less far).
+2. **Your entry and stop loss:** in a trend, entry at the close, stop beyond the last confirmed swing (0.2 ATR of
+   room), take profit 2x the risk, capped at the next support / resistance level. The same plan replayed on this
+   chart's past candles of the same state gives its record after the spread and a verdict. In a range: WAIT, with
+   the range edges whose break starts a new trend (fading the range edges lost money on gold, BTC, ETH and EURUSD at
+   1h / 4h / 1d when this was built).
+3. **The strategy that fits,** with the assistant's ranking and its own plan as a second opinion.
+4. The drawings: trendlines, support / resistance, supply / demand zones, the range, swing points and BOS / CHoCH.
+
+A scan is a reading of this chart's own history, not a promise. On the markets checked when this was built, the
+trend / range reading was about as often right as any candle (no better than chance); the page says so when that
+is the case. Tested to make money after costs: only the gold, BTC and ETH daily robots.
 
 **Markets:** the robot's market (live from MT5); any market your MT5 bridge watches (`--watch`, live broker prices);
 and, from Yahoo Finance (free, no account; chart only, never traded), forex, commodity futures (gold, silver, oil,
@@ -215,16 +230,8 @@ and the open trade's entry, target and loss limit).
 `GET /api/chart?symbol=EURUSD&tf=1h` returns the same data as JSON.
 
 
-**Price action map** (on by default; `app/assistant/pa_map.py`):
-- **The structure path:** a gold zigzag through the confirmed swings, labelled HH / HL / LH / LL.
-- **The two levels that matter now:** the **BOS level**, whose break continues the trend, and the **CHoCH level**, whose break reverses it.
-- **Two scenario paths drawn ahead of the last candle:**
-  - **A, trend continues:** the break, then a measured move.
-  - **B, trend reverses:** the change of character, then toward the previous swing beyond it.
-- **How likely each one is:**
-  - The percentage is how often each came first in this chart's own earlier structures with the same trend. Each pair of levels counts once, every state is followed until a close breaks one of its two levels, and the number of cases is shown.
-  - Fewer than 8 cases: no percentage.
-  - It is a reading of past prices, not a prediction.
+`GET /api/chart` still returns the full label set (setups, levels, the price action map in `pa`) as JSON for
+other tools; the page no longer draws it.
 
 ### Multi-market robot: other markets, Off / Ask me / Automatic
 

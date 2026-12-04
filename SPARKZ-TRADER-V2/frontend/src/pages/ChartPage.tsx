@@ -1,55 +1,48 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  createChart, CrosshairMode, IChartApi, ISeriesApi, LineStyle, SeriesMarker, Time, UTCTimestamp,
+  createChart, CrosshairMode, IChartApi, IPriceLine, ISeriesApi, LineStyle, SeriesMarker, Time, UTCTimestamp,
 } from "lightweight-charts";
 import { num } from "../components/format";
-import { Empty, ErrorBox, Page, PageHeader, Panel, StatCard, StatGrid, Table } from "../components/ui";
+import { ErrorBox, Page, PageHeader, Panel } from "../components/ui";
 import { Dict, get } from "../services/api";
 
 const TFS = ["5m", "15m", "1h", "4h", "1d"];
-const LAYERS: [string, string][] = [["pa", "Price action map"], ["structure", "BOS / CHoCH"], ["swings", "HH / HL / LH / LL"], ["sweeps", "Liquidity sweeps"],
-  ["signals", "Strategy setups"], ["levels", "Support / resistance"], ["zones", "Supply / demand"], ["trendlines", "Trendlines"],
-  ["plan", "Plan (analysis only)"], ["robot", "SPARKZ trades"]];
 const NAMES: Record<string, string> = {
   trend_following: "Trend following", market_structure: "Market structure", support_resistance: "Support & resistance",
   supply_demand: "Supply & demand", trendline_break: "Trendline break", sr_flip: "S/R flip", range_trading: "Range trading",
   liquidity_sweep: "Liquidity sweep", scalping_momentum: "Scalping momentum",
 };
-const C = { up: "#5cc488", down: "#ff7068", ink: "#f0eae8", muted: "#aa9898", line: "#4a2628", grid: "rgba(74,38,40,0.35)",
-  entry: "#78bed2", warn: "#e0a64a", bg: "#120d0e", pa: "#e8c15a" };
+const C = { up: "#5cc488", down: "#ff7068", muted: "#aa9898", line: "#4a2628", grid: "rgba(74,38,40,0.35)",
+  entry: "#78bed2", warn: "#e0a64a", bg: "#120d0e", gold: "#e8c15a", level: "#9b8f8f" };
+const STATE_TONE: Record<string, string> = { BULLISH: "text-accent-up", BEARISH: "text-accent-down", CONSOLIDATING: "text-accent-warn" };
 // lightweight-charts draws times as UTC: shift them so the axis shows this computer's local time
 const SHIFT = -new Date().getTimezoneOffset() * 60;
 const T = (t: number) => (t + SHIFT) as UTCTimestamp;
-
-function loadLayers(): Record<string, boolean> {
-  try { const v = JSON.parse(localStorage.getItem("sparkz-chart-layers") ?? "null"); if (v) return v; } catch { /* none */ }
-  return Object.fromEntries(LAYERS.map(([k]) => [k, k !== "swings" && k !== "sweeps"]));
-}
-function withPa(l: Record<string, boolean>): Record<string, boolean> { return "pa" in l ? l : { ...l, pa: true }; }
+const store = { get: (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 
 export default function ChartPage() {
   const [symbols, setSymbols] = useState<string[]>([]);
-  const [watched, setWatched] = useState<Dict[]>([]);
   const [robot, setRobot] = useState("XAUUSD");
-  const [symbol, setSymbol] = useState(() => { try { return localStorage.getItem("sparkz-chart-symbol") ?? ""; } catch { return ""; } });
-  const [tf, setTf] = useState(() => { try { return localStorage.getItem("sparkz-chart-tf") ?? "1h"; } catch { return "1h"; } });
-  const [layers, setLayers] = useState<Record<string, boolean>>(() => withPa(loadLayers()));
-  const [only, setOnly] = useState(() => { try { return localStorage.getItem("sparkz-chart-only") ?? "top3"; } catch { return "top3"; } });
+  const [catalog, setCatalog] = useState<Record<string, { symbol: string; name: string }[]>>({});
+  const [mine, setMine] = useState<string[]>(() => { try { return JSON.parse(store.get("sparkz-chart-mine", "[]")); } catch { return []; } });
+  const [adding, setAdding] = useState("");
+  const [symbol, setSymbol] = useState(() => store.get("sparkz-chart-symbol", ""));
+  const [tf, setTf] = useState(() => store.get("sparkz-chart-tf", "1h"));
   const [data, setData] = useState<Dict | null>(null);
+  const [scan, setScan] = useState<Dict | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
-  const extras = useRef<ISeriesApi<"Line">[]>([]);
+  const drawn = useRef<{ series: ISeriesApi<"Line">[]; lines: IPriceLine[] }>({ series: [], lines: [] });
   const fitted = useRef("");
 
-  const [catalog, setCatalog] = useState<Record<string, { symbol: string; name: string }[]>>({});
-  const [mine, setMine] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("sparkz-chart-mine") ?? "[]"); } catch { return []; } });
-  const [adding, setAdding] = useState("");
   useEffect(() => {
     let first = true;
     const refresh = () => get("/api/chart/symbols").then((s) => {
-      setSymbols(s.symbols); setRobot(s.robot_symbol); setCatalog(s.catalog ?? {}); setWatched(s.watched ?? []);
+      setSymbols(s.symbols); setRobot(s.robot_symbol); setCatalog(s.catalog ?? {});
       if (first) {
         const known = new Set<string>([...s.symbols, ...Object.values(s.catalog ?? {}).flat().map((x: any) => x.symbol), ...mine]);
         setSymbol((cur) => (cur && known.has(cur) ? cur : s.robot_symbol));
@@ -57,18 +50,17 @@ export default function ChartPage() {
       }
     }).catch((e) => setError((e as Error).message));
     refresh();
-    const t = setInterval(refresh, 20_000);                // markets added by the bridge appear without a reload
+    const t = setInterval(refresh, 20_000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => { try { localStorage.setItem("sparkz-chart-mine", JSON.stringify(mine)); } catch { /* */ } }, [mine]);
+  useEffect(() => { store.set("sparkz-chart-mine", JSON.stringify(mine)); }, [mine]);
+  useEffect(() => { if (symbol) store.set("sparkz-chart-symbol", symbol); store.set("sparkz-chart-tf", tf); setScan(null); }, [symbol, tf]);
   const addSymbol = () => {
     const v = adding.trim().toUpperCase();
     if (!/^[A-Z0-9^][A-Z0-9.=\-^]{0,19}$/.test(v)) { setError("Type a Yahoo Finance symbol, e.g. AAPL, BTC-USD, EURUSD=X, CL=F or ^GSPC"); return; }
     if (!mine.includes(v)) setMine([...mine, v]);
     setSymbol(v); setAdding("");
   };
-  useEffect(() => { try { localStorage.setItem("sparkz-chart-layers", JSON.stringify(layers)); localStorage.setItem("sparkz-chart-only", only); } catch { /* private mode */ } }, [layers, only]);
-  useEffect(() => { try { if (symbol) localStorage.setItem("sparkz-chart-symbol", symbol); localStorage.setItem("sparkz-chart-tf", tf); } catch { /* */ } }, [symbol, tf]);
 
   const load = useCallback(async () => {
     if (!symbol) return;
@@ -79,6 +71,13 @@ export default function ChartPage() {
   useEffect(() => { setData(null); load(); }, [load]);
   useEffect(() => { const t = setInterval(load, fast ? 5_000 : 30_000); return () => clearInterval(t); }, [load, fast]);
 
+  const runScan = async () => {
+    setScanning(true); setError(null);
+    try { setScan(await get(`/api/chart/scan?symbol=${encodeURIComponent(symbol)}&tf=${tf}`)); }
+    catch (e) { setError((e as Error).message); setScan(null); }
+    finally { setScanning(false); }
+  };
+
   // the chart object, once
   useEffect(() => {
     if (!box.current) return;
@@ -88,142 +87,106 @@ export default function ChartPage() {
       grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
       crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { borderColor: C.line },
-      timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false, rightOffset: 8 },
+      timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false, rightOffset: 14 },
     });
     candles.current = c.addCandlestickSeries({ upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down,
       wickUpColor: C.up, wickDownColor: C.down });
     chart.current = c;
-    return () => { c.remove(); chart.current = null; candles.current = null; extras.current = []; };
+    return () => { c.remove(); chart.current = null; candles.current = null; drawn.current = { series: [], lines: [] }; };
   }, []);
 
-  const plan = useMemo(() => planOf(data), [data]);
-  const ranking: string[] = Object.keys(data?.analysis?.strategy_fit_pct ?? {});
-  const shown = useMemo(() => {
-    const sigs: Dict[] = data?.signals ?? [];
-    if (only === "all") return sigs;
-    const keep = only.startsWith("top") ? ranking.slice(0, Number(only.slice(3))) : [only];
-    return sigs.filter((g) => keep.includes(g.strategy));
-  }, [data, only, ranking.join()]);
-
-  // draw candles and every layer
+  // candles only
   useEffect(() => {
     const c = chart.current, s = candles.current;
     if (!c || !s) return;
-    for (const x of extras.current) c.removeSeries(x);
-    extras.current = [];
-    for (const pl of (s as any).__lines ?? []) s.removePriceLine(pl);
-    (s as any).__lines = [];
-    if (!data?.candles?.length) { s.setData([]); s.setMarkers([]); return; }
+    if (!data?.candles?.length) { s.setData([]); return; }
     const digits = data.digits ?? 2;
-    const fmt = { type: "price" as const, precision: digits, minMove: Math.pow(10, -digits) };
-    s.applyOptions({ priceFormat: fmt });
+    s.applyOptions({ priceFormat: { type: "price", precision: digits, minMove: Math.pow(10, -digits) } });
     s.setData(data.candles.map((k: Dict) => ({ time: T(k.time), open: k.open, high: k.high, low: k.low, close: k.close })));
-    const lastTime: number = data.candles[data.candles.length - 1].time;
-    const segment = (pts: [number, number][], color: string, style = LineStyle.Solid, width: 1 | 2 = 1) => {
+    const key = `${symbol}|${tf}`;
+    if (fitted.current !== key) { c.timeScale().fitContent(); fitted.current = key; }
+  }, [data]);
+
+  // the scan's drawings: nothing until Scan is pressed
+  useEffect(() => {
+    const c = chart.current, s = candles.current;
+    if (!c || !s) return;
+    for (const x of drawn.current.series) c.removeSeries(x);
+    for (const l of drawn.current.lines) s.removePriceLine(l);
+    drawn.current = { series: [], lines: [] };
+    s.setMarkers([]);
+    const d: Dict | undefined = scan?.draw;
+    // keep the entry, stop, target and the drawn path on screen
+    const keep: number[] = !d ? [] : [scan?.plan?.entry, scan?.plan?.stop, scan?.plan?.target, d.path?.p25, d.path?.p75]
+      .filter((v): v is number => typeof v === "number");
+    s.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
+      const r = base();
+      if (!r || !keep.length) return r;
+      return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...keep), maxValue: Math.max(r.priceRange.maxValue, ...keep) } };
+    } });
+    if (!d) return;
+    const digits = data?.digits ?? 2;
+    const fmt = { type: "price" as const, precision: digits, minMove: Math.pow(10, -digits) };
+    const seg = (pts: [number, number][], color: string, style = LineStyle.Solid, width: 1 | 2 | 3 = 1) => {
+      const uniq = pts.filter((p, i) => i === 0 || p[0] > pts[i - 1][0]);
+      if (uniq.length < 2) return;
       const ln = c.addLineSeries({ color, lineWidth: width, lineStyle: style, priceLineVisible: false, lastValueVisible: false,
         crosshairMarkerVisible: false, priceFormat: fmt });
-      const uniq = pts.filter((p, i) => i === 0 || p[0] > pts[i - 1][0]);
-      if (uniq.length < 2) { c.removeSeries(ln); return; }
       ln.setData(uniq.map(([t, v]) => ({ time: T(t), value: v })));
-      extras.current.push(ln);
+      drawn.current.series.push(ln);
     };
-    const line = (price: number, color: string, title: string, style = LineStyle.Dotted, width: 1 | 2 = 1) =>
-      (s as any).__lines.push(s.createPriceLine({ price, color, lineWidth: width, lineStyle: style, axisLabelVisible: true, title }));
+    const hline = (price: number, color: string, title: string, style = LineStyle.Dotted, width: 1 | 2 = 1) =>
+      drawn.current.lines.push(s.createPriceLine({ price, color, lineWidth: width, lineStyle: style, axisLabelVisible: true, title }));
 
+    for (const l of d.levels ?? []) hline(l.price, C.level, `S/R ×${l.touches}`, LineStyle.Dotted);
+    for (const z of d.zones ?? []) {
+      const col = z.kind === "demand" ? C.up : C.down;
+      const end = scan!.scanned_at as number;
+      seg([[z.from_time, z.high], [end, z.high]], col, LineStyle.Dashed);
+      seg([[z.from_time, z.low], [end, z.low]], col, LineStyle.Dashed);
+    }
+    for (const tl of d.trendlines ?? []) {
+      const p = tl.points as Dict[];
+      seg(p.map((x) => [x.time, x.price] as [number, number]), tl.kind === "support" ? C.up : C.down, LineStyle.Solid, 2);
+    }
+    // the time axis counts candles, so a line into the future needs one point per future candle
+    const n: number = scan?.track_record?.horizon_candles ?? 10;
+    const ahead = (t0: number, v0: number, t1: number, v1: number): [number, number][] =>
+      Array.from({ length: n + 1 }, (_, k) => [t0 + ((t1 - t0) * k) / n, v0 + ((v1 - v0) * k) / n]);
+    if (d.range) {
+      const r = d.range;
+      const last = scan!.scanned_at as number;
+      seg([[r.from_time, r.high], ...ahead(last, r.high, r.to_time, r.high)], C.warn, LineStyle.Solid, 2);
+      seg([[r.from_time, r.low], ...ahead(last, r.low, r.to_time, r.low)], C.warn, LineStyle.Solid, 2);
+    }
+    if (d.path) {                 // where price went after the same reading in the past (25th / 50th / 75th percentile)
+      const p = d.path;
+      seg(ahead(p.from_time, p.from_price, p.to_time, p.p75), C.gold, LineStyle.Dashed);
+      seg(ahead(p.from_time, p.from_price, p.to_time, p.p50), C.gold, LineStyle.Solid, 2);
+      seg(ahead(p.from_time, p.from_price, p.to_time, p.p25), C.gold, LineStyle.Dashed);
+    }
+    const plan: Dict | undefined = scan?.plan;
+    if (plan?.entry != null) {
+      hline(plan.entry, C.entry, `ENTRY ${plan.action}`, LineStyle.Solid, 2);
+      hline(plan.stop, C.down, "STOP LOSS", LineStyle.Solid, 2);
+      hline(plan.target, C.up, "TAKE PROFIT", LineStyle.Solid, 2);
+    } else if (plan?.breakout_above != null) {
+      hline(plan.breakout_above, C.warn, "range top", LineStyle.Dashed);
+      hline(plan.breakout_below, C.warn, "range bottom", LineStyle.Dashed);
+    }
     const markers: SeriesMarker<Time>[] = [];
-    const pa: Dict = data.pa ?? {};
-    if (layers.pa && (pa.zigzag?.length ?? 0) > 1) {
-      // the structure path through the confirmed swings, labelled HH / HL / LH / LL
-      const zz = c.addLineSeries({ color: C.pa, lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
-        crosshairMarkerVisible: false, priceFormat: fmt });
-      const pts = (pa.zigzag as Dict[]).filter((p, i, a) => i === 0 || p.time > a[i - 1].time);
-      zz.setData(pts.map((p) => ({ time: T(p.time), value: p.price })));
-      zz.setMarkers(pts.map((p) => ({ time: T(p.time), position: p.kind === "high" ? "aboveBar" : "belowBar",
-        color: p.label === "HH" || p.label === "HL" ? C.up : p.label === "LH" || p.label === "LL" ? C.down : C.muted,
-        shape: "circle", size: 0.2, text: p.label })) as SeriesMarker<Time>[]);
-      extras.current.push(zz);
-      // where it can go next: two dashed paths into the future, with how often each came first before
-      for (const sc of (pa.scenarios ?? []) as Dict[]) {
-        const col = sc.direction === "UP" ? C.up : C.down;
-        const ln = c.addLineSeries({ color: col, lineWidth: 2, lineStyle: sc.id === "A" ? LineStyle.Dashed : LineStyle.Dotted,
-          priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: fmt });
-        ln.setData((sc.path as Dict[]).map((p) => ({ time: T(p.time), value: p.price })));
-        const end = sc.path[sc.path.length - 1];
-        ln.setMarkers([{ time: T(end.time), position: sc.direction === "UP" ? "aboveBar" : "belowBar", color: col,
-          shape: sc.direction === "UP" ? "arrowUp" : "arrowDown", text: `${sc.id}: ${sc.name}` }]);
-        extras.current.push(ln);
-      }
-      if (pa.levels) {
-        line(pa.levels.continue, C.pa, pa.levels.continue_name, LineStyle.Dashed);
-        line(pa.levels.reverse, C.warn, pa.levels.reverse_name, LineStyle.Dashed);
-      }
-    }
-    if (layers.structure) for (const e of (data.structure ?? []).slice(-25)) {
-      const up = e.direction === "UP";
-      markers.push({ time: T(e.time), position: up ? "aboveBar" : "belowBar", color: up ? C.up : C.down, shape: "square", size: 0.4,
-        text: `${e.type}${up ? "↑" : "↓"}` });
-      if (e.from_time && e.from_time < e.time) segment([[e.from_time, e.level], [e.time, e.level]], up ? C.up : C.down, LineStyle.Dashed);
-    }
-    if (layers.swings) for (const w of data.swings ?? [])
-      markers.push({ time: T(w.time), position: w.kind === "high" ? "aboveBar" : "belowBar", color: C.muted, shape: "circle", size: 0.3, text: w.label });
-    if (layers.sweeps) for (const w of data.sweeps ?? [])
-      markers.push({ time: T(w.time), position: w.direction === "UP" ? "belowBar" : "aboveBar", color: C.warn, shape: "circle", size: 0.5, text: "Sweep" });
-    if (layers.signals) for (const g of shown) {
-      const buy = g.action === "BUY";
-      markers.push({ time: T(g.time), position: buy ? "belowBar" : "aboveBar", color: buy ? C.up : C.down, shape: buy ? "arrowUp" : "arrowDown",
-        text: g.short });
-    }
-    if (layers.robot && data.robot_trades?.length) {
-      const times: number[] = data.candles.map((k: Dict) => k.time);
-      const snap = (iso: string) => {                     // the candle a trade time falls in
-        const t = Date.parse(iso) / 1000;
-        let lo = 0, hi = times.length - 1;
-        if (t < times[0]) return null;
-        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (times[mid] <= t) lo = mid; else hi = mid - 1; }
-        return times[lo];
-      };
-      for (const tr of data.robot_trades) {
-        const a = snap(tr.opened_at), b = snap(tr.closed_at);
-        const buy = tr.direction === "BUY";
-        if (a != null) markers.push({ time: T(a), position: buy ? "belowBar" : "aboveBar", color: C.entry, shape: buy ? "arrowUp" : "arrowDown", text: `SPARKZ ${tr.direction}` });
-        if (b != null) markers.push({ time: T(b), position: "aboveBar", color: tr.pnl > 0 ? C.up : C.down, shape: "square", size: 0.6, text: `${tr.pnl > 0 ? "+" : ""}${tr.pnl.toFixed(2)}` });
-        if (a != null && b != null && b > a && tr.entry != null && tr.exit != null) segment([[a, tr.entry], [b, tr.exit]], tr.pnl > 0 ? C.up : C.down, LineStyle.Dotted, 2);
-      }
-    }
+    for (const w of d.swings ?? []) markers.push({ time: T(w.time), position: w.kind === "high" ? "aboveBar" : "belowBar",
+      color: C.gold, shape: "circle", size: 0.4, text: w.label });
+    for (const e of d.structure ?? []) markers.push({ time: T(e.time), position: e.direction === "UP" ? "belowBar" : "aboveBar",
+      color: e.direction === "UP" ? C.up : C.down, shape: e.direction === "UP" ? "arrowUp" : "arrowDown", text: e.type });
     markers.sort((a, b) => (a.time as number) - (b.time as number));
     s.setMarkers(markers);
+  }, [scan, data?.digits]);
 
-    if (layers.levels) for (const l of data.levels ?? []) line(l.price, C.muted, `S/R ×${l.touches}`);
-    if (layers.zones) for (const z of data.zones ?? []) {
-      const col = z.kind === "demand" ? C.up : C.down;
-      segment([[z.from_time, z.high], [lastTime, z.high]], col);
-      segment([[z.from_time, z.low], [lastTime, z.low]], col);
-    }
-    if (layers.trendlines) for (const tl of data.trendlines ?? [])
-      segment(tl.points.map((p: Dict) => [p.time, p.price] as [number, number]), tl.kind === "support" ? C.up : C.down, LineStyle.Solid, 2);
-    const ro = data.robot_open;
-    if (layers.robot && ro?.average_entry != null) {
-      line(ro.average_entry, C.entry, `SPARKZ ${ro.direction} ${ro.total_lots ?? ""}`, LineStyle.Solid, 2);
-      if (ro.target_price != null) line(ro.target_price, C.up, "SPARKZ TP (in MT5)", LineStyle.Solid, 2);
-      if (ro.stop_price != null) line(ro.stop_price, C.down, "SPARKZ SL (in MT5)", LineStyle.Solid, 2);
-    }
-    if (layers.plan && plan) {
-      line(plan.entry, C.entry, `PLAN ${plan.action}`, LineStyle.Dashed);
-      line(plan.stop, C.down, "PLAN SL", LineStyle.Dashed);
-      line(plan.target, C.up, "PLAN TP", LineStyle.Dashed);
-    }
-    const ahead = layers.pa && (pa.scenarios?.length ?? 0) > 0 ? 30 : 5;   // room for the scenario paths
-    c.timeScale().applyOptions({ rightOffset: ahead + 3 });
-    const key = `${data.symbol}|${data.timeframe}|${ahead}`;
-    if (fitted.current !== key) { const n = (box.current?.clientWidth ?? 1000) < 600 ? 60 : 150;
-      c.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.candles.length - n), to: data.candles.length + ahead }); fitted.current = key; }
-  }, [data, layers, plan, shown]);
-
-  const a: Dict = data?.analysis ?? {};
-  const recent = shown.slice(-12).reverse();
+  const digits = data?.digits ?? 2;
   return (
     <>
-      <PageHeader title="Chart" subtitle="Live candles with the strategy labels the assistant sees, and its entry, stop loss and take profit. Readings of past and present prices, not predictions." />
+      <PageHeader title="Chart" subtitle="A clean chart. Press Scan and SPARKZ reads the whole chart: trend or range, the strategy that fits, where the entry and stop loss go, and how often that reading was right on this market's own history." />
       <Page>
         <div className="flex flex-wrap items-center gap-2">
           <select value={symbol} onChange={(e) => setSymbol(e.target.value)} aria-label="Market"
@@ -244,146 +207,99 @@ export default function ChartPage() {
               aria-label="Add a symbol" className="bg-base-panel border border-base-border px-2 py-2 text-sm w-40" />
             <button type="submit" className="px-3 py-2 text-sm border border-l-0 border-base-border text-base-muted hover:text-base-text">Add</button>
           </form>
-          {mine.includes(symbol) && <button className="text-xs underline text-base-muted" onClick={() => { setMine(mine.filter((m) => m !== symbol)); setSymbol(robot); }}>remove {symbol}</button>}
           <div className="flex border border-base-border" role="group" aria-label="Timeframe">
             {TFS.map((t) => (
               <button key={t} onClick={() => setTf(t)}
                 className={`px-3 py-2 text-sm ${tf === t ? "bg-accent-brand text-white font-semibold" : "text-base-muted hover:text-base-text"}`}>{t}</button>
             ))}
           </div>
+          <button onClick={runScan} disabled={scanning || !data?.candles?.length} className="btn-primary px-5">
+            {scanning ? "Scanning…" : scan ? "Scan again" : "Scan this chart"}
+          </button>
+          {scan && <button className="text-xs underline text-base-muted" onClick={() => setScan(null)}>clear</button>}
           <span className="text-xs text-base-muted ml-auto">
-            {data?.tick ? `bid ${num(data.tick.bid, data.digits)} · ask ${num(data.tick.ask, data.digits)} · ` : ""}
-            {data?.feed === "YAHOO" ? <span className="text-accent-warn">Yahoo · {data.category} · delayed for stocks &amp; futures · chart only · </span>
+            {data?.tick ? `bid ${num(data.tick.bid, digits)} · ask ${num(data.tick.ask, digits)} · ` : ""}
+            {data?.feed === "YAHOO" ? <span className="text-accent-warn">Yahoo · delayed for stocks &amp; futures · chart only · </span>
               : data?.feed === "MT5" ? <span className="text-accent-up">MT5 live · </span> : null}
-            {data?.spread != null ? `spread ${data.spread_assumed ? "≈ " : ""}${num(data.spread, data.digits)}` : ""} · updates every {fast ? 5 : 30} s
+            updates every {fast ? 5 : 30} s
           </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <label className="flex items-center gap-1.5 text-base-muted">Setups from
-            <select value={only} onChange={(e) => setOnly(e.target.value)} className="bg-base-panel border border-base-border px-2 py-1 text-xs text-base-text">
-              <option value="top1">the #1 ranked strategy</option>
-              <option value="top3">the top 3 ranked strategies</option>
-              <option value="all">all strategies</option>
-              {Object.entries(NAMES).map(([k, n]) => <option key={k} value={k}>{n} only</option>)}
-            </select>
-          </label>
-          {LAYERS.map(([k, name]) => (
-            <label key={k} className="flex items-center gap-1.5 cursor-pointer text-base-muted">
-              <input type="checkbox" checked={!!layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} />{name}
-            </label>
-          ))}
         </div>
         {error && <ErrorBox error={error} />}
         <div className="panel p-0 overflow-hidden"><div ref={box} className="h-[420px] md:h-[560px] w-full" /></div>
-        <p className="text-xs text-base-muted">
-          MT5 markets received from the bridge: {watched.length ? watched.map((w) => {
-            const n: number = Math.min(...Object.values(w.timeframes ?? {}).map(Number).concat([Infinity]));
-            return <span key={w.symbol} className={`mr-3 ${w.age_seconds != null && w.age_seconds < 60 && n >= 60 ? "text-accent-up" : "text-accent-warn"}`}>
-              {w.symbol} ({n === Infinity ? "no candles yet" : n < 60 ? "loading history" : w.age_seconds != null && w.age_seconds < 60 ? "live" : `no update for ${Math.round(w.age_seconds)} s`})</span>;
-          }) : <span className="text-accent-warn">none. Start window 2 (the bridge) with <code>--watch EURUSDm,GBPUSDm,USDJPYm</code>, using the names in MT5's Market Watch.</span>}
-          {" "}Forex, commodities, index futures, stocks and crypto in the other lists come from Yahoo Finance.
-        </p>
-
-        <PaPanel pa={data?.pa} tf={tf} />
-
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Panel title={`Assistant on ${data?.name ? `${data.name} (${data.symbol})` : data?.symbol ?? symbol} ${tf}`} right={a.timeframes_read ? `reads ${a.timeframes_read.join(" · ")}` : undefined}>
-            {a.error ? <ErrorBox error={a.error} /> : !a.action ? <Empty>Waiting for candles.</Empty> : (
-              <div className="grid gap-3">
-                <StatGrid cols={3}>
-                  <StatCard label="Decision" value={a.action} tone={a.action === "BUY" ? "up" : a.action === "SELL" ? "down" : "neutral"} hint={`needs ${num(a.min_confidence_pct, 0)}%`} />
-                  <StatCard label="Confidence" value={`${num(a.confidence_pct, 1)}%`} />
-                  <StatCard label="Higher-timeframe bias" value={a.higher_timeframe_bias ?? "—"} />
-                </StatGrid>
-                <ul className="text-sm text-base-muted list-disc pl-5">{(a.reasons ?? []).map((r: string) => <li key={r}>{r}</li>)}</ul>
-              </div>
-            )}
-          </Panel>
-          <Panel title={plan ? `${plan.source}: ${plan.action} ${NAMES[plan.strategy] ?? plan.strategy}${plan.tf && plan.tf !== tf ? ` (${plan.tf} chart)` : ""}` : "Trade plan"}>
-            {!plan ? <Empty>No setup on the latest candles: the assistant waits.</Empty> : (
-              <div className="grid gap-3">
-                <StatGrid cols={3}>
-                  <StatCard label="Entry" value={num(plan.entry, data?.digits)} />
-                  <StatCard label="Stop loss" value={num(plan.stop, data?.digits)} tone="down" hint={`risk ${num(Math.abs(plan.entry - plan.stop), data?.digits)}`} />
-                  <StatCard label="Take profit" value={num(plan.target, data?.digits)} tone="up" hint={`reward ${num(plan.risk_reward, 2)} R`} />
-                </StatGrid>
-                {plan.history?.samples ? (
-                  <p className="text-sm text-base-muted">Past record of this setup on this chart: target reached first in <b className="text-base-text">{num(plan.history.hit_rate_pct, 0)}%</b> of {plan.history.samples} earlier setups.</p>
-                ) : null}
-                {plan.source !== "Assistant plan" && <p className="text-xs text-accent-warn">The assistant's decision is {a.action}: this is the latest setup on the chart, not a trade signal.</p>}
-              </div>
-            )}
-          </Panel>
-        </div>
-
-        <Panel title="Structure alerts on this market" right={data?.alert_timeframes?.length ? `new BOS / CHoCH on ${data.alert_timeframes.join(" · ")}` : "off"}>
-          {!(data?.alerts ?? []).length ? <Empty>None since the server started. A new break of structure or change of character on a closed candle shows here, in the Event log and on Telegram.</Empty> : (
-            <ul className="text-sm grid gap-1">{data!.alerts.map((x: Dict) => (
-              <li key={x.timeframe + x.candle}><span className="text-base-muted">{new Date(x.time).toLocaleString()}</span> · <b className={x.event.endsWith("UP") ? "text-accent-up" : "text-accent-down"}>{x.message}</b></li>
-            ))}</ul>
-          )}
-        </Panel>
-
-        <div className="grid gap-5 lg:grid-cols-2">
-          <Panel title="Strategy ranking (fit to the market now)">
-            {!a.strategy_fit_pct ? <Empty>—</Empty> : (
-              <div className="grid gap-1.5">
-                {Object.entries(a.strategy_fit_pct as Record<string, number>).map(([k, v], i) => (
-                  <div key={k} className="grid grid-cols-[1.5rem_10rem_1fr_3rem] items-center gap-2 text-sm">
-                    <span className="text-base-muted">#{i + 1}</span><span className="truncate">{NAMES[k] ?? k}</span>
-                    <span className="h-2 bg-base-tint"><span className="block h-2 bg-accent-brand" style={{ width: `${Math.min(100, v * 2)}%` }} /></span>
-                    <span className="text-right tabular-nums">{num(v, 1)}%</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Panel>
-          <Panel title="Latest setups on this chart" right={only === "all" ? "all strategies" : only.startsWith("top") ? `top ${only.slice(3)} ranked` : NAMES[only]}>
-            <Table head={["Time", "Strategy", "Side", "Entry", "Stop", "Target"]} align={["l", "l", "l", "r", "r", "r"]}
-              rows={recent.map((g: Dict) => [new Date(g.time * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
-                NAMES[g.strategy] ?? g.strategy, <span className={g.action === "BUY" ? "text-accent-up" : "text-accent-down"}>{g.action}</span>,
-                num(g.entry, data?.digits), num(g.stop, data?.digits), num(g.target, data?.digits)])}
-              empty="No setups on the visible candles." />
-          </Panel>
-        </div>
+        {scan ? <ScanResult s={scan} digits={digits} /> : (
+          <p className="text-sm text-base-muted">The chart is empty on purpose. Press <b>Scan this chart</b> to read it.</p>
+        )}
       </Page>
     </>
   );
 }
 
-/** The plan to draw: the assistant's own (when it decides BUY/SELL or has a plan), else the latest setup of the last 3 candles. */
-function planOf(d: Dict | null): Dict | null {
-  if (!d?.candles?.length) return null;
-  const p = d.analysis?.plan;
-  if (p && p.entry != null) return { ...p, source: d.analysis.action === "WAIT" ? "Setup (assistant waits)" : "Assistant plan" };
-  const sigs: Dict[] = d.signals ?? [];
-  const recentFrom = d.candles[Math.max(0, d.candles.length - 4)].time;
-  const g = [...sigs].reverse().find((s) => s.time >= recentFrom);
-  return g ? { ...g, source: "Latest setup" } : null;
-}
-
-/** The price action map in words: structure now, the two levels to watch, and the plain base rate (no forecast). */
-function PaPanel({ pa, tf }: { pa?: Dict | null; tf: string }) {
-  if (!pa) return null;
-  if (pa.error) return <ErrorBox error={`Price action map: ${pa.error}`} />;
-  const h: Dict = pa.history ?? {};
+function ScanResult({ s, digits }: { s: Dict; digits: number }) {
+  const tr: Dict = s.track_record ?? {};
+  const p: Dict | null = s.plan ?? null;
+  const st: Dict = s.strategy ?? {};
+  const a: Dict | null = s.assistant ?? null;
+  const rec: Dict = p?.record ?? {};
+  const when = new Date((s.scanned_at as number) * 1000).toLocaleString();
   return (
-    <Panel title="Price action map" right={pa.trend ? `structure ${pa.trend.toLowerCase()} · ${tf}` : undefined}>
-      <p className="text-sm mb-3">{pa.summary}</p>
-      {(pa.scenarios ?? []).length > 0 && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {(pa.scenarios as Dict[]).map((sc) => (
-            <div key={sc.id} className="border border-base-border p-3">
-              <b className={sc.direction === "UP" ? "text-accent-up" : "text-accent-down"}>{sc.id}. {sc.name} {sc.direction === "UP" ? "↑" : "↓"}</b>
-              <p className="text-sm text-base-muted mt-1">{sc.text}.</p>
-            </div>
-          ))}
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Panel title="1 · What the market is doing" right={<span className="text-xs text-base-muted">{s.symbol} {s.timeframe} · {s.candles_scanned} candles · last closed {when}</span>}>
+        <p className={`text-3xl font-semibold ${STATE_TONE[s.state] ?? ""}`}>{s.state}</p>
+        <p className="text-sm text-base-muted mt-1">for the last {s.state_for_candles} candle{s.state_for_candles === 1 ? "" : "s"} · higher timeframes agreeing: {s.timeframe === "1d" ? "1d is the highest timeframe" : s.higher_timeframes_agree}
+          {(s.higher_timeframes ?? []).length > 0 && <> ({(s.higher_timeframes as Dict[]).map((h) => `${h.timeframe} ${h.state.toLowerCase()}`).join(", ")})</>}</p>
+        <ul className="mt-3 text-sm list-disc pl-5 space-y-0.5">{(s.evidence ?? []).map((e: string) => <li key={e}>{e}</li>)}</ul>
+        <div className="mt-4 border-t border-base-border pt-3 text-sm">
+          <p className="stat-label">Was this reading right before, on this chart?</p>
+          {tr.hit_rate_pct != null ? <>
+            <p className="mt-1"><b className="font-mono-nums">{tr.hit_rate_pct}%</b> of {tr.samples} past {s.state.toLowerCase()} readings: {tr.measure}.
+              {" "}Any candle at all: <b className="font-mono-nums">{tr.base_rate_pct}%</b>.</p>
+            <p className={`mt-1 font-semibold ${tr.edge_pts >= 5 && tr.samples >= 30 ? "text-accent-up" : tr.edge_pts <= -5 ? "text-accent-down" : "text-accent-warn"}`}>{tr.verdict}</p>
+          </> : <p className="mt-1 text-base-muted">No past cases on this chart.</p>}
+          {s.draw?.path && <p className="mt-2 text-xs text-base-muted">Gold lines on the chart: where price was {tr.horizon_candles} candles after the past {s.state.toLowerCase()} readings
+            (middle line = typical, dashed = 1 in 4 went further / less far), sized to today's volatility. Not a forecast.</p>}
         </div>
-      )}
-      {h.base_rate_continue_pct != null && (
-        <p className="text-sm mt-3">On this chart, the trend continued first in <b>{num(h.base_rate_continue_pct, 0)}%</b> of {h.base_rate_cases} earlier structures (both directions). That's a base rate, not a forecast for now.</p>
-      )}
-      <p className="text-xs text-accent-warn mt-2">{pa.note ?? "Not a trade signal."}</p>
-    </Panel>
+      </Panel>
+
+      <Panel title="2 · Your entry and stop loss">
+        {p && p.action !== "WAIT" ? <>
+          <p className={`text-2xl font-semibold ${p.action === "BUY" ? "text-accent-up" : "text-accent-down"}`}>{p.action} <span className="text-sm text-base-muted font-normal">({p.order} order)</span></p>
+          <div className="grid grid-cols-3 gap-3 mt-3 text-sm">
+            <div><p className="stat-label">Entry</p><p className="font-mono-nums text-lg">{num(p.entry, digits)}</p></div>
+            <div><p className="stat-label">Stop loss</p><p className="font-mono-nums text-lg text-accent-down">{num(p.stop, digits)}</p></div>
+            <div><p className="stat-label">Take profit</p><p className="font-mono-nums text-lg text-accent-up">{num(p.target, digits)}</p></div>
+          </div>
+          <p className="text-xs text-base-muted mt-1">risk {num(p.risk_distance, digits)} ({p.risk_atr} ATR) · reward : risk {p.risk_reward}</p>
+        </> : <p className="text-2xl font-semibold text-accent-warn">WAIT — no trade now</p>}
+        <p className="stat-label mt-4">How it was worked out</p>
+        <ul className="mt-1 text-sm list-disc pl-5 space-y-0.5">{(p?.how ?? []).map((h: string) => <li key={h}>{h}</li>)}</ul>
+        <div className="mt-4 border-t border-base-border pt-3 text-sm">
+          <p className="stat-label">The same plan on this chart's past {s.state.toLowerCase()} candles</p>
+          {rec.samples ? <p className="mt-1 font-mono-nums">{rec.samples} trades · target first {rec.hit_rate_pct}% · {rec.avg_r_net >= 0 ? "+" : ""}{rec.avg_r_net}R per trade after the spread</p>
+            : <p className="mt-1 text-base-muted">no past trades to replay</p>}
+          <p className={`mt-1 font-semibold ${p?.tested_ok ? "text-accent-up" : p?.tested_ok === false ? "text-accent-down" : "text-accent-warn"}`}>{p?.verdict}</p>
+        </div>
+      </Panel>
+
+      <Panel title="3 · The strategy that fits">
+        <p className="text-sm">For a <b>{s.state.toLowerCase()}</b> market: {st.for_this_state}.</p>
+        {st.best_fit && <p className="text-sm mt-2">Best-fitting strategy on this chart right now: <b>{NAMES[st.best_fit] ?? st.best_fit}</b>{st.best_fit_pct != null ? ` (${st.best_fit_pct}% fit)` : ""}.</p>}
+        {(st.ranking ?? []).length > 0 && <table className="mt-3 text-sm w-full"><tbody>
+          {(st.ranking as Dict[]).map((r) => <tr key={r.strategy} className="border-t border-base-border/50">
+            <td className="py-1">{NAMES[r.strategy] ?? r.strategy}</td><td className="py-1 text-right font-mono-nums">{r.fit_pct}%</td></tr>)}
+        </tbody></table>}
+        {a && <div className="mt-4 border-t border-base-border pt-3 text-sm">
+          <p className="stat-label">Second opinion: the assistant (all its strategies, every timeframe)</p>
+          <p className="mt-1">{a.action}{a.confidence_pct != null ? ` · ${a.confidence_pct}% agreement` : ""}{a.strategy ? ` · ${NAMES[a.strategy] ?? a.strategy} on ${a.timeframe}` : ""}
+            {a.entry != null ? ` · entry ${num(a.entry, digits)} · stop ${num(a.stop, digits)} · target ${num(a.target, digits)}` : ""}</p>
+          {a.history?.samples ? <p className="text-xs text-base-muted mt-1">that setup's past record: {a.history.samples} trades, target first {a.history.hit_rate_pct}%, {a.history.avg_r_net}R per trade</p> : null}
+        </div>}
+      </Panel>
+
+      <Panel title="4 · Read this before you trade">
+        <ul className="text-sm list-disc pl-5 space-y-1">{(s.notes ?? []).map((n: string) => <li key={n}>{n}</li>)}</ul>
+        <p className="text-xs text-base-muted mt-3">On the chart: dotted grey = support / resistance (×touches) · green / red dashed = demand / supply zones ·
+          solid green / red = trendlines · orange = the range · HH / HL / LH / LL = swing points · arrows = BOS / CHoCH · blue / red / green = entry / stop / target.</p>
+      </Panel>
+    </div>
   );
 }

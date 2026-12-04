@@ -125,6 +125,10 @@ def test_chart_endpoint_robot_market_and_watched_market(client):
         for sig in d["signals"]:
             assert sig["action"] in ("BUY", "SELL") and (sig["entry"] - sig["stop"]) * (1 if sig["action"] == "BUY" else -1) > 0
         assert client.get("/api/chart?symbol=EURUSD&tf=2h").status_code == 422
+        sc = client.get("/api/chart/scan?symbol=EURUSD&tf=1h").json()               # the Scan button
+        assert sc["state"] in ("BULLISH", "BEARISH", "CONSOLIDATING") and sc["symbol"] == "EURUSD"
+        assert sc["plan"]["action"] in ("BUY", "SELL", "WAIT") and "track_record" in sc and "draw" in sc
+        assert client.get("/api/chart/scan?symbol=EURUSD&tf=2h").status_code == 422
     finally:
         WATCH.reset()
 
