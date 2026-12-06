@@ -55,9 +55,14 @@ if defined SPARKZ_BUILD (
   )
 )
 
+rem a server that is already running may be an older copy (another folder, or code from before the last
+rem git pull): stop it, so the server always runs the code in this folder
+powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -like '*app.main:app --port 8010*' }; if ($p) { Write-Host 'Restarting the SPARKZ server so it runs this version ...'; $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 2 }"
+taskkill /FI "WINDOWTITLE eq SPARKZ 1 - server*" /T /F >nul 2>nul
 powershell -NoProfile -Command "try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8010/api/bridge/status -TimeoutSec 2 | Out-Null; exit 0 } catch { exit 1 }"
 if not errorlevel 1 (
-  echo The SPARKZ server is already running.
+  echo Another program is still answering on port 8010 and could not be stopped. Restart Windows, then START_SPARKZ.bat.
+  goto :fail
 ) else (
   start "SPARKZ 1 - server" /D "%~dp0backend" cmd /k python -m uvicorn app.main:app --port 8010
   echo Starting the server ...
@@ -83,6 +88,7 @@ if not errorlevel 1 (
 
 start "" http://127.0.0.1:8010
 echo.
+for /f "usebackq delims=" %%C in (`git rev-parse --short HEAD 2^>nul`) do echo Running version %%C from %~dp0 - the dashboard shows the same version at the bottom left
 echo SPARKZ is running. Keep MT5 and the two SPARKZ windows open.
 echo STOP_SPARKZ.bat closes them. SETUP_SPARKZ.bat changes the settings.
 timeout /t 10 >nul

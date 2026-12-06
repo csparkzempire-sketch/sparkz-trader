@@ -21,6 +21,33 @@ class RestartBody(BaseModel):
     overrides: dict | None = None
 
 
+def _version() -> dict:
+    """The code this server runs: git commit and folder, so an old copy still running is easy to spot."""
+    import subprocess
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]                     # SPARKZ-TRADER-V2
+    commit = None
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True,
+                                timeout=5).stdout.strip() or None
+    except Exception:
+        pass
+    idx = root / "frontend" / "dist" / "index.html"
+    built = None
+    if idx.exists():
+        from datetime import datetime, timezone
+        built = datetime.fromtimestamp(idx.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
+    return {"commit": commit, "folder": str(root), "dashboard_built": built, "features": ["chart_scan"]}
+
+
+VERSION = _version()
+
+
+@router.get("/version")
+def version():
+    return VERSION
+
+
 @router.get("/health")
 def health():
     rn = runner()
