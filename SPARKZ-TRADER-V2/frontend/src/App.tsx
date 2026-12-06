@@ -11,7 +11,7 @@ import LivePage, { StatusWord } from "./pages/LivePage";
 import ResearchPage, { Kind } from "./pages/ResearchPage";
 import SystemPage from "./pages/SystemPage";
 import { useLive } from "./hooks/useLive";
-import { post } from "./services/api";
+import { get, post } from "./services/api";
 
 const NAV: [string, string][] = [["live", "Live"], ["chart", "Chart"], ["approvals", "Multi-market robot"], ["scalper", "Scalper (demo)"], ["trades", "Trade history"], ["assistant", "Assistant"], ["events", "Event log"],
   ["assistant-backtest", "Assistant backtest"], ["run", "Backtest"], ["stress", "Stress tests"],
@@ -43,6 +43,13 @@ function ModeBadge({ kind, accountType }: { kind?: string; accountType?: string 
   return <span className={`${base} border-accent-warn text-accent-warn`}>PAPER ACCOUNT · SIMULATION · NO ORDERS IN MT5</span>;
 }
 
+function Version() {
+  const [v, setV] = useState<{ commit?: string; folder?: string } | null>(null);
+  useEffect(() => { get("/api/system/version").then(setV).catch(() => setV(null)); }, []);
+  if (!v) return null;
+  return <div className="mb-2 text-base-muted break-all" title={v.folder}>Version {v.commit ?? "?"}<br />{v.folder}</div>;
+}
+
 export default function App() {
   const [page, setPage] = useState(() => location.hash.slice(1) || "live");
   const { data, conn, lastUpdate } = useLive();
@@ -62,6 +69,7 @@ export default function App() {
           ))}
         </nav>
         <div className="hidden md:block px-4 py-3 border-t border-base-border text-[10px]">
+          <Version />
           <a href="https://csparkz-empire.vercel.app" target="_blank" rel="noopener noreferrer" className="block font-semibold tracking-wide text-base-muted hover:text-base-text">Powered by C-SPARKZ EMPIRE</a>
         </div>
       </aside>
