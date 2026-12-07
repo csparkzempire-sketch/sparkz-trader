@@ -357,7 +357,10 @@ def scan(frames: dict[str, pd.DataFrame], tf: str, spread: float, digits: int, c
                         "p75": r(close + mv["p75"] * atr)}
 
     agree = [h for h in htf if h["state"] == name]
+    from app.assistant.setups import scan_setups
+    su = scan_setups(ctx, state, spread, digits, fit)
     return {
+        "decision": su["decision"], "setups": su["setups"],
         "symbol_timeframe": tf, "scanned_at": t_last, "candles_scanned": len(f), "price": r(close),
         "atr": r(atr), "state": name, "state_for_candles": run, "evidence": _evidence(ctx, i, state),
         "higher_timeframes": htf,

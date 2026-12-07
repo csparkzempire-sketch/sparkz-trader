@@ -31,3 +31,6 @@ frontend/tsconfig.tsbuildinfo
 .vscode/
 .idea/
 backend/data/
+
+# TypeScript build cache: rewritten by every dashboard build, never committed (it blocked git pull)
+*.tsbuildinfo
