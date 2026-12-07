@@ -7,11 +7,6 @@ import { ErrorBox, Page, PageHeader, Panel } from "../components/ui";
 import { Dict, get } from "../services/api";
 
 const TFS = ["5m", "15m", "1h", "4h", "1d"];
-const NAMES: Record<string, string> = {
-  trend_following: "Trend following", market_structure: "Market structure", support_resistance: "Support & resistance",
-  supply_demand: "Supply & demand", trendline_break: "Trendline break", sr_flip: "S/R flip", range_trading: "Range trading",
-  liquidity_sweep: "Liquidity sweep", scalping_momentum: "Scalping momentum",
-};
 const C = { up: "#5cc488", down: "#ff7068", muted: "#aa9898", line: "#4a2628", grid: "rgba(74,38,40,0.35)",
   entry: "#78bed2", warn: "#e0a64a", bg: "#120d0e", gold: "#e8c15a", level: "#9b8f8f" };
 const STATE_TONE: Record<string, string> = { BULLISH: "text-accent-up", BEARISH: "text-accent-down", CONSOLIDATING: "text-accent-warn" };
@@ -38,6 +33,7 @@ export default function ChartPage() {
   const candles = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const drawn = useRef<{ series: ISeriesApi<"Line">[]; lines: IPriceLine[] }>({ series: [], lines: [] });
   const fitted = useRef("");
+  const scanned = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     let first = true;
@@ -72,11 +68,19 @@ export default function ChartPage() {
   useEffect(() => { const t = setInterval(load, fast ? 5_000 : 30_000); return () => clearInterval(t); }, [load, fast]);
 
   const runScan = async () => {
-    setScanning(true); setError(null);
+    setScanning(true); setError(null); scanned.current = data?.last_closed;
     try { setScan(await get(`/api/chart/scan?symbol=${encodeURIComponent(symbol)}&tf=${tf}`)); }
     catch (e) { setError((e as Error).message); setScan(null); }
     finally { setScanning(false); }
   };
+
+  // a scan is kept up to date: when a new candle closes, scan again
+  const lastClosed = data?.last_closed;
+  useEffect(() => {
+    if (!scan || !lastClosed) return;
+    if (scanned.current && scanned.current !== lastClosed && !scanning) runScan();
+    scanned.current = lastClosed;
+  }, [lastClosed]);
 
   // the chart object, once
   useEffect(() => {
@@ -117,7 +121,8 @@ export default function ChartPage() {
     s.setMarkers([]);
     const d: Dict | undefined = scan?.draw;
     // keep the entry, stop, target and the drawn path on screen
-    const keep: number[] = !d ? [] : [scan?.plan?.entry, scan?.plan?.stop, scan?.plan?.target, d.path?.p25, d.path?.p75]
+    const keep: number[] = !d ? [] : [scan?.decision?.entry, scan?.decision?.stop, scan?.decision?.target,
+      scan?.decision?.trigger, d.path?.p25, d.path?.p75]
       .filter((v): v is number => typeof v === "number");
     s.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
       const r = base();
@@ -165,14 +170,15 @@ export default function ChartPage() {
       seg(ahead(p.from_time, p.from_price, p.to_time, p.p50), C.gold, LineStyle.Solid, 2);
       seg(ahead(p.from_time, p.from_price, p.to_time, p.p25), C.gold, LineStyle.Dashed);
     }
-    const plan: Dict | undefined = scan?.plan;
-    if (plan?.entry != null) {
-      hline(plan.entry, C.entry, `ENTRY ${plan.action}`, LineStyle.Solid, 2);
-      hline(plan.stop, C.down, "STOP LOSS", LineStyle.Solid, 2);
-      hline(plan.target, C.up, "TAKE PROFIT", LineStyle.Solid, 2);
-    } else if (plan?.breakout_above != null) {
-      hline(plan.breakout_above, C.warn, "range top", LineStyle.Dashed);
-      hline(plan.breakout_below, C.warn, "range bottom", LineStyle.Dashed);
+    const dec: Dict | undefined = scan?.decision;
+    if (dec?.entry != null) {
+      hline(dec.entry, C.entry, `ENTRY ${dec.action}`, LineStyle.Solid, 2);
+      hline(dec.stop, C.down, "STOP LOSS", LineStyle.Solid, 2);
+      hline(dec.target, C.up, "TAKE PROFIT", LineStyle.Solid, 2);
+    } else if (dec?.status === "WAIT") {
+      if (dec.zone) { hline(dec.zone[0], C.warn, "zone", LineStyle.Dashed); hline(dec.zone[1], C.warn, "zone", LineStyle.Dashed); }
+      else if (dec.trigger != null) hline(dec.trigger, C.warn, `${dec.action} confirms here`, LineStyle.Dashed, 2);
+      if (dec.stop != null) hline(dec.stop, C.down, "stop would go here", LineStyle.Dotted);
     }
     const markers: SeriesMarker<Time>[] = [];
     for (const w of d.swings ?? []) markers.push({ time: T(w.time), position: w.kind === "high" ? "aboveBar" : "belowBar",
@@ -186,7 +192,7 @@ export default function ChartPage() {
   const digits = data?.digits ?? 2;
   return (
     <>
-      <PageHeader title="Chart" subtitle="A clean chart. Press Scan and SPARKZ reads the whole chart: trend or range, the strategy that fits, where the entry and stop loss go, and how often that reading was right on this market's own history." />
+      <PageHeader title="Chart" subtitle="A clean chart. Press Scan and SPARKZ reads the whole chart: the direction, every strategy (supply &amp; demand, price action, support &amp; resistance, trendlines ...), whether an entry is CONFIRMED or still forming, and where the entry, stop loss and take profit go." />
       <Page>
         <div className="flex flex-wrap items-center gap-2">
           <select value={symbol} onChange={(e) => setSymbol(e.target.value)} aria-label="Market"
@@ -234,16 +240,75 @@ export default function ChartPage() {
   );
 }
 
+const DEC_STYLE: Record<string, [string, string]> = {
+  CONFIRMED: ["border-accent-up", "ENTRY CONFIRMED"], CAUTION: ["border-accent-warn", "CONFIRMED, BUT RISKY"],
+  WAIT: ["border-accent-warn", "WAIT - SETUP FORMING"], NO_TRADE: ["border-base-border", "NO TRADE"],
+};
+const STATUS_TONE: Record<string, string> = { CONFIRMED: "text-accent-up", WAITING: "text-accent-warn", NONE: "text-base-muted" };
+
+function Decision({ s, digits }: { s: Dict; digits: number }) {
+  const d: Dict = s.decision ?? {};
+  const [border, title] = DEC_STYLE[d.status] ?? DEC_STYLE.NO_TRADE;
+  const tone = d.action === "BUY" ? "text-accent-up" : d.action === "SELL" ? "text-accent-down" : "";
+  return (
+    <div className={`panel border-2 ${border} p-5`}>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="stat-label">{s.symbol} {s.timeframe} · what the market says now</span>
+        <span className="text-xs text-base-muted ml-auto">re-scans by itself when a new candle closes</span>
+      </div>
+      <p className="mt-2 text-3xl font-semibold">{title}{d.action && <> · <span className={tone}>{d.action}</span></>}</p>
+      <p className="mt-2 text-base max-w-4xl">{d.say}</p>
+      {d.entry != null && <div className="grid grid-cols-3 gap-3 mt-4 max-w-xl text-sm">
+        <div><p className="stat-label">Entry</p><p className="font-mono-nums text-xl">{num(d.entry, digits)}</p></div>
+        <div><p className="stat-label">Stop loss</p><p className="font-mono-nums text-xl text-accent-down">{num(d.stop, digits)}</p></div>
+        <div><p className="stat-label">Take profit</p><p className="font-mono-nums text-xl text-accent-up">{num(d.target, digits)}</p></div>
+      </div>}
+      {(d.agree ?? []).length > 0 && <p className="text-sm text-base-muted mt-2">Also confirming {d.action}: {d.agree.join(", ")}.</p>}
+      <p className="text-xs text-base-muted mt-3">Market: <b className={STATE_TONE[s.state] ?? ""}>{s.state}</b> · size the trade so the stop loss costs at most 0.5-1% of your account.</p>
+    </div>
+  );
+}
+
+function Setups({ s, digits }: { s: Dict; digits: number }) {
+  const rows: Dict[] = s.setups ?? [];
+  return (
+    <Panel title="Every strategy on this chart, right now">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-base-muted text-xs">
+            <th className="py-1 pr-3">Strategy</th><th className="pr-3">Now</th><th className="pr-3">What to do</th><th className="pr-3 text-right">Its record on this chart</th>
+          </tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.strategy} className="border-t border-base-border/50 align-top">
+              <td className="py-1.5 pr-3 whitespace-nowrap">{r.label}</td>
+              <td className={`pr-3 font-semibold whitespace-nowrap ${STATUS_TONE[r.status] ?? ""}`}>{r.status === "NONE" ? "—" : `${r.status} ${r.action}`}</td>
+              <td className="pr-3">
+                {r.status === "CONFIRMED" && <>entry {num(r.entry, digits)} · stop {num(r.stop, digits)} · target {num(r.target, digits)} ({r.candles_ago === 0 ? "last candle" : `${r.candles_ago} candles ago`})
+                  {!r.with_trend && <span className="text-accent-warn"> · does not suit the market's state</span>}</>}
+                {r.status === "WAITING" && <>wait for {r.wait_for}{!r.with_trend && <span className="text-accent-warn"> · does not suit the market's state</span>}</>}
+                {r.status === "NONE" && <span className="text-base-muted">{r.missed ?? "nothing near"}</span>}
+              </td>
+              <td className={`text-right whitespace-nowrap font-mono-nums ${r.record_word === "made money" ? "text-accent-up" : r.record_word === "lost money" ? "text-accent-down" : "text-base-muted"}`}>
+                {r.record?.samples ? `${r.record_word} · ${r.record.avg_r_net >= 0 ? "+" : ""}${r.record.avg_r_net}R × ${r.record.samples}` : "untested"}
+              </td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <p className="text-xs text-base-muted mt-2">CONFIRMED = the strategy's entry candle has closed and the trade is still on. WAITING = price is near the setup; the confirming candle has not closed yet.
+        Record = the same rule on this chart's past candles, R per trade after the spread (1R = the risk to the stop).</p>
+    </Panel>
+  );
+}
+
 function ScanResult({ s, digits }: { s: Dict; digits: number }) {
   const tr: Dict = s.track_record ?? {};
-  const p: Dict | null = s.plan ?? null;
-  const st: Dict = s.strategy ?? {};
-  const a: Dict | null = s.assistant ?? null;
-  const rec: Dict = p?.record ?? {};
   const when = new Date((s.scanned_at as number) * 1000).toLocaleString();
   return (
+    <div className="grid gap-5">
+    <Decision s={s} digits={digits} />
+    <Setups s={s} digits={digits} />
     <div className="grid gap-5 lg:grid-cols-2">
-      <Panel title="1 · What the market is doing" right={<span className="text-xs text-base-muted">{s.symbol} {s.timeframe} · {s.candles_scanned} candles · last closed {when}</span>}>
+      <Panel title="The market's direction" right={<span className="text-xs text-base-muted">{s.symbol} {s.timeframe} · {s.candles_scanned} candles · last closed {when}</span>}>
         <p className={`text-3xl font-semibold ${STATE_TONE[s.state] ?? ""}`}>{s.state}</p>
         <p className="text-sm text-base-muted mt-1">for the last {s.state_for_candles} candle{s.state_for_candles === 1 ? "" : "s"} · higher timeframes agreeing: {s.timeframe === "1d" ? "1d is the highest timeframe" : s.higher_timeframes_agree}
           {(s.higher_timeframes ?? []).length > 0 && <> ({(s.higher_timeframes as Dict[]).map((h) => `${h.timeframe} ${h.state.toLowerCase()}`).join(", ")})</>}</p>
@@ -260,46 +325,12 @@ function ScanResult({ s, digits }: { s: Dict; digits: number }) {
         </div>
       </Panel>
 
-      <Panel title="2 · Your entry and stop loss">
-        {p && p.action !== "WAIT" ? <>
-          <p className={`text-2xl font-semibold ${p.action === "BUY" ? "text-accent-up" : "text-accent-down"}`}>{p.action} <span className="text-sm text-base-muted font-normal">({p.order} order)</span></p>
-          <div className="grid grid-cols-3 gap-3 mt-3 text-sm">
-            <div><p className="stat-label">Entry</p><p className="font-mono-nums text-lg">{num(p.entry, digits)}</p></div>
-            <div><p className="stat-label">Stop loss</p><p className="font-mono-nums text-lg text-accent-down">{num(p.stop, digits)}</p></div>
-            <div><p className="stat-label">Take profit</p><p className="font-mono-nums text-lg text-accent-up">{num(p.target, digits)}</p></div>
-          </div>
-          <p className="text-xs text-base-muted mt-1">risk {num(p.risk_distance, digits)} ({p.risk_atr} ATR) · reward : risk {p.risk_reward}</p>
-        </> : <p className="text-2xl font-semibold text-accent-warn">WAIT — no trade now</p>}
-        <p className="stat-label mt-4">How it was worked out</p>
-        <ul className="mt-1 text-sm list-disc pl-5 space-y-0.5">{(p?.how ?? []).map((h: string) => <li key={h}>{h}</li>)}</ul>
-        <div className="mt-4 border-t border-base-border pt-3 text-sm">
-          <p className="stat-label">The same plan on this chart's past {s.state.toLowerCase()} candles</p>
-          {rec.samples ? <p className="mt-1 font-mono-nums">{rec.samples} trades · target first {rec.hit_rate_pct}% · {rec.avg_r_net >= 0 ? "+" : ""}{rec.avg_r_net}R per trade after the spread</p>
-            : <p className="mt-1 text-base-muted">no past trades to replay</p>}
-          <p className={`mt-1 font-semibold ${p?.tested_ok ? "text-accent-up" : p?.tested_ok === false ? "text-accent-down" : "text-accent-warn"}`}>{p?.verdict}</p>
-        </div>
-      </Panel>
-
-      <Panel title="3 · The strategy that fits">
-        <p className="text-sm">For a <b>{s.state.toLowerCase()}</b> market: {st.for_this_state}.</p>
-        {st.best_fit && <p className="text-sm mt-2">Best-fitting strategy on this chart right now: <b>{NAMES[st.best_fit] ?? st.best_fit}</b>{st.best_fit_pct != null ? ` (${st.best_fit_pct}% fit)` : ""}.</p>}
-        {(st.ranking ?? []).length > 0 && <table className="mt-3 text-sm w-full"><tbody>
-          {(st.ranking as Dict[]).map((r) => <tr key={r.strategy} className="border-t border-base-border/50">
-            <td className="py-1">{NAMES[r.strategy] ?? r.strategy}</td><td className="py-1 text-right font-mono-nums">{r.fit_pct}%</td></tr>)}
-        </tbody></table>}
-        {a && <div className="mt-4 border-t border-base-border pt-3 text-sm">
-          <p className="stat-label">Second opinion: the assistant (all its strategies, every timeframe)</p>
-          <p className="mt-1">{a.action}{a.confidence_pct != null ? ` · ${a.confidence_pct}% agreement` : ""}{a.strategy ? ` · ${NAMES[a.strategy] ?? a.strategy} on ${a.timeframe}` : ""}
-            {a.entry != null ? ` · entry ${num(a.entry, digits)} · stop ${num(a.stop, digits)} · target ${num(a.target, digits)}` : ""}</p>
-          {a.history?.samples ? <p className="text-xs text-base-muted mt-1">that setup's past record: {a.history.samples} trades, target first {a.history.hit_rate_pct}%, {a.history.avg_r_net}R per trade</p> : null}
-        </div>}
-      </Panel>
-
-      <Panel title="4 · Read this before you trade">
+      <Panel title="Read this before you trade">
         <ul className="text-sm list-disc pl-5 space-y-1">{(s.notes ?? []).map((n: string) => <li key={n}>{n}</li>)}</ul>
         <p className="text-xs text-base-muted mt-3">On the chart: dotted grey = support / resistance (×touches) · green / red dashed = demand / supply zones ·
           solid green / red = trendlines · orange = the range · HH / HL / LH / LL = swing points · arrows = BOS / CHoCH · blue / red / green = entry / stop / target.</p>
       </Panel>
+    </div>
     </div>
   );
 }

@@ -140,7 +140,17 @@ def scan_chart(symbol: str = Query("XAUUSD", max_length=20), tf: str = Query("1h
     base = _analysed(symbol, tf, 300, frames, display, spread, digits, feed)
     if base.get("error"):
         raise HTTPException(409, base["error"])
-    out = scan(frames, tf, spread, digits, base)
+    last = tuple(str(df["timestamp"].iloc[-1]) if len(df) else "" for df in frames.values())
+    key = ("scan", symbol, tf, feed, last)
+    with _lock:
+        hit = _cache.get(("scan", symbol, tf, feed))
+    if hit and hit[0] == key:                                    # same closed candles: same answer
+        out = dict(hit[1])
+    else:
+        out = scan(frames, tf, spread, digits, base)
+        with _lock:
+            _cache[("scan", symbol, tf, feed)] = (key, out)
+        out = dict(out)
     if out.get("error"):
         raise HTTPException(409, out["error"])
     out.update({"symbol": symbol, "timeframe": tf, "feed": feed, "name": NAMES.get(symbol),

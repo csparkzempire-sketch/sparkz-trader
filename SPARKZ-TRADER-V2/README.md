@@ -190,13 +190,27 @@ The dashboard's **Chart** page shows live candles only (5m, 15m, 1h, 4h, 1d). No
 **Scan this chart** (`GET /api/chart/scan?symbol=...&tf=...`, `backend/app/assistant/scan.py`). The scan reads the
 whole chart and shows:
 
+0. **What the market says now** (top of the page), from every strategy at once
+   (`backend/app/assistant/setups.py`): supply & demand, price action (BOS / CHoCH), support & resistance, S/R flip,
+   trendline break, liquidity sweep, trend following and range. Each one is:
+   - **CONFIRMED BUY / SELL:** its entry candle has closed on one of the last 3 candles, the trade has not reached
+     its stop or target, and price has not run more than half the risk past the entry. You get the entry, stop loss
+     and take profit. Supply & demand needs the candle in the zone to close in the zone's direction.
+   - **WAITING:** price is near the setup (a fresh zone, a level touched 2+ times, the swing whose break is a BOS /
+     CHoCH, a trendline), and the scan names the candle that would confirm it.
+   - **—:** nothing near.
+   Each strategy's record on this chart (the same rule replayed on past candles, after the spread) is next to it.
+   The overall answer is ENTRY CONFIRMED only for a confirmed setup that suits the market's state (with the trend; in
+   a range, not a trend setup), has not lost money on this chart, and is not contradicted by another confirmed
+   setup; otherwise WAIT (a setup forming), CONFIRMED BUT RISKY, or NO TRADE. The scan re-runs by itself when a new
+   candle closes.
 1. **What the market is doing:** BULLISH, BEARISH or CONSOLIDATING, from the swing structure (last BOS / CHoCH),
    EMA20 vs EMA50, the close vs EMA50 and ADX, with the evidence and the higher timeframes' reading.
    **Was it right before?** The same rule applied to every past candle of this chart (only the candles known at the
    time): how often price then moved 1 ATR in that direction before 1 ATR against it within 10 candles (for a range:
    still inside it), next to the same figure for any candle. Gold lines drawn ahead of the last candle show where
    price actually went 10 candles after those past readings (typical, and 1 in 4 further / less far).
-2. **Your entry and stop loss:** in a trend, entry at the close, stop beyond the last confirmed swing (0.2 ATR of
+2. **The trend plan** (in the JSON as `plan`; the page shows the setups above instead): in a trend, entry at the close, stop beyond the last confirmed swing (0.2 ATR of
    room), take profit 2x the risk, capped at the next support / resistance level. The same plan replayed on this
    chart's past candles of the same state gives its record after the spread and a verdict. In a range: WAIT, with
    the range edges whose break starts a new trend (fading the range edges lost money on gold, BTC, ETH and EURUSD at

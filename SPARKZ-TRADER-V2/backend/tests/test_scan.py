@@ -68,3 +68,35 @@ def test_scan_reads_higher_timeframes_and_needs_history():
     assert out["plan"]["verdict"]
     short = {"1h": frames["1h"].tail(100)}
     assert "error" in scan(short, "1h", 0.3, 2, {})
+
+
+def test_setups_say_confirmed_waiting_or_none_with_a_valid_plan():
+    df = _trend(drift=0.8)
+    out = scan({"1h": df}, "1h", 0.3, 2, analyse_chart({"1h": df}, "1h", 0.3))
+    rows = {r["strategy"]: r for r in out["setups"]}
+    assert {"supply_demand", "market_structure", "support_resistance", "trend_following"} <= set(rows)
+    for r in rows.values():
+        assert r["status"] in ("CONFIRMED", "WAITING", "NONE")
+        if r["status"] == "CONFIRMED":
+            d = 1 if r["action"] == "BUY" else -1
+            assert (r["entry"] - r["stop"]) * d > 0 and (r["target"] - r["entry"]) * d > 0 and r["candles_ago"] <= 2
+        if r["status"] == "WAITING":
+            assert r["wait_for"] and r["action"] in ("BUY", "SELL")
+    dec = out["decision"]
+    assert dec["status"] in ("CONFIRMED", "CAUTION", "WAIT", "NO_TRADE") and dec["say"]
+    if dec["status"] == "CONFIRMED":                       # a confirmed answer goes with the market's direction
+        assert dec["action"] == {"BULLISH": "BUY", "BEARISH": "SELL"}.get(out["state"], dec["action"])
+
+
+def test_supply_demand_needs_a_closing_candle_in_the_zone_direction():
+    from app.assistant.setups import _confirmed_sig
+    from app.assistant.detectors import supply_demand
+    df = _trend(drift=0.3, seed=5)
+    ctx = build(df, "1h")
+    for k in range(250, len(df)):
+        raw = supply_demand(ctx, k, 0.3)
+        conf = _confirmed_sig(ctx, "supply_demand", k, 0.3)
+        if raw is None:
+            assert conf is None
+        elif conf is not None:
+            assert (ctx.f["close"].iat[k] - ctx.f["open"].iat[k]) * conf.direction > 0
