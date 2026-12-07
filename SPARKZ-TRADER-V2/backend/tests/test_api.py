@@ -155,3 +155,13 @@ def test_dashboard_page_is_never_cached(client):
     r = client.get("/approvals")
     assert r.status_code == 200 and "no-store" in r.headers.get("cache-control", "")
     assert "no-store" in client.get("/").headers.get("cache-control", "")
+
+
+def test_positions_endpoint_and_direction_setting(client):
+    d = client.get("/api/positions").json()
+    assert d["positions"] == [] and d["guard"]["direction"] in ("auto", "buy_only", "sell_only")
+    assert client.post("/api/positions/123/close").status_code == 409            # nothing open: nothing to close
+    r = client.post("/api/settings", json={"changes": {"TRADE_DIRECTION": "sell_only"}})
+    assert r.status_code == 200 and client.get("/api/positions").json()["guard"]["direction"] == "sell_only"
+    client.post("/api/settings/reset/TRADE_DIRECTION")
+    assert client.get("/api/positions").json()["guard"]["direction"] == "auto"

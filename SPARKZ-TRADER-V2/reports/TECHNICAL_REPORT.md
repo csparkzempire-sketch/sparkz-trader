@@ -1177,3 +1177,28 @@ The map (`app/assistant/pa_map.py`) gave each of its two scenarios a percentage:
 - worse fills;
 - the fact that 2018–2026 was a strong period for BTC and ETH.
 
+
+## 29. Split exits ("position stacking") on the daily robots (`app/research/scale_out.py`)
+
+**Question:** does closing a trade in parts (1/3 at 1R, 1/3 at 2R, 1/3 trailing) beat the single 2R exit? Splitting
+one position into several smaller ones changes nothing by itself (10 × 0.02 lot = one 0.20 lot); only managing the
+parts differently can.
+
+**Method:** the same 925 entries (gold 2008–2026, BTC 2018–2026, ETH 2018–2026: the portfolio study's trades)
+replayed on Dukascopy 1h candles with each exit plan. Stop first when a candle touches both; a gap through the stop
+fills at the open; the trail moves only at candle closes; 480-hour time limit; each trade keeps its study cost (the
+spread is paid once per lot, so splitting does not change it). The single-exit replay reproduces the study's trade
+result within 0.05R for 88–95 % of trades.
+
+| plan | gold R | BTC R | ETH R | all R | per trade | win % | max DD (R) |
+|---|---|---|---|---|---|---|---|
+| single exit at 2R (live today) | **65.9** | **58.7** | **55.5** | **180.2** | **0.195** | 47.6 | 10.3 |
+| 1/3 at 1R, 1/3 at 2R, 1/3 trailing 1R | 54.4 | 43.4 | 54.6 | 152.3 | 0.165 | 52.0 | 10.5 |
+| 1/3 at 1R, 2R, 3R | 55.8 | 51.2 | 55.3 | 162.3 | 0.175 | 48.3 | 10.3 |
+| 1/2 at 1R, 1/2 at 2R | 42.5 | 37.5 | 46.4 | 126.4 | 0.137 | 51.2 | 11.5 |
+
+**Reading:**
+- Every split plan earned **less** (−10 % to −30 % of the total R). Taking part of the profit at 1R wins more often
+  but gives up the trades that run to 2R, and those pay for the losses.
+- Drawdowns and losing streaks did not get smaller.
+- **Decision:** the live robots keep the single exit. Split exits were not built into them.

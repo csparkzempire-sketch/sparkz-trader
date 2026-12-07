@@ -38,6 +38,14 @@ SPEC = [
     Item("LOSS_STREAK_PAUSE_HOURS", "Gold robot", "Pause length after a losing streak (hours)", "float", 0, 720),
     Item("TOTAL_RISK_PERCENT", "All robots", "Total risk limit (% of equity, 0 = off)", "float", 0, 100,
          help="The most all open trades together may lose at their stop losses."),
+    Item("TRADE_DIRECTION", "All robots", "Trade direction", "choice", choices=("auto", "buy_only", "sell_only"),
+         help="auto: each robot follows its analysis. buy_only / sell_only: no robot opens the other side. "
+              "Open trades are never closed or reversed by this."),
+    Item("MARGIN_MIN_LEVEL", "All robots", "Margin guard: no new trade below this margin level (%, 0 = off)", "float",
+         0, 100000, help="Margin level = equity / used margin. The trade is refused if the level would fall below this."),
+    Item("MARGIN_ALERT_LEVEL", "All robots", "Margin guard: close the newest trade below (%, 0 = off)", "float",
+         0, 100000, help="Below this, Telegram is told and the newest SPARKZ position is closed (one a minute) "
+                         "until the level is back above it. Brokers force-close far lower (Exness: stop out 0 %)."),
     Item("SCALP_MODE", "Scalper (demo)", "Mode", "choice", choices=("press", "ladder")),
     Item("SCALP_MARKETS", "Scalper (demo)", "Markets (all, or e.g. XAUUSD,EURUSD,BTCUSD)", "markets"),
     Item("SCALP_MAX_MARKETS", "Scalper (demo)", "Runs open at the same time", "int", 1, 20),
@@ -60,6 +68,7 @@ SCALP_FIELDS = {"SCALP_MODE": "mode", "SCALP_MARKETS": "markets", "SCALP_MAX_MAR
                 "SCALP_PRESS_TP": "press_tp", "SCALP_PRESS_SL": "press_sl", "SCALP_PRESS_TP_ATR": "press_tp_atr",
                 "SCALP_PRESS_SL_ATR": "press_sl_atr", "SCALP_LOT_CAP": "lot_cap", "SCALP_MAX_MINUTES": "max_minutes",
                 "SCALP_SECONDS_WINDOW": "seconds_window"}
+GUARD_FIELDS = {"TRADE_DIRECTION": "direction", "MARGIN_MIN_LEVEL": "min_level", "MARGIN_ALERT_LEVEL": "alert_level"}
 APPROVAL_FIELDS = {"APPROVAL_RISK_PERCENT": "risk_percent", "APPROVAL_RISK": "risk", "APPROVAL_MAX_OPEN": "max_open"}
 
 
@@ -81,7 +90,7 @@ def parse(item: Item, raw) -> object:
             raise SettingsError(f"{item.label}: between {item.lo:g} and {item.hi:g}")
         return v
     if item.kind == "choice":
-        v = str(raw).strip().lower()
+        v = str(raw).strip().lower().replace("-", "_").replace(" ", "_")
         if v not in item.choices:
             raise SettingsError(f"{item.label}: one of {', '.join(item.choices)}")
         return v
@@ -126,6 +135,9 @@ class SettingsStore:
         for k, f in RISK_FIELDS.items():
             out[k] = getattr(r, f) if r is not None else None
         out["TOTAL_RISK_PERCENT"] = S.portfolio.percent if S.portfolio is not None else None
+        g = getattr(S, "guard", None)
+        for k, f in GUARD_FIELDS.items():
+            out[k] = getattr(g, f) if g is not None else None
         sc = S.scalper.cfg if S.scalper is not None else None
         for k, f in SCALP_FIELDS.items():
             out[k] = getattr(sc, f) if sc is not None else None
@@ -174,6 +186,11 @@ class SettingsStore:
                 S.runner.robot.s.risk = new_risk
         if "TOTAL_RISK_PERCENT" in vals and S.portfolio is not None:
             S.portfolio.percent = float(vals["TOTAL_RISK_PERCENT"])
+        g = getattr(S, "guard", None)
+        if g is not None:
+            for k, f in GUARD_FIELDS.items():
+                if k in vals:
+                    setattr(g, f, vals[k])
         if new_scalp is not None:
             S.scalper.cfg = new_scalp
             for r in S.scalper.robots.values():
@@ -228,6 +245,9 @@ class SettingsStore:
             return getattr(s.risk, RISK_FIELDS[key])
         if key == "TOTAL_RISK_PERCENT":
             return total_risk_percent(self.env)
+        if key in GUARD_FIELDS:
+            from app.risk.guard import TradeGuard
+            return getattr(TradeGuard.from_env(None, self.env), GUARD_FIELDS[key])
         if key in SCALP_FIELDS:
             return getattr(ScalpConfig.from_env(self.env), SCALP_FIELDS[key])
         if key in APPROVAL_FIELDS:

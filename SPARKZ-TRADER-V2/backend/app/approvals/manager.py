@@ -121,6 +121,7 @@ class ApprovalManager:
         self._thread: threading.Thread | None = None
         self.portfolio = None                     # app.risk.portfolio.PortfolioRisk: the total risk limit
         self.news = None                          # app.market.news.NewsFilter
+        self.guard = None                         # app.risk.guard.TradeGuard: BUY/SELL-only mode, margin level
         self.paused = False                       # app.control.TradingPause: no new proposal or trade while paused
         self._load()
 
@@ -241,6 +242,8 @@ class ApprovalManager:
         if rep.get("action") not in ("BUY", "SELL") or not plan:
             return None
         side = rep["action"]
+        if self.guard is not None and self.guard.direction_problem(side, sym):
+            return None                                   # BUY-only / SELL-only mode: not proposed
         entry, stop, target = float(plan["entry"]), float(plan["stop"]), float(plan["target"])
         risk = abs(entry - stop)
         if risk <= 0 or (target - entry) * (1 if side == "BUY" else -1) <= 0:
@@ -324,6 +327,10 @@ class ApprovalManager:
                 raise ApprovalError(f"{busy} approved trades are already open (limit {self.cfg.max_open}, APPROVAL_MAX_OPEN)")
             if self.news is not None:
                 why = self.news.check(p["symbol"])
+                if why:
+                    raise ApprovalError(why)
+            if self.guard is not None:
+                why = self.guard.check(p["side"], p["symbol"])
                 if why:
                     raise ApprovalError(why)
             if self.portfolio is not None:

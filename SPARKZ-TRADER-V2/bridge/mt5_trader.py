@@ -156,7 +156,7 @@ class Trader:
                               for p in self._positions()],
                 "approved_positions": self._approved_payload(),
                 "scalp_positions": self._scalp_payload(), "scalp_closed": self._scalp_closed(),
-                "features": ["approvals", "scalper"]}    # OPEN_PLAN / CLOSE_TICKET, SCALP_OPEN / SCALP_CLOSE
+                "features": ["approvals", "scalper", "close_any"]}    # OPEN_PLAN / CLOSE_TICKET, SCALP_OPEN / SCALP_CLOSE
 
     def _approved_payload(self) -> list[dict]:
         out = []
@@ -485,7 +485,11 @@ class Trader:
                 "tickets": [int(res.order)], "risk_at_stop": self.last_risk, "message": f"opened {lots:g} lots"}
 
     def close_ticket(self, o: dict, now: str) -> dict:
-        pos = [p for p in (self.mt5.positions_get(ticket=int(o["ticket"])) or ()) if p.magic == MAGIC_APPROVED]
+        """Close one position. Approved trades by default; with "any": true any SPARKZ position (the gold robot,
+        approved trades, the scalper) - "close one position" on the phone and the margin guard. Never a position
+        SPARKZ did not open."""
+        magics = (MAGIC, MAGIC_APPROVED, MAGIC_SCALP) if o.get("any") else (MAGIC_APPROVED,)
+        pos = [p for p in (self.mt5.positions_get(ticket=int(o["ticket"])) or ()) if p.magic in magics]
         if not pos:
             return {"id": o["id"], "status": "FILLED", "price": None, "volume": 0.0, "time": now,
                     "message": "the position was already closed in MT5"}
@@ -497,7 +501,7 @@ class Trader:
         req = {"action": self._c("TRADE_ACTION_DEAL", 1), "symbol": p.symbol, "volume": float(p.volume),
                "type": self._c("ORDER_TYPE_SELL", 1) if buy else self._c("ORDER_TYPE_BUY", 0),
                "price": tick.bid if buy else tick.ask, "position": int(p.ticket), "deviation": self.deviation,
-               "magic": MAGIC_APPROVED, "comment": "SPARKZ-A close", "type_time": self._c("ORDER_TIME_GTC", 0),
+               "magic": int(p.magic), "comment": "SPARKZ close", "type_time": self._c("ORDER_TIME_GTC", 0),
                "type_filling": self._filling(p.symbol)}
         res = self.mt5.order_send(req)
         if res is None or res.retcode not in DONE:

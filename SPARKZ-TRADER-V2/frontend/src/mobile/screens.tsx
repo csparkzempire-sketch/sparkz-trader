@@ -113,6 +113,7 @@ export function BotScreen({ s, reload, say }: Ctx) {
         </div>
         {st !== "EMERGENCY STOP" && <button className="btn red" style={{ marginTop: 10 }} disabled={busy} onClick={() => setAsk(A.emergency)}>{Icon.alert}Emergency stop</button>}
       </section>
+      <DirectionCard say={say} />
       <section className="card">
         <h3>What the AI decided</h3>
         {(s?.decisions ?? []).map((d: Dict, i: number) => (
@@ -166,10 +167,17 @@ export function BotScreen({ s, reload, say }: Ctx) {
 }
 
 // ------------------------------------------------------------------ Trade (MT5 style)
-export function TradeScreen({ s }: Ctx) {
+export function TradeScreen({ s, reload, say }: Ctx) {
   const a: Dict = s?.account ?? {};
   const pos: Dict[] = s?.positions ?? [];
   const [open, setOpen] = useState<number | null>(null);
+  const [closing, setClosing] = useState<Dict | null>(null);
+  const [busy, setBusy] = useState(false);
+  const closeOne = async (p: Dict) => {
+    setBusy(true); buzz(20);
+    try { const r = await post(`/api/positions/${p.ticket}/close`); say(r.message ?? "Close sent to MT5."); reload(); }
+    catch (e) { say((e as Error).message); } finally { setBusy(false); setClosing(null); }
+  };
   const floating = isNum(a.floating) ? a.floating : pos.reduce((t, p) => t + (isNum(p.profit) ? p.profit : 0), 0);
   return (
     <>
@@ -195,14 +203,61 @@ export function TradeScreen({ s }: Ctx) {
                 <div className="more num">
                   <span>S/L {px(p.sl || null)}</span><span>T/P {px(p.tp || null)}</span>
                   <span>Ticket {p.ticket ?? "—"}</span><span>{p.comment ?? ""}</span>
+                  {p.ticket != null && <button className="btn dark" style={{ gridColumn: "1 / -1", marginTop: 8 }}
+                    onClick={(e) => { e.stopPropagation(); setClosing(p); }}>Close this position</button>}
                 </div>
               )}
             </div>
           );
         })}
       </section>
-      <p className="muted" style={{ fontSize: 12, textAlign: "center" }}>From MT5 every few seconds. Stop loss and take profit live in MT5 itself.</p>
+      <p className="muted" style={{ fontSize: 12, textAlign: "center" }}>From MT5 every few seconds. Stop loss and take profit live in MT5 itself. Tap a position to close it alone.</p>
+      {closing && (
+        <Sheet onClose={() => setClosing(null)}>
+          <h2>Close this position?</h2>
+          <p>{String(closing.side).toUpperCase()} {money(closing.volume)} {closing.symbol} · ticket {closing.ticket} · now {signed(closing.profit)} {a.currency ?? ""}.
+            Closed at the market price. The other trades stay open.</p>
+          <div className="btns">
+            <button className="btn ghost" onClick={() => setClosing(null)}>Cancel</button>
+            <button className="btn red" disabled={busy} onClick={() => closeOne(closing)}>Close it</button>
+          </div>
+        </Sheet>
+      )}
     </>
+  );
+}
+
+const DIRS: [string, string][] = [["auto", "AUTO"], ["buy_only", "BUY only"], ["sell_only", "SELL only"]];
+
+function DirectionCard({ say }: { say: (m: string) => void }) {
+  const [g, setG] = useState<Dict | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => get("/api/positions").then((d) => setG(d.guard)).catch(() => setG(null));
+  useEffect(() => { load(); const t = setInterval(load, 15_000); return () => clearInterval(t); }, []);
+  if (!g) return null;
+  const set = async (d: string) => {
+    if (d === g.direction) return;
+    setBusy(true); buzz(15);
+    try { await post("/api/settings", { changes: { TRADE_DIRECTION: d } }); say(`Trade direction: ${DIRS.find((x) => x[0] === d)?.[1]}. Open trades are not changed.`); load(); }
+    catch (e) { say((e as Error).message); } finally { setBusy(false); }
+  };
+  const lv = g.margin_level;
+  const low = isNum(lv) && g.min_level && lv < g.min_level;
+  return (
+    <section className="card">
+      <h3>Trade direction</h3>
+      <div className="chips" role="group" aria-label="Trade direction">
+        {DIRS.map(([k, n]) => <button key={k} disabled={busy} className={g.direction === k ? "on" : ""} onClick={() => set(k)}>{n}</button>)}
+      </div>
+      <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>
+        {g.direction === "auto" ? "Every robot follows its own analysis (BUY in an uptrend, SELL in a downtrend)."
+          : g.direction === "buy_only" ? "No robot opens a SELL. BUY trades only when the analysis agrees."
+          : "No robot opens a BUY. SELL trades only when the analysis agrees."}
+      </p>
+      <div className="row" style={{ marginTop: 10 }}><span className="k">Margin level</span>
+        <span className={`v num ${low ? "down" : ""}`}>{isNum(lv) ? `${money(lv, 0)} %` : "no trade open"}</span></div>
+      <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>Margin guard: no new trade below {money(g.min_level, 0)} %; below {money(g.alert_level, 0)} % the newest SPARKZ trade is closed and you are told.</p>
+    </section>
   );
 }
 

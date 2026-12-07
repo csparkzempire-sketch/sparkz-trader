@@ -138,6 +138,7 @@ class ScalpRobot:
         self.running = False
         self.paused = False                       # app.control.TradingPause
         self.news = None
+        self.guard = None                    # app.risk.guard.TradeGuard: BUY/SELL-only mode, margin level
         self.lot = self.cfg.lot_start
         self.cycle: dict | None = None
         self.history: list[dict] = []
@@ -363,6 +364,11 @@ class ScalpRobot:
             self._finish(self._run_profit(), "no fresh price to continue")
             return
         d = c["d"]
+        if self.guard is not None:
+            why = self.guard.check(c["side"], self.cfg.symbol)
+            if why:
+                self._finish(self._run_profit(), f"run ended: {why}")
+                return
         price = q["ask"] if d == 1 else q["bid"]
         last = c["legs"][-1]["volume"] or c["start_lot"]
         vol = round(min(last * (2 if self.cfg.win_double else 1), self.cfg.lot_cap), 2)
@@ -478,6 +484,11 @@ class ScalpRobot:
         if not sig["side"]:
             self._say(f"{self.cfg.symbol}: {sig['reason']}")
             return False
+        if self.guard is not None:
+            why = self.guard.check("BUY" if sig["side"] == 1 else "SELL", self.cfg.symbol)
+            if why:
+                self._say(f"{self.cfg.symbol}: waiting ({why})")
+                return False
         try:
             self._open_cycle(sig["side"], q, sig)
         except ValueError as e:
@@ -640,7 +651,7 @@ class ScalpManager:
         self.lock = threading.RLock()
         self.robots: dict[str, ScalpRobot] = {}
         self.index: dict[str, int] = {}
-        self._paused, self._news = False, None
+        self._paused, self._news, self._guard = False, None, None
         self.running = False
         self._stop, self._thread = False, None
         self._load()
@@ -696,7 +707,7 @@ class ScalpManager:
                        order_base=ORDER_BASE + i * MARKET_BLOCK, tag="SPARKZ-S" if i == 0 else f"SPARKZ-S{sym[:7]}-",
                        owner="scalper" if i == 0 else f"scalper:{sym}")
         r.can_start = self._room
-        r.paused, r.news = self._paused, self._news
+        r.paused, r.news, r.guard = self._paused, self._news, self._guard
         self.robots[sym] = r
         return r
 
@@ -723,6 +734,16 @@ class ScalpManager:
         self._news = v
         for r in self.robots.values():
             r.news = v
+
+    @property
+    def guard(self):
+        return self._guard
+
+    @guard.setter
+    def guard(self, v) -> None:
+        self._guard = v
+        for r in self.robots.values():
+            r.guard = v
 
     @property
     def notify(self):
