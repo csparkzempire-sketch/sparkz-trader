@@ -1,0 +1,221 @@
+{
+  "plans": {
+    "single": {
+      "legs": [
+        [
+          1.0,
+          2.0
+        ]
+      ],
+      "trail_r": null,
+      "break_even": false
+    },
+    "thirds_trail": {
+      "legs": [
+        [
+          0.3333333333333333,
+          1.0
+        ],
+        [
+          0.3333333333333333,
+          2.0
+        ],
+        [
+          0.3333333333333333,
+          null
+        ]
+      ],
+      "trail_r": 1.0,
+      "break_even": false
+    },
+    "halves": {
+      "legs": [
+        [
+          0.5,
+          1.0
+        ],
+        [
+          0.5,
+          2.0
+        ]
+      ],
+      "trail_r": null,
+      "break_even": false
+    },
+    "thirds_3r": {
+      "legs": [
+        [
+          0.3333333333333333,
+          1.0
+        ],
+        [
+          0.3333333333333333,
+          2.0
+        ],
+        [
+          0.3333333333333333,
+          3.0
+        ]
+      ],
+      "trail_r": null,
+      "break_even": false
+    }
+  },
+  "markets": {
+    "XAUUSD": {
+      "replay_matches_study_pct": 94.7,
+      "single": {
+        "trades": 487,
+        "total_r": 65.9,
+        "avg_r": 0.135,
+        "win_pct": 46.0,
+        "max_drawdown_r": 10.3,
+        "worst_losing_streak": 7,
+        "t_stat": 2.47
+      },
+      "thirds_trail": {
+        "trades": 487,
+        "total_r": 54.4,
+        "avg_r": 0.112,
+        "win_pct": 50.3,
+        "max_drawdown_r": 10.5,
+        "worst_losing_streak": 7,
+        "t_stat": 2.3
+      },
+      "halves": {
+        "trades": 487,
+        "total_r": 42.5,
+        "avg_r": 0.087,
+        "win_pct": 49.7,
+        "max_drawdown_r": 11.5,
+        "worst_losing_streak": 7,
+        "t_stat": 1.9
+      },
+      "thirds_3r": {
+        "trades": 487,
+        "total_r": 55.8,
+        "avg_r": 0.115,
+        "win_pct": 46.4,
+        "max_drawdown_r": 10.3,
+        "worst_losing_streak": 7,
+        "t_stat": 2.29
+      }
+    },
+    "BTCUSD": {
+      "replay_matches_study_pct": 92.7,
+      "single": {
+        "trades": 232,
+        "total_r": 58.7,
+        "avg_r": 0.253,
+        "win_pct": 48.3,
+        "max_drawdown_r": 8.8,
+        "worst_losing_streak": 8,
+        "t_stat": 3.07
+      },
+      "thirds_trail": {
+        "trades": 232,
+        "total_r": 43.4,
+        "avg_r": 0.187,
+        "win_pct": 52.2,
+        "max_drawdown_r": 8.8,
+        "worst_losing_streak": 8,
+        "t_stat": 2.51
+      },
+      "halves": {
+        "trades": 232,
+        "total_r": 37.5,
+        "avg_r": 0.162,
+        "win_pct": 51.3,
+        "max_drawdown_r": 9.2,
+        "worst_losing_streak": 8,
+        "t_stat": 2.36
+      },
+      "thirds_3r": {
+        "trades": 232,
+        "total_r": 51.2,
+        "avg_r": 0.221,
+        "win_pct": 49.6,
+        "max_drawdown_r": 9.4,
+        "worst_losing_streak": 8,
+        "t_stat": 2.88
+      }
+    },
+    "ETHUSD": {
+      "replay_matches_study_pct": 87.9,
+      "single": {
+        "trades": 206,
+        "total_r": 55.5,
+        "avg_r": 0.27,
+        "win_pct": 50.5,
+        "max_drawdown_r": 5.3,
+        "worst_losing_streak": 5,
+        "t_stat": 3.18
+      },
+      "thirds_trail": {
+        "trades": 206,
+        "total_r": 54.6,
+        "avg_r": 0.265,
+        "win_pct": 55.8,
+        "max_drawdown_r": 4.7,
+        "worst_losing_streak": 5,
+        "t_stat": 3.46
+      },
+      "halves": {
+        "trades": 206,
+        "total_r": 46.4,
+        "avg_r": 0.225,
+        "win_pct": 54.9,
+        "max_drawdown_r": 4.9,
+        "worst_losing_streak": 5,
+        "t_stat": 3.19
+      },
+      "thirds_3r": {
+        "trades": 206,
+        "total_r": 55.3,
+        "avg_r": 0.268,
+        "win_pct": 51.5,
+        "max_drawdown_r": 4.8,
+        "worst_losing_streak": 5,
+        "t_stat": 3.41
+      }
+    }
+  },
+  "all_three": {
+    "single": {
+      "trades": 925,
+      "total_r": 180.2,
+      "avg_r": 0.195,
+      "win_pct": 47.6,
+      "max_drawdown_r": 10.3,
+      "worst_losing_streak": 8,
+      "t_stat": 4.84
+    },
+    "thirds_trail": {
+      "trades": 925,
+      "total_r": 152.3,
+      "avg_r": 0.165,
+      "win_pct": 52.0,
+      "max_drawdown_r": 10.5,
+      "worst_losing_streak": 8,
+      "t_stat": 4.58
+    },
+    "halves": {
+      "trades": 925,
+      "total_r": 126.4,
+      "avg_r": 0.137,
+      "win_pct": 51.2,
+      "max_drawdown_r": 11.5,
+      "worst_losing_streak": 8,
+      "t_stat": 4.07
+    },
+    "thirds_3r": {
+      "trades": 925,
+      "total_r": 162.3,
+      "avg_r": 0.175,
+      "win_pct": 48.3,
+      "max_drawdown_r": 10.3,
+      "worst_losing_streak": 8,
+      "t_stat": 4.73
+    }
+  }
+}

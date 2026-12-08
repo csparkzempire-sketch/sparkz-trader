@@ -247,6 +247,22 @@ and the open trade's entry, target and loss limit).
 `GET /api/chart` still returns the full label set (setups, levels, the price action map in `pa`) as JSON for
 other tools; the page no longer draws it.
 
+### Trade direction, margin guard, closing one position
+
+- **Trade direction** (phone app, Bot screen; or `TRADE_DIRECTION` in `.env`): **AUTO** (default: each robot
+  follows its analysis), **BUY only** or **SELL only**. It applies to the gold robot, the multi-market robot and the
+  demo scalper. Open trades are never closed or reversed by it; a scalper run stops pressing when its side is
+  switched off.
+- **Margin guard** (`app/risk/guard.py`): no new trade if the margin level (equity / used margin) would fall below
+  `MARGIN_MIN_LEVEL` (default 1000 %). Below `MARGIN_ALERT_LEVEL` (default 300 %), Telegram is told and the newest
+  SPARKZ position is closed, one a minute, until the level is back above it. Exness force-closes far lower (margin
+  call 60 %, stop out 0 %); 0 turns either rule off. Both are in the phone's Settings.
+- **Close one position:** phone app, Trade screen: tap a position, then **Close this position**. Only positions
+  SPARKZ opened are listed (gold robot, multi-market robot, scalper). `GET /api/positions`,
+  `POST /api/positions/{ticket}/close`. Needs the bridge from this version (START_SPARKZ.bat now restarts it).
+- **Split exits** (one trade closed in parts at 1R / 2R / trailing) were tested on the gold, BTC and ETH daily
+  robots and earned 10-30 % less than the single exit, so the robots keep the single exit (report section 29).
+
 ### Multi-market robot: other markets, Off / Ask me / Automatic
 
 Each market the bridge watches has a mode on the **Multi-market robot** page: **Off** (not scanned), **Ask me**

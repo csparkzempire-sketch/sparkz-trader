@@ -25,6 +25,7 @@ class AppState:
         self.approvals = None          # app.approvals.manager.ApprovalManager
         self.approval_bot = None       # app.approvals.telegram_bot.TelegramApprovals
         self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
+        self.guard = None              # app.risk.guard.TradeGuard (BUY/SELL-only mode, margin level)
         self.weekly = None             # app.weekly_report.WeeklyReport
         self.news = None               # app.market.news.NewsFilter
         self.control = None            # app.control.TradingPause (one pause switch for both robots)
@@ -60,8 +61,24 @@ class AppState:
         self.portfolio = PortfolioRisk(total_risk_percent(), ORDERS, robot_fn=lambda: r.robot if live else None,
                                        approvals_fn=lambda: self.approvals)
         self.approvals.portfolio = self.portfolio
+        from app.positions import close_newest
+        from app.risk.guard import TradeGuard
+        if self.guard is not None:
+            self.guard.stop()
+        self.guard = TradeGuard.from_env(ORDERS)
+        self.guard.close_newest = lambda: close_newest(ORDERS, self.approvals)
+        self.guard.log = lambda kind, text: r.robot.log.add(datetime.now(timezone.utc), kind, text, {})
+        self.approvals.guard = self.guard
         if live:
-            r.robot.executor.portfolio_check = self.portfolio.check_robot_intent
+            def robot_check(intent, g=self.guard, p=self.portfolio, rb=r.robot):
+                extra = None
+                try:
+                    t = rb.last_tick
+                    extra = rb.strategy.inst.margin_usd(intent.lots, t.mid) if t is not None else None
+                except Exception:
+                    pass
+                return g.check(intent.direction, intent.symbol, extra) or p.check_robot_intent(intent)
+            r.robot.executor.portfolio_check = robot_check
         from app.market.news import NewsFilter
         self.news = NewsFilter()
         self.approvals.news = self.news
@@ -73,6 +90,7 @@ class AppState:
         self.scalper = ScalpManager(ScalpConfig.from_env(), executor_fn=lambda: r.robot.executor if live else None,
                                     notify=self.approval_bot)
         self.scalper.news = self.news
+        self.scalper.guard = self.guard
         self._build_weekly()
         from app.control import TradingPause
         self.control = TradingPause(lambda: self.runner.robot if self.runner else None, lambda: self.approvals,
@@ -89,6 +107,7 @@ class AppState:
             self.approval_bot.link_fn = phone_link
             self.approval_bot.scalper = self.scalper
             self.approval_bot.live_off = lambda: self.live_switch.turn_off("Telegram /live_off")
+            self.guard.notify = self.approval_bot.message
 
     def status_text(self) -> str:
         """The /status answer on Telegram."""
@@ -170,8 +189,14 @@ class AppState:
             self.weekly.start()
         if self.scalper is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             self.scalper.start_loop()
+        if self.guard is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
+            from app.execution.mt5_executor import ORDERS
+            from app.positions import collect_results
+            self.guard.start(extra=lambda: (ORDERS.expire("manual"), collect_results(ORDERS)))
 
     async def stop_loop(self) -> None:
+        if self.guard is not None:
+            self.guard.stop()
         if self.approvals is not None:
             self.approvals.stop()
         if self.approval_bot is not None:

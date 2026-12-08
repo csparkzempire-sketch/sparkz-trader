@@ -73,12 +73,10 @@ if not errorlevel 1 (
   )
 )
 
-powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -like '*mt5_bridge.py*' }) { exit 0 } else { exit 1 }"
-if not errorlevel 1 (
-  echo The MT5 bridge is already running.
-) else (
-  start "SPARKZ 2 - MT5 bridge" /D "%~dp0" cmd /k python bridge\mt5_bridge.py
-)
+rem the bridge is restarted too, so it runs this version (open trades stay in MT5 with their stop loss)
+powershell -NoProfile -Command "$p = Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -like '*mt5_bridge.py*' }; if ($p) { Write-Host 'Restarting the MT5 bridge so it runs this version ...'; $p | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 1 }"
+taskkill /FI "WINDOWTITLE eq SPARKZ 2 - MT5 bridge*" /T /F >nul 2>nul
+start "SPARKZ 2 - MT5 bridge" /D "%~dp0" cmd /k python bridge\mt5_bridge.py
 
 findstr /R /I /C:"^PHONE_ACCESS=on" ".env" >nul 2>nul
 if not errorlevel 1 (
