@@ -153,6 +153,38 @@ function HybridSelector() {
   );
 }
 
+const pct = (v: unknown) => (v == null ? "—" : `${v} %`);
+
+/** /api/costs/swaps: the broker's swap rates (from the MT5 bridge) and how much swap each daily robot can absorb. */
+function SwapCosts() {
+  const [d, setD] = useState<Dict | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { get("/api/costs/swaps").then(setD).catch((e) => setErr((e as Error).message)); }, []);
+  const specs = Object.values(d?.broker_specs ?? {}) as Dict[];
+  const sens: Dict = d?.sensitivity ?? {};
+  const chk: Dict = d?.swap_check ?? {};
+  return (
+    <Panel title="Overnight swap costs">
+      <ErrorBox error={err} />
+      <p className="text-xs text-base-muted mb-3">The history tests charge spread but no swap. Below: the annual swap (both sides) at which each daily robot's average result reaches zero, and where its t-statistic drops below 2. The broker's own rates come from the MT5 trading bridge; past rates are not available.</p>
+      <Table head={["Market", "Original avg R (t)", "Break-even: both / long / short", "t < 2 at (both)", "With the broker's current swaps"]}
+        rows={Object.entries(sens).map(([m, x]: [string, any]) => [m,
+          `${x.original.avg_r >= 0 ? "+" : ""}${x.original.avg_r}R (${x.original.t})`,
+          `${pct(x.break_even.both.expectancy_zero_pct)} / ${pct(x.break_even.long_only.expectancy_zero_pct)} / ${pct(x.break_even.short_only.expectancy_zero_pct)}`,
+          pct(x.break_even.both.t_2_pct),
+          <span className={`whitespace-normal text-xs ${chk[m]?.passed ? "text-accent-up" : "text-accent-warn"}`}>{chk[m]?.detail ?? "—"}</span>])} />
+      <div className="mt-4">
+        <div className="stat-label mb-1">Broker swap specification (MT5)</div>
+        {specs.length ? <Table head={["Symbol", "Long", "Short", "Mode", "Triple day", "Received (UTC)", "Account"]} rows={specs.map((x) => [
+          x.symbol, num(x.swap_long, 2), num(x.swap_short, 2), x.swap_mode_name ?? x.swap_mode, x.swap_rollover3days_name ?? "—",
+          String(x.received_at ?? "").slice(0, 16).replace("T", " "), x.account_demo ? "demo" : x.account_demo === false ? "real" : "—"])} />
+          : <Empty>No swap rates received yet: run the updated MT5 bridge (with --trade) so it reports them.</Empty>}
+        <p className="text-[11px] text-base-muted mt-2">{d?.note}</p>
+      </div>
+    </Panel>
+  );
+}
+
 export default function AssistantPage() {
   const { data, error, reload } = useAssistant();
   const r = data?.report;
@@ -173,6 +205,7 @@ export default function AssistantPage() {
           <FitBars fit={r.strategy_fit_pct} />
           <Timeframes tfs={r.timeframes} />
           <HybridSelector />
+          <SwapCosts />
           <p className="text-[11px] text-base-muted">{r.disclaimer}</p>
         </>
       )}

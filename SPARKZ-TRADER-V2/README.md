@@ -320,7 +320,7 @@ manager and every existing check still decide the trade afterwards; the selector
   (recorded, never executed); grids, martingale and lot escalation RESEARCH_ONLY (refused for MT5).
 - **Swap costs**: the bridge reports each symbol's MT5 swap specification (`/api/costs/swaps`); the history has no
   swap, so `python -m app.research.swap_sensitivity` shows the rate each robot can absorb (gold ≈ 10 %/yr, BTC ≈ 69 %,
-  ETH ≈ 92 %, charged on both sides; report section 31).
+  ETH ≈ 92 %, charged on both sides; report section 31). Dashboard: Assistant page, "Overnight swap costs".
 - **Regime** (`regime.py`): STRONG / WEAK BULLISH or BEARISH, RANGING, HIGH_VOLATILITY, NEWS_RISK, UNCERTAIN. Tested
   as a filter on the daily robots' 925 trades (report section 30): it would have cut total profit by more than half,
   so for them it is advisory only. It restricts scalping (trend and calm only, with the trend).
