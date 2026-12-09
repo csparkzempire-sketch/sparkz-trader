@@ -29,3 +29,4 @@ data/settings_overrides.tmp
 data/live_switch.json
 data/scalper_*.json
 data/scalper_markets.json
+backend/.sparkz-requirements

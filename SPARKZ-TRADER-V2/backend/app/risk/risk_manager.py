@@ -86,6 +86,7 @@ def session_of(t) -> str:
 class RiskManager:
     def __init__(self, settings: Settings, inst: Instrument, tracker: DrawdownTracker):
         self.s, self.inst, self.dd = settings, inst, tracker
+        self.risk_scale_fn = None       # (symbol) -> (scale <= 1, reason): the news risk monitor's CAUTION mode
 
     @property
     def max_positions(self) -> int:
@@ -159,8 +160,18 @@ class RiskManager:
         if per_lot <= 0:
             return RiskDecision(False, "NO_STOP", "the stop loss is at the entry price")
         step, lo = self.inst.lot_step, self.inst.min_lot
-        lots = int(equity * r.risk_percent / 100 / per_lot / step + 1e-9) * step
-        why = f"{r.risk_percent:g}% of equity {equity:,.2f}"
+        pct, news = r.risk_percent, None
+        if self.risk_scale_fn is not None:
+            try:
+                scale, news = self.risk_scale_fn(intent.symbol)
+            except Exception:
+                scale, news = 1.0, None
+            pct = r.risk_percent * min(1.0, max(0.0, scale))        # the news can only make a trade smaller
+        lots = int(equity * pct / 100 / per_lot / step + 1e-9) * step
+        why = f"{pct:g}% of equity {equity:,.2f}" + (f" ({news})" if news else "")
+        if lots < lo and news:
+            return RiskDecision(False, "NEWS_CAUTION", f"{news}: even {lo:g} lot would risk more than the reduced "
+                                f"{pct:g}% - trade skipped")
         if lots < lo:
             lots = lo
             why = f"smallest lot (the {r.risk_percent:g}% target is below {lo:g} lot)"

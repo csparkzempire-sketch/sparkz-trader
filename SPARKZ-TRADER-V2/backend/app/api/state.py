@@ -27,7 +27,8 @@ class AppState:
         self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
         self.guard = None              # app.risk.guard.TradeGuard (BUY/SELL-only mode, margin level)
         self.weekly = None             # app.weekly_report.WeeklyReport
-        self.news = None               # app.market.news.NewsFilter
+        self.news = None               # app.news.risk.NewsRiskMonitor (NORMAL / CAUTION / RESTRICTED for new trades)
+        self.news_centre = None        # app.news.centre.NewsCentre (calendar, actuals, headlines, AI, alerts)
         self.control = None            # app.control.TradingPause (one pause switch for both robots)
         self.scalper = None            # app.scalper.robot.ScalpManager (demo only)
         self.settings_store = None     # app.settings_store.SettingsStore (changes from the phone)
@@ -79,9 +80,13 @@ class AppState:
                     pass
                 return g.check(intent.direction, intent.symbol, extra) or p.check_robot_intent(intent)
             r.robot.executor.portfolio_check = robot_check
-        from app.market.news import NewsFilter
-        self.news = NewsFilter()
+        from app.news.centre import NewsCentre
+        from app.news.risk import NewsRiskMonitor
+        if self.news_centre is None:                      # one centre per server run (it keeps its own schedule)
+            self.news_centre = NewsCentre(self.repo.Session, volatility_fn=self.gold_volatility)
+        self.news = NewsRiskMonitor(self.news_centre)
         self.approvals.news = self.news
+        r.robot.risk.risk_scale_fn = self.news.risk_scale  # CAUTION: smaller trades (never larger)
         if live:
             r.robot.executor.news_check = self.news.check
         from app.scalper.robot import ScalpConfig, ScalpManager
@@ -108,6 +113,35 @@ class AppState:
             self.approval_bot.scalper = self.scalper
             self.approval_bot.live_off = lambda: self.live_switch.turn_off("Telegram /live_off")
             self.guard.notify = self.approval_bot.message
+            self.news_centre.notify = self.approval_bot.message
+
+    def gold_volatility(self) -> dict:
+        """Gold's current 1h volatility (ATR14) against its recent normal (median of the last 100 hours), from the
+        real feed: the bridge's watched gold market, else the robot's own feed if it trades gold."""
+        import numpy as np
+        from app.market.indicators import atr as atr_fn
+        from app.market.watch import WATCH
+        df, feed = None, None
+        for sym in ("XAUUSD",):
+            if WATCH.has(sym):
+                df, feed = WATCH.frame(sym, "1h", closed_only=True), "MT5 (bridge)"
+        r = self.runner
+        if (df is None or len(df) < 120) and r is not None and r.s.market.symbol.upper().startswith("XAU"):
+            try:
+                with r.lock:
+                    df = r.provider.get_candles("1h", 300)
+                feed = r.info.kind
+            except Exception:
+                df = None
+        if df is None or len(df) < 120:
+            return {"available": False, "why": "no gold 1h candles yet (start the MT5 bridge)"}
+        a = atr_fn(df.reset_index(drop=True), 14).to_numpy(float)
+        now, normal = float(a[-1]), float(np.nanmedian(a[-101:-1]))
+        ratio = now / normal if normal > 0 else float("nan")
+        level = ("LOW" if ratio < 0.8 else "NORMAL" if ratio < 1.3 else "ELEVATED" if ratio < 1.8 else "HIGH")
+        return {"available": True, "level": level, "ratio": round(ratio, 2), "atr": round(now, 2),
+                "normal_atr": round(normal, 2), "feed": feed, "simulated": feed in ("MOCK", "SIMULATION"),
+                "as_of": str(df["timestamp"].iloc[-1])}
 
     def status_text(self) -> str:
         """The /status answer on Telegram."""
@@ -189,12 +223,17 @@ class AppState:
             self.weekly.start()
         if self.scalper is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             self.scalper.start_loop()
+        if self.news_centre is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1" \
+                and os.getenv("NEWS_CENTRE", "on").strip().lower() not in ("off", "0", "false"):
+            self.news_centre.start()
         if self.guard is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             from app.execution.mt5_executor import ORDERS
             from app.positions import collect_results
             self.guard.start(extra=lambda: (ORDERS.expire("manual"), collect_results(ORDERS)))
 
     async def stop_loop(self) -> None:
+        if self.news_centre is not None:
+            self.news_centre.stop()
         if self.guard is not None:
             self.guard.stop()
         if self.approvals is not None:

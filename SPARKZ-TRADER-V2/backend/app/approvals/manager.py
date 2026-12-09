@@ -333,8 +333,15 @@ class ApprovalManager:
                 why = self.guard.check(p["side"], p["symbol"])
                 if why:
                     raise ApprovalError(why)
+            trade_risk = float(p.get("risk_per_trade") or self.trade_risk())
+            scale_fn = getattr(self.news, "risk_scale", None) if self.news is not None else None
+            if scale_fn is not None:                     # news CAUTION: smaller, never larger
+                scale, why = scale_fn(p["symbol"])
+                if scale < 1.0:
+                    trade_risk = round(trade_risk * max(0.0, scale), 2)
+                    p["news_caution"] = why
             if self.portfolio is not None:
-                why = self.portfolio.check(float(p.get("risk_per_trade") or self.cfg.risk), f"#{pid} {p['side']} {p['symbol']}")
+                why = self.portfolio.check(trade_risk, f"#{pid} {p['side']} {p['symbol']}")
                 if why:
                     raise ApprovalError(why)
             age = self.watch.age(p["symbol"])
@@ -362,10 +369,10 @@ class ApprovalManager:
             self.order_seq += 1
             oid = ORDER_BASE + self.order_seq
             self.book.add({"id": oid, "owner": "approval", "kind": "OPEN_PLAN", "symbol": p["broker_symbol"],
-                           "side": p["side"], "stop": p["stop"], "target": p["target"], "risk": float(p.get("risk_per_trade") or self.trade_risk()),
+                           "side": p["side"], "stop": p["stop"], "target": p["target"], "risk": trade_risk,
                            "proposal": pid, "created_at": _iso(self.clock())})
             self.orders[oid] = (pid, "OPEN_PLAN")
-            p["approved_price"], p["approved_via"] = price, via
+            p["approved_price"], p["approved_via"], p["risk_sent"] = price, via, trade_risk
             self._set(p, "SENT", f"approved on the {via} at {price}; sent to MT5")
             self._save()
             return p
