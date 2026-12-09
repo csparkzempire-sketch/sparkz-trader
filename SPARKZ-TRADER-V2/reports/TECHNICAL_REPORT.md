@@ -1247,7 +1247,9 @@ financing can each absorb, and do their statistics survive a stricter test?
 
 **Swap data.** Historical swap rates are not available (MT5 keeps none; brokers change them). The trading bridge now
 reports the broker's current specification (`symbol_info`: swap long / short, mode, triple day, contract size, point),
-kept in `data/symbol_specs.json` and shown at `/api/costs/swaps`. No MT5 is available in the development environment,
+kept in `data/symbol_specs.json` and shown at `/api/costs/swaps`. The primary source is the read-only collector
+`bridge/collect_mt5_specs.py` (`COLLECT_MT5_SPECS.bat`), which needs no trading bridge and cannot call any order
+function; it posts to `POST /api/costs/swaps/report` (bridge token, strict validation, NaN / infinity refused). No MT5 is available in the development environment,
 so the Exness numbers are not in this report.
 
 **Method (fixed beforehand).** Each trade of `portfolio_trades_{XAUUSD,BTCUSD,ETHUSD}.json` is charged

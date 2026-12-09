@@ -318,7 +318,9 @@ manager and every existing check still decide the trade afterwards; the selector
   check recorded in `reports/studies/verification.json`. Today: gold, BTC and ETH daily PROVISIONALLY_VALIDATED
   (demo / research only); scalping DEMO_ONLY (−0.12R per trade); stand-alone range trading and other markets SHADOW
   (recorded, never executed); grids, martingale and lot escalation RESEARCH_ONLY (refused for MT5).
-- **Swap costs**: the bridge reports each symbol's MT5 swap specification (`/api/costs/swaps`); the history has no
+- **Swap costs**: `COLLECT_MT5_SPECS.bat` (read-only, never trades; `python bridge/collect_mt5_specs.py --symbols
+  XAUUSDm,BTCUSDm,ETHUSDm`) reads each symbol's MT5 swap specification and sends it to `POST /api/costs/swaps/report`;
+  `GET /api/costs/swaps` shows it; the history has no
   swap, so `python -m app.research.swap_sensitivity` shows the rate each robot can absorb (gold ≈ 10 %/yr, BTC ≈ 69 %,
   ETH ≈ 92 %, charged on both sides; report section 31). Dashboard: Assistant page, "Overnight swap costs".
 - **Regime** (`regime.py`): STRONG / WEAK BULLISH or BEARISH, RANGING, HIGH_VOLATILITY, NEWS_RISK, UNCERTAIN. Tested

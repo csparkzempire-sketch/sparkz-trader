@@ -179,7 +179,7 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
    - run the drills: emergency stop, pause, MT5 closed, internet off, PC restart, wrong password, real-money lock;
    - then **2–3 months of demo trading** with the recommended setup;
    - then a go / no-go review: at least 20 demo trades, live results in line with history, no order errors.
-4. **Overnight swap check:** run the updated bridge so it reports the Exness swap rates (`/api/costs/swaps`); the eligibility check then re-scores gold, BTC and ETH with them. Gold is the sensitive one (break-even ≈ 10 %/yr). Positions are held up to 20 days.
+4. **Overnight swap check:** with MT5 open and SPARKZ running, double-click `COLLECT_MT5_SPECS.bat` (read-only; e.g. `COLLECT_MT5_SPECS.bat XAUUSDm,BTCUSDm,ETHUSDm`) so the Exness swap rates reach `/api/costs/swaps`; the eligibility check then re-scores gold, BTC and ETH with them. Gold is the sensitive one (break-even ≈ 10 %/yr). Positions are held up to 20 days.
 
 ### Offered next (waiting for the owner's choice)
 - **A. "Cautious demo" risk profile:** one tap; 0.25 % per trade, 1 % daily loss, 5 % drawdown, 3 positions.

@@ -2,8 +2,9 @@
 Overnight swap (financing) costs: the broker's own specification and the arithmetic to charge it.
 
 Where the numbers come from
-  The trading bridge reads MT5 `symbol_info` for the traded symbol and every watched symbol and sends
-  swap_long, swap_short, swap_mode, swap_rollover3days, contract size, point and currencies with each push
+  Preferred: the read-only collector bridge/collect_mt5_specs.py (COLLECT_MT5_SPECS.bat) reads MT5 `symbol_info` for
+  the symbols you name and posts them to POST /api/costs/swaps/report. It never trades and needs no BRIDGE_TRADE.
+  Also: a trading bridge run with --trade includes the same fields in its account report
   (bridge/mt5_trader.py `symbol_specs`). The last specification seen is kept in data/symbol_specs.json, so it
   survives restarts. These are the CURRENT rates only: brokers change swaps often and MT5 gives no history,
   so every historical charge made from them is an assumption (see app/research/swap_sensitivity.py).
@@ -74,20 +75,24 @@ class SpecStore:
                 self._data = {}
         return self._data
 
-    def record(self, specs: list[dict], demo: bool | None = None, server: str = "") -> None:
+    def record(self, specs: list[dict], demo: bool | None = None, server: str = "", source: str = "trading_bridge",
+               company: str = "") -> list[str]:
+        """Keep the latest specification per symbol; returns the symbols stored."""
         specs = [s for s in specs if s.get("symbol") and s.get("swap_mode") is not None]   # only real swap specs
         if not specs:
-            return
+            return []
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with self.lock:
             data = self._load()
             for s in specs:
-                data[s["symbol"].upper()] = {**s, "received_at": now, "account_demo": demo, "server": server}
+                data[s["symbol"].upper()] = {**s, "received_at": now, "account_demo": demo, "server": server,
+                                             "company": company, "source": source}
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self.path.write_text(json.dumps(data, indent=1))
             except OSError:
                 pass
+        return [x["symbol"] for x in specs]
 
     def get(self, symbol: str) -> dict | None:
         """The broker spec for a market: exact broker symbol first, else one whose name starts with it
@@ -110,12 +115,24 @@ class SpecStore:
 SPECS = SpecStore()
 
 
-def broker_rates(symbol: str, price: float) -> dict | None:
-    """Current broker annual costs for a market (long and short), or None when no spec has been received."""
+def spec_price(spec: dict) -> float | None:
+    """The mid price MT5 reported with the specification (collector reports carry bid / ask)."""
+    bid, ask = spec.get("bid"), spec.get("ask")
+    if isinstance(bid, (int, float)) and isinstance(ask, (int, float)) and bid > 0 and ask > 0:
+        return (bid + ask) / 2
+    return None
+
+
+def broker_rates(symbol: str, price: float | None = None) -> dict | None:
+    """Current broker annual costs for a market (long and short), or None when no spec has been received. The
+    price reported with the spec is used when there is one (a % of position value depends on the price)."""
     spec = SPECS.get(symbol)
     if spec is None:
+        return None
+    price = spec_price(spec) or price
+    if not price:
         return None
     return {"symbol": spec.get("symbol"), "long_pct": annual_cost_pct(spec, "long", price),
             "short_pct": annual_cost_pct(spec, "short", price), "mode": MODES.get(spec.get("swap_mode"), "UNKNOWN"),
             "triple_day": spec.get("swap_rollover3days_name"), "received_at": spec.get("received_at"),
-            "price_used": price}
+            "price_used": round(price, 6), "source": spec.get("source"), "account_demo": spec.get("account_demo")}

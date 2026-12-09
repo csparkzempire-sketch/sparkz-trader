@@ -175,10 +175,10 @@ function SwapCosts() {
           <span className={`whitespace-normal text-xs ${chk[m]?.passed ? "text-accent-up" : "text-accent-warn"}`}>{chk[m]?.detail ?? "—"}</span>])} />
       <div className="mt-4">
         <div className="stat-label mb-1">Broker swap specification (MT5)</div>
-        {specs.length ? <Table head={["Symbol", "Long", "Short", "Mode", "Triple day", "Received (UTC)", "Account"]} rows={specs.map((x) => [
+        {specs.length ? <Table head={["Symbol", "Long", "Short", "Mode", "Triple day", "Received (UTC)", "Account", "From"]} rows={specs.map((x) => [
           x.symbol, num(x.swap_long, 2), num(x.swap_short, 2), x.swap_mode_name ?? x.swap_mode, x.swap_rollover3days_name ?? "—",
-          String(x.received_at ?? "").slice(0, 16).replace("T", " "), x.account_demo ? "demo" : x.account_demo === false ? "real" : "—"])} />
-          : <Empty>No swap rates received yet: run the updated MT5 bridge (with --trade) so it reports them.</Empty>}
+          String(x.received_at ?? "").slice(0, 16).replace("T", " "), x.account_demo ? "demo" : x.account_demo === false ? "real" : "—", x.source === "mt5_collector" ? "collector" : "trading bridge"])} />
+          : <Empty>No swap rates received yet: with MT5 open, double-click COLLECT_MT5_SPECS.bat (read-only, never trades).</Empty>}
         <p className="text-[11px] text-base-muted mt-2">{d?.note}</p>
       </div>
     </Panel>

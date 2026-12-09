@@ -88,9 +88,13 @@ was adopted.** The regime is recorded and shown with every decision but never bl
 | Overnight swap | **not charged** | **not charged** | charged by the broker every night held |
 | Weekend | gold: Wednesday triple swap covers it; crypto: charged daily incl. weekends | | |
 
-**Broker swap specification.** The MT5 trading bridge now reads `symbol_info` for the traded and every watched symbol
-and sends swap long / short, swap mode, triple-swap day, contract size, point, digits, tick value and currencies with
-each push (`bridge/mt5_trader.py` `symbol_specs`). The server keeps the latest in `data/symbol_specs.json` and shows
+**Broker swap specification.** Collected READ-ONLY by `bridge/collect_mt5_specs.py` (double-click
+`COLLECT_MT5_SPECS.bat`), independent of trading: it attaches to the open MT5, calls only `symbol_select` /
+`symbol_info` / `account_info` (through a proxy that refuses every other MT5 function), never imports the Trader,
+works with BRIDGE_TRADE=false and EXECUTION_MODE=SIMULATION, and posts swap long / short, swap mode, triple-swap day,
+contract size, point, digits, tick value / size, currencies, spread, calculation mode and bid / ask to
+`POST /api/costs/swaps/report` (SPARKZ_BRIDGE_TOKEN; validated; stored apart from the trading account state). Never
+the login, password or account name. A trading bridge run with `--trade` also reports the same fields. The server keeps the latest in `data/symbol_specs.json` and shows
 them at `/api/costs/swaps`. MT5's Python API gives **no trading-session table and no rollover time**, so rollover is
 assumed at 21:00 UTC (00:00 UTC run as a check: same conclusions). The broker's own numbers from the Exness account
 have **not** been received in this environment (no MT5 here): they arrive when the owner runs the updated bridge.
