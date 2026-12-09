@@ -21,7 +21,7 @@ function Proposal({ p, onAct, busy }: { p: Dict; onAct: (id: number, what: strin
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className={`text-2xl font-semibold ${buy ? "text-accent-up" : "text-accent-down"}`}>{p.side}</span>
         <span className="text-2xl">{p.symbol}</span>
-        <span className="text-sm text-base-muted">#{p.id} · {p.timeframe} · {String(p.strategy ?? "").replace(/_/g, " ")} · confidence {num(p.confidence_pct, 0)}% · bias {p.bias}</span>
+        <span className="text-sm text-base-muted">#{p.id} · {p.timeframe} · {String(p.strategy ?? "").replace(/_/g, " ")} · strategy agreement {num(p.confidence_pct, 0)}% (not a probability) · bias {p.bias}</span>
         <span className="ml-auto text-xs text-accent-warn">{left(p.expires_at)}</span>
       </div>
       <StatGrid cols={4}>
@@ -32,6 +32,7 @@ function Proposal({ p, onAct, busy }: { p: Dict; onAct: (id: number, what: strin
       </StatGrid>
       <ul className="text-sm text-base-muted list-disc pl-5">
         {(p.reasons ?? []).map((r: string) => <li key={r}>{r}</li>)}
+        {p.agreement_history?.text && <li className="text-base-muted">History at this agreement level: {p.agreement_history.text}</li>}
         {p.past_samples ? <li>Past record of this setup on this market: target first in {num(p.past_hit_rate_pct, 0)}% of {p.past_samples}</li> : null}
       </ul>
       <div className="flex flex-wrap gap-2">
@@ -164,7 +165,7 @@ export default function ApprovalsPage() {
             </Panel>
 
             <Panel title="History">
-              <Table head={["#", "Time", "Market", "Side", "TF", "Confidence", "Result", "Note"]} align={["l", "l", "l", "l", "l", "r", "l", "l"]}
+              <Table head={["#", "Time", "Market", "Side", "TF", "Agreement", "Result", "Note"]} align={["l", "l", "l", "l", "l", "r", "l", "l"]}
                 rows={(d.history ?? []).map((p: Dict) => [p.id, when(p.created_at), p.symbol, p.side, p.timeframe, `${num(p.confidence_pct, 0)}%`,
                   p.status === "CLOSED" ? <span className={(p.profit ?? 0) >= 0 ? "text-accent-up" : "text-accent-down"}>{signedMoney(p.profit)} ({p.close_reason})</span> : STATUS[p.status] ?? p.status,
                   <span className="text-xs text-base-muted">{p.events?.at(-1)?.note}</span>])}

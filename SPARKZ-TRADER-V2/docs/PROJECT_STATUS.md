@@ -91,6 +91,7 @@ Phone app (PWA, /app)      Web dashboard (React)        Telegram bot
   - **NORMAL**;
   - **CAUTION**: half risk for 120 minutes before and 60 after high-impact news; the scalper waits;
   - **RESTRICTED**: no new trades inside the news window (FOMC 60/90 minutes, CPI and NFP 45/45, others 30/30).
+- **Account guard:** daily loss limit (3 %) and maximum drawdown (10 %) measured on MT5 equity for all robots together, saved on disk so a restart does not reset them; a drawdown halt needs a manual reset on the Bot screen.
 - **Controls:** emergency stop, pause / resume, close one position, close all.
 - Mandatory stop losses; no martingale and no unlimited grid in the recommended setup.
 
@@ -131,6 +132,7 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
 - **Everything intraday lost money:** scalping, grids, ladders, and "press and double the lots".
   - Doubling the lots after wins made losses worse and blew small accounts.
 - **Splitting a trade into parts** (1R, 2R, trailing): 10–30 % less profit than one 2R exit. Not used.
+- **The assistant's "confidence %" is not a probability:** higher agreement did not give better results (gold 55–65 %: +0.27R; 85 %+: +0.11R). It is now shown as "strategy agreement (not a probability)", next to the real historical result for that level.
 - **The chart's direction call** (bullish / bearish / range) is about as right as chance on most markets. The page says so.
 - **Earlier "chart map" percentages** were miscalibrated and were removed.
 - **No strategy wins every day or month.** The gold robot lost money in 5 of 18 years; BTC and ETH lost in 2022.
@@ -152,6 +154,11 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
 - After each update, the owner runs `git pull` and `START_SPARKZ.bat`, then presses Ctrl + F5.
 
 ## 7. What is left to build or do
+
+### Phase 1 audit (December 2026) - done and still open
+- Fixed: account-wide drawdown and daily-loss protection on MT5 equity, kept over restarts (H1, H2); "confidence" relabelled with real history (H4).
+- Open: swap costs missing from the backtests (H3); news sources not yet verified live (H5); gold spread unverified (M1); weak sub-strategies to test out-of-sample (M2); no walk-forward of the daily robots (M3); crash-path duplicate test (M4).
+- Next planned: bridge reports swap rates and real spread, then a re-run of the portfolio test with them; walk-forward / out-of-sample tests; news analysis with Treasury yields and the dollar index; the 10-point analysis format.
 
 ### Must do (before real money)
 1. **Pull and run the latest version on the PC**, and confirm in Economic news → News settings → Data sources that the live sources show "ok". Live fetching of the news sources has **not been verified yet**: the development environment could not reach them.

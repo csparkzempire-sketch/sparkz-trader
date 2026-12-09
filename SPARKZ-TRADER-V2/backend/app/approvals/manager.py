@@ -41,6 +41,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.assistant.context import TF_MINUTES
+from app.assistant.calibration import agreement_history
 from app.assistant.engine import Assistant
 from app.config import DATA_DIR
 from app.execution.mt5_executor import ORDERS, OrderBook
@@ -254,6 +255,7 @@ class ApprovalManager:
                  "timeframe": tf, "side": side, "entry": entry, "stop": stop, "target": target,
                  "risk_reward": round(abs(target - entry) / risk, 2), "strategy": plan.get("strategy"),
                  "plan_timeframe": plan.get("tf"), "confidence_pct": rep.get("confidence_pct"),
+                 "agreement_history": agreement_history(sym, tf, rep.get("confidence_pct")),
                  "bias": rep.get("higher_timeframe_bias"), "reasons": list(rep.get("reasons") or [])[:4],
                  "top_strategies": list((rep.get("strategy_fit_pct") or {}).items())[:3],
                  "past_hit_rate_pct": (plan.get("history") or {}).get("hit_rate_pct"),
@@ -261,7 +263,7 @@ class ApprovalManager:
                  "digits": self.watch.digits(sym), "candle": last.isoformat(), "created_at": _iso(self.clock()),
                  "expires_at": _iso(self.clock() + self.cfg.expiry_minutes * 60),
                  "risk_per_trade": self.trade_risk(), "events": []}
-            self._set(p, "PENDING", f"{side} setup on the {tf} close ({rep.get('confidence_pct')}% confidence)")
+            self._set(p, "PENDING", f"{side} setup on the {tf} close (strategy agreement {rep.get('confidence_pct')}%)")
             self.proposals[p["id"]] = p
             self._save()
         if self.mode(sym) == "auto":
@@ -278,7 +280,7 @@ class ApprovalManager:
         try:
             self.approve(p["id"], via="automatic mode")
             self._tell(f"🤖 #{p['id']} automatic {p['side']} {p['symbol']} ({p['timeframe']}): sent to MT5 at about "
-                       f"{p.get('approved_price')}, SL {p['stop']}, TP {p['target']}, confidence {p.get('confidence_pct')}%")
+                       f"{p.get('approved_price')}, SL {p['stop']}, TP {p['target']}, strategy agreement {p.get('confidence_pct')}%")
         except ApprovalError as e:
             if str(e).startswith("news filter") and p["status"] == "PENDING":
                 with self.lock:                       # waits for the news to pass, then tries again (tick)

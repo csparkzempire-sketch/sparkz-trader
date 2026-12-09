@@ -12,4 +12,9 @@ router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 
 @router.get("")
 def assistant():
-    return clean(runner().assistant_snapshot())
+    from app.assistant.calibration import agreement_history
+    r = runner()
+    snap = dict(r.assistant_snapshot())
+    rep = snap.get("report") or {}
+    snap["agreement_history"] = agreement_history(r.s.market.symbol, r.s.market.timeframe, rep.get("confidence_pct"))
+    return clean(snap)

@@ -154,6 +154,7 @@ class MT5BridgeExecutor(ExecutionAdapter):
         self.book.enabled, self.book.mode = True, self.mode
         self.day: str | None = None
         self.day_start_equity: float | None = None
+        self.account_guard = None            # app.risk.account_guard.AccountGuard: the day's start saved on disk
         self.intents: dict[int, OrderIntent] = {}
         self.rejected: list[tuple[OrderIntent, str]] = []
         self.last_quote: Tick | None = None  # the robot's latest quote (set by the robot on every tick)
@@ -174,13 +175,19 @@ class MT5BridgeExecutor(ExecutionAdapter):
         """MT5 equity against its first value of the UTC day (the daily loss stop)."""
         today = datetime.now(timezone.utc).date().isoformat()
         eq = float(acc.get("equity") or 0.0)
+        limit = self.s.execution.live_daily_loss_percent
+        ag = self.account_guard
+        if ag is not None and eq > 0:               # saved on disk: a restart does not reset the day's start
+            start = ag.day_start(eq)
+            if start:
+                self.day, self.day_start_equity = today, start
+            limit = ag.daily_loss_pct or limit
         if self.day != today or self.day_start_equity is None:
             self.day, self.day_start_equity = today, eq
         start = self.day_start_equity
         loss = (start - eq) / start * 100 if start > 0 else 0.0
         return {"day": today, "start_equity": start, "equity": eq, "loss_pct": round(loss, 2),
-                "limit_pct": self.s.execution.live_daily_loss_percent,
-                "stopped": loss >= self.s.execution.live_daily_loss_percent}
+                "limit_pct": limit, "stopped": bool(limit) and loss >= limit}
 
     def account_problem(self) -> str | None:
         acc = self.book.account_report()

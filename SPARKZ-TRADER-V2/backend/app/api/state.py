@@ -67,10 +67,15 @@ class AppState:
         if self.guard is not None:
             self.guard.stop()
         self.guard = TradeGuard.from_env(ORDERS)
+        from app.config import DATA_DIR
+        from app.risk.account_guard import AccountGuard
+        self.guard.account = AccountGuard.from_env(DATA_DIR / "account_guard.json")
         self.guard.close_newest = lambda: close_newest(ORDERS, self.approvals)
         self.guard.log = lambda kind, text: r.robot.log.add(datetime.now(timezone.utc), kind, text, {})
         self.approvals.guard = self.guard
         if live:
+            r.robot.executor.account_guard = self.guard.account
+
             def robot_check(intent, g=self.guard, p=self.portfolio, rb=r.robot):
                 extra = None
                 try:
@@ -181,6 +186,12 @@ class AppState:
             ls = self.live_switch.status()
             lines.append("🔴 REAL MONEY ON (/live_off to stop)" if ls["live"] else
                          f"Real money: off{' (armed on the PC)' if ls['armed'] else ''}")
+        if self.guard is not None and self.guard.account is not None:
+            a = self.guard.account.snapshot()
+            if a["equity"]:
+                lines.append(f"Account guard: today {a['daily_loss_pct']:.1f}% (limit {a['daily_loss_limit_pct']:g}%), "
+                             f"drawdown {a['drawdown_pct']:.1f}% (limit {a['max_drawdown_pct']:g}%)"
+                             + (" - NEW TRADES BLOCKED" if a["problem"] else ""))
         if self.portfolio is not None:
             t = self.portfolio.snapshot()
             if t.get("cap"):

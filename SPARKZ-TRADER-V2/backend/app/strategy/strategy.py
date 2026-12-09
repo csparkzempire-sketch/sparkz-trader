@@ -170,13 +170,13 @@ class AdaptiveGridBasketStrategy:
                 return EntryDecision("WAIT", ["assistant analysis not available yet"])
             conf = (rep.get("confidence_pct") or 0) / 100
             if rep.get("action") in ("BUY", "SELL"):
-                return EntryDecision(rep["action"], [f"assistant {rep['action']} at {rep['confidence_pct']}%"]
+                return EntryDecision(rep["action"], [f"assistant {rep['action']} (strategy agreement {rep['confidence_pct']}%)"]
                                      + list(rep.get("reasons", []))[:3], conf)
             return EntryDecision("WAIT", ["assistant: " + r for r in rep.get("reasons", [])[:3]] or ["assistant: WAIT"], conf)
         if d.is_entry and rep is not None and self.s.assistant.gate_entries and rep.get("action") != d.action:
             why = (rep.get("reasons") or [""])[0]
             return EntryDecision("WAIT", [f"{d.action} signal held back: assistant says {rep.get('action')} "
-                                          f"({rep.get('confidence_pct')}%){': ' + why if why else ''}"], d.confidence)
+                                          f"(strategy agreement {rep.get('confidence_pct')}%){': ' + why if why else ''}"], d.confidence)
         return d
 
     # ---------------------------------------------------------------- ticks

@@ -193,7 +193,7 @@ class Assistant:
         elif not all_sigs:
             reasons.append("no strategy has a setup on any timeframe")
         elif confidence < self.min_confidence:
-            reasons.append(f"confidence {100 * confidence:.0f}% below {100 * self.min_confidence:.0f}%"
+            reasons.append(f"strategy agreement {100 * confidence:.0f}% below the {100 * self.min_confidence:.0f}% minimum"
                            f" (buy votes {votes[1]:.2f}, sell votes {votes[-1]:.2f})")
         elif not near:
             reasons.append(f"no {('buy' if direction == 1 else 'sell')} setup near the {execution_tf} timeframe to time an entry")

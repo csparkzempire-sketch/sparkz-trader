@@ -27,14 +27,25 @@ function minutes(m: unknown): string {
   return m >= 1440 ? `${(m / 1440).toFixed(1)} d` : m >= 60 ? `${(m / 60).toFixed(1)} h` : `${m} min`;
 }
 
+export function AgreementHistory({ h }: { h?: Dict | null }) {
+  if (!h) return null;
+  return (
+    <div className="text-xs text-base-muted border-l-2 border-base-border pl-3">
+      <div>{h.note}</div>
+      {h.available ? <div className="mt-1 text-base-text">History at this agreement level: {h.text}.{h.higher_is_better_in_history === false ? " In that test, higher agreement did not mean better results." : ""}</div>
+        : <div className="mt-1">No history figure: {h.why}.</div>}
+    </div>
+  );
+}
+
 export function Decision({ r, compact = false }: { r: Dict; compact?: boolean }) {
   const tone = r.action === "BUY" ? "up" : r.action === "SELL" ? "down" : "neutral";
   return (
     <div className="grid gap-3">
       <StatGrid cols={compact ? 2 : 4}>
-        <StatCard label="Assistant decision" value={r.action} tone={tone} hint={`needs ${num(r.min_confidence_pct, 0)}% confidence`} />
-        <StatCard label="Confidence" value={`${num(r.confidence_pct, 1)}%`}
-          hint={`buy votes ${num(r.direction_votes?.buy, 2)} · sell votes ${num(r.direction_votes?.sell, 2)}`} />
+        <StatCard label="Assistant decision" value={r.action} tone={tone} hint={`needs ${num(r.min_confidence_pct, 0)}% strategy agreement`} />
+        <StatCard label="Strategy agreement" value={`${num(r.confidence_pct, 1)}%`}
+          hint={`not a probability · buy votes ${num(r.direction_votes?.buy, 2)} · sell votes ${num(r.direction_votes?.sell, 2)}`} />
         {!compact && <StatCard label="Higher-timeframe bias" value={r.higher_timeframe_bias} hint="1d · 4h · 1h trend vote" />}
         {!compact && <StatCard label="Price" value={price(r.price)} hint={`spread used ${num(r.spread, 2)}`} />}
       </StatGrid>
@@ -112,6 +123,7 @@ export default function AssistantPage() {
         <>
           <Panel title="Decision" right={<span className="text-xs text-base-muted">timeframes: {(r.timeframes_available ?? []).join(" · ")} · updated {num(data?.age_seconds, 0)} s ago</span>}>
             <Decision r={r} />
+            <div className="mt-3"><AgreementHistory h={data?.agreement_history} /></div>
           </Panel>
           <Plan p={r.plan} />
           <FitBars fit={r.strategy_fit_pct} />
