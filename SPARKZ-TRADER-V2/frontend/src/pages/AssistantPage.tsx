@@ -109,6 +109,48 @@ function Timeframes({ tfs }: { tfs: Dict }) {
   return <Panel title="Timeframe by timeframe"><Table head={["TF", "Trend", "ADX", "RSI", "Last structure", "Active setups"]} rows={rows} /></Panel>;
 }
 
+const STATUS_CLS: Record<string, string> = { VALIDATED: "text-accent-up", DEMO_ONLY: "text-accent-warn", SHADOW: "text-base-muted", RESEARCH_ONLY: "text-accent-down" };
+
+function HybridSelector() {
+  const [st, setSt] = useState<Dict | null>(null);
+  const [dec, setDec] = useState<Dict[]>([]);
+  const [sym, setSym] = useState("XAUUSD");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => {
+    get(`/api/hybrid/status?symbol=${sym}&tf=1d`).then(setSt).catch((e) => setErr((e as Error).message));
+    get("/api/hybrid/decisions?limit=12").then((d) => setDec(d.decisions ?? [])).catch(() => setDec([]));
+  }, [sym]);
+  useEffect(() => { load(); }, [load]);
+  const decideNow = async () => {
+    setBusy(true); setErr(null);
+    try { await get(`/api/hybrid/decide?symbol=${encodeURIComponent(sym)}&tf=1d`); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const rt: Dict | null = st?.regime_filter_test ?? null;
+  return (
+    <Panel title="Hybrid strategy selector" right={<span className="flex gap-2 items-center">
+      <select value={sym} onChange={(e) => setSym(e.target.value)} className="bg-base-panel border border-base-border px-2 py-1 text-xs">
+        {["XAUUSD", "BTCUSD", "ETHUSD", "EURUSD", "GBPUSD", "USDJPY"].map((x) => <option key={x}>{x}</option>)}</select>
+      <Button kind="ghost" onClick={decideNow} disabled={busy}>{busy ? "Deciding…" : "Decide now (1d)"}</Button></span>}>
+      <ErrorBox error={err} />
+      <p className="text-xs text-base-muted mb-3">Decides which strategy may act (TREND_FOLLOWING, SCALPING, RANGE_STRATEGY or NO_TRADE) from the stored evidence, then the risk manager and every existing check still decide the trade. Only VALIDATED strategies may trade a real account.</p>
+      <Table head={["Strategy", "Status (1d)", "Evidence"]} rows={(st?.strategies ?? []).map((x: Dict) => [
+        <span>{x.strategy.replace(/_/g, " ")}<div className="text-[11px] text-base-muted">{x.engine}</div></span>,
+        <b className={STATUS_CLS[x.status] ?? ""}>{x.status}</b>,
+        <span className="whitespace-normal text-xs">{x.evidence?.passed ? `${x.evidence.trades} trades ${x.evidence.period ?? ""}: ${x.evidence.avg_r >= 0 ? "+" : ""}${x.evidence.avg_r}R per trade, t ${x.evidence.t_stat}, out-of-sample ${x.evidence.oos_avg_r}R, windows ${x.evidence.positive_windows}, max DD ${x.evidence.max_drawdown_r}R${(x.evidence.caveats ?? []).length ? ` · caveat: ${x.evidence.caveats.join(", ")}` : ""}`
+          : (x.evidence?.failed ?? []).join("; ")}</span>])} />
+      {rt && <p className="text-xs text-base-muted mt-3">Regime as a filter on the daily robots ({rt.trades} trades): {Object.entries(rt.verdict ?? {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(" · ")}. Without a filter {rt.filters?.none?.total_r}R; the regime is therefore shown and recorded, never blocking those robots.</p>}
+      <div className="mt-4">
+        <div className="stat-label mb-1">Latest decisions</div>
+        {dec.length ? <Table head={["Time (UTC)", "Market", "Source", "Regime", "Selected", "Why"]} rows={dec.map((d) => [
+          String(d.time).slice(0, 16).replace("T", " "), `${d.symbol} ${d.timeframe}`, d.source, d.regime,
+          <b className={d.selected === "NO_TRADE" ? "text-accent-down" : "text-accent-up"}>{d.selected}</b>,
+          <span className="whitespace-normal text-xs">{(d.reasons ?? [])[0]}</span>])} /> : <Empty>No decision recorded yet.</Empty>}
+      </div>
+    </Panel>
+  );
+}
+
 export default function AssistantPage() {
   const { data, error, reload } = useAssistant();
   const r = data?.report;
@@ -128,6 +170,7 @@ export default function AssistantPage() {
           <Plan p={r.plan} />
           <FitBars fit={r.strategy_fit_pct} />
           <Timeframes tfs={r.timeframes} />
+          <HybridSelector />
           <p className="text-[11px] text-base-muted">{r.disclaimer}</p>
         </>
       )}

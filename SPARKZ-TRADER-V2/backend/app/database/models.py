@@ -80,3 +80,4 @@ class EquityRow(Base):
 
 # the news centre tables (app/news/models.py) are part of the same database
 import app.news.models  # noqa: E402,F401
+import app.hybrid.models  # noqa: E402,F401

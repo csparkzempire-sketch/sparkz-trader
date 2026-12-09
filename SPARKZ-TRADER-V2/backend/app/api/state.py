@@ -26,6 +26,7 @@ class AppState:
         self.approval_bot = None       # app.approvals.telegram_bot.TelegramApprovals
         self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
         self.guard = None              # app.risk.guard.TradeGuard (BUY/SELL-only mode, margin level)
+        self.selector = None           # app.hybrid.selector.HybridSelector (which strategy may trade, recorded)
         self.weekly = None             # app.weekly_report.WeeklyReport
         self.news = None               # app.news.risk.NewsRiskMonitor (NORMAL / CAUTION / RESTRICTED for new trades)
         self.news_centre = None        # app.news.centre.NewsCentre (calendar, actuals, headlines, AI, alerts)
@@ -83,7 +84,10 @@ class AppState:
                     extra = rb.strategy.inst.margin_usd(intent.lots, t.mid) if t is not None else None
                 except Exception:
                     pass
-                return g.check(intent.direction, intent.symbol, extra) or p.check_robot_intent(intent)
+                why = g.check(intent.direction, intent.symbol, extra) or p.check_robot_intent(intent)
+                if why:
+                    return why
+                return self.robot_selector_gate(intent)
             r.robot.executor.portfolio_check = robot_check
         from app.news.centre import NewsCentre
         from app.news.risk import NewsRiskMonitor
@@ -91,6 +95,9 @@ class AppState:
             self.news_centre = NewsCentre(self.repo.Session, volatility_fn=self.gold_volatility)
         self.news = NewsRiskMonitor(self.news_centre)
         self.approvals.news = self.news
+        from app.hybrid.selector import HybridSelector
+        self.selector = HybridSelector(self.repo.Session, news=self.news, guard=self.guard)
+        self.approvals.selector = self.selector
         r.robot.risk.risk_scale_fn = self.news.risk_scale  # CAUTION: smaller trades (never larger)
         if live:
             r.robot.executor.news_check = self.news.check
@@ -101,6 +108,7 @@ class AppState:
                                     notify=self.approval_bot)
         self.scalper.news = self.news
         self.scalper.guard = self.guard
+        self.scalper.selector = self.selector
         self._build_weekly()
         from app.control import TradingPause
         self.control = TradingPause(lambda: self.runner.robot if self.runner else None, lambda: self.approvals,
@@ -119,6 +127,26 @@ class AppState:
             self.approval_bot.live_off = lambda: self.live_switch.turn_off("Telegram /live_off")
             self.guard.notify = self.approval_bot.message
             self.news_centre.notify = self.approval_bot.message
+
+    def robot_selector_gate(self, intent) -> str | None:
+        """The gold robot's opening order, through the hybrid selector (its own timeframe's closed candles)."""
+        if self.selector is None or self.runner is None:
+            return None
+        r = self.runner
+        from app.execution.mt5_executor import ORDERS
+        from app.hybrid.selector import account_mode
+        try:
+            df = r.provider.get_candles(r.s.market.timeframe, 600)
+            df = df.iloc[:-1] if df is not None and len(df) else df          # closed candles only
+        except Exception:
+            df = None
+        t = r.robot.last_tick
+        ex = (intent.meta or {}).get("exits") or {}
+        entry = (t.ask if intent.direction == "BUY" else t.bid) if t is not None else None
+        return self.selector.gate(intent.symbol, r.s.market.timeframe, df, spread=t.spread if t is not None else 0.0,
+                                  account=account_mode(ORDERS), side=intent.direction,
+                                  plan={"entry": entry, "stop": ex.get("stop")} if ex.get("stop") and entry else None,
+                                  source="gold robot")
 
     def gold_volatility(self) -> dict:
         """Gold's current 1h volatility (ATR14) against its recent normal (median of the last 100 hours), from the

@@ -1202,3 +1202,40 @@ result within 0.05R for 88–95 % of trades.
   but gives up the trades that run to 2R, and those pay for the losses.
 - Drawdowns and losing streaks did not get smaller.
 - **Decision:** the live robots keep the single exit. Split exits were not built into them.
+
+## 30. The market regime as a filter on the daily robots (`app/research/regime_filter.py`)
+
+**Question:** should the hybrid selector's regime (STRONG / WEAK BULLISH / BEARISH, RANGING, HIGH_VOLATILITY,
+UNCERTAIN; `app/hybrid/regime.py`, the assistant's own indicators and thresholds) be allowed to block the daily
+robots' trades?
+
+**Method:** the 925 trades of the gold, BTC and ETH daily robots (section 28), each labelled with the regime of the
+last daily candle closed before its entry. Three filters fixed in advance; chronological 60 / 40 split per market and
+3-year walk-forward windows. Adoption rule, also fixed in advance: higher average R AND no lower total R than no
+filter, in-sample and out-of-sample, with at least as many positive windows.
+
+| regime at entry | trades | avg R |
+|---|---|---|
+| UNCERTAIN | 221 | +0.157 |
+| RANGING | 178 | **+0.362** |
+| WEAK_BULLISH | 177 | +0.263 |
+| WEAK_BEARISH | 159 | +0.022 |
+| STRONG_BULLISH | 94 | +0.178 |
+| STRONG_BEARISH | 70 | +0.077 |
+| HIGH_VOLATILITY | 26 | +0.225 |
+
+| filter | trades | total R | in-sample avg | out-of-sample avg | positive windows |
+|---|---|---|---|---|---|
+| none | 925 | **177.2** | +0.166 | +0.230 | 7/7 |
+| with the regime's direction | 455 | 73.7 | +0.085 | +0.279 | 7/7 |
+| avoid HIGH_VOL / RANGING / UNCERTAIN | 500 | 72.3 | +0.072 | +0.251 | 6/7 |
+| strong regime only | 162 | 24.1 | −0.024 | +0.365 | 6/7 |
+
+**Reading:**
+- The robots' best trades come in RANGING markets (mostly support / resistance setups): a "trend only" rule throws
+  away their best trades.
+- Every filter cut total profit by more than half. The higher out-of-sample averages of the narrow filters come with
+  far fewer trades and a worse in-sample result: not a stable improvement.
+- **No filter was adopted.** In the hybrid selector the regime is advisory for the validated daily robots: recorded
+  and shown, never blocking. It does restrict the short-term strategies (scalping, range), which have no validated
+  edge in any regime.

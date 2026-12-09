@@ -139,6 +139,7 @@ class ScalpRobot:
         self.paused = False                       # app.control.TradingPause
         self.news = None
         self.guard = None                    # app.risk.guard.TradeGuard: BUY/SELL-only mode, margin level
+        self.selector = None                 # app.hybrid.selector.HybridSelector: SCALPING only where allowed
         self.lot = self.cfg.lot_start
         self.cycle: dict | None = None
         self.history: list[dict] = []
@@ -489,6 +490,16 @@ class ScalpRobot:
             if why:
                 self._say(f"{self.cfg.symbol}: waiting ({why})")
                 return False
+        if self.selector is not None:
+            from app.hybrid.selector import account_mode
+            side = "BUY" if sig["side"] == 1 else "SELL"
+            five = f["5m"]
+            why = self.selector.gate(self.cfg.symbol, "5m", five, spread=max(0.0, q["ask"] - q["bid"]),
+                                     account=account_mode(self.book), proposed="SCALPING", side=side,
+                                     source="scalper")
+            if why:
+                self._say(f"{self.cfg.symbol}: waiting ({why})")
+                return False
         try:
             self._open_cycle(sig["side"], q, sig)
         except ValueError as e:
@@ -651,7 +662,7 @@ class ScalpManager:
         self.lock = threading.RLock()
         self.robots: dict[str, ScalpRobot] = {}
         self.index: dict[str, int] = {}
-        self._paused, self._news, self._guard = False, None, None
+        self._paused, self._news, self._guard, self._selector = False, None, None, None
         self.running = False
         self._stop, self._thread = False, None
         self._load()
@@ -707,7 +718,7 @@ class ScalpManager:
                        order_base=ORDER_BASE + i * MARKET_BLOCK, tag="SPARKZ-S" if i == 0 else f"SPARKZ-S{sym[:7]}-",
                        owner="scalper" if i == 0 else f"scalper:{sym}")
         r.can_start = self._room
-        r.paused, r.news, r.guard = self._paused, self._news, self._guard
+        r.paused, r.news, r.guard, r.selector = self._paused, self._news, self._guard, self._selector
         self.robots[sym] = r
         return r
 
@@ -734,6 +745,16 @@ class ScalpManager:
         self._news = v
         for r in self.robots.values():
             r.news = v
+
+    @property
+    def selector(self):
+        return self._selector
+
+    @selector.setter
+    def selector(self, v) -> None:
+        self._selector = v
+        for r in self.robots.values():
+            r.selector = v
 
     @property
     def guard(self):

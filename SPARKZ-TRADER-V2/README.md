@@ -305,6 +305,26 @@ currencies, optional geopolitical and central-bank headlines. Each alert is rais
 `financial_news`, `news_sources`, `news_analysis`, `news_alerts`, `news_user_preferences` in the same SQLite file,
 created at start and kept for later study.
 
+### Hybrid strategy selector (INTELLIGENT HYBRID mode)
+
+`backend/app/hybrid/` decides, for a market at a moment, which strategy may act - TREND_FOLLOWING (the validated
+daily robots), SCALPING, RANGE_STRATEGY or NO_TRADE - and records why in the `strategy_decisions` table. The risk
+manager and every existing check still decide the trade afterwards; the selector never sizes or opens anything.
+- **Eligibility comes from the stored evidence** (`eligibility.py`): VALIDATED needs at least 100 trades, positive
+  expectancy after costs with t >= 2, a positive last 40 % (out-of-sample), at least 60 % positive 3-year windows
+  and a drawdown of at most 25R. Today: gold, BTC and ETH daily VALIDATED; scalping DEMO_ONLY (−0.12R per trade);
+  stand-alone range trading and other markets SHADOW (recorded, never executed); grids, martingale and lot
+  escalation RESEARCH_ONLY (refused for MT5). Only VALIDATED strategies may ever trade a real account.
+- **Regime** (`regime.py`): STRONG / WEAK BULLISH or BEARISH, RANGING, HIGH_VOLATILITY, NEWS_RISK, UNCERTAIN. Tested
+  as a filter on the daily robots' 925 trades (report section 30): it would have cut total profit by more than half,
+  so for them it is advisory only. It restricts scalping (trend and calm only, with the trend).
+- **NO_TRADE also when:** the candles are invalid or stale, the news monitor says RESTRICTED, the account guard has
+  a problem, or the spread is above 10 % of the risk to the stop.
+- **Where:** the multi-market robot's proposals and approvals, the gold robot's opening orders (MT5), the demo
+  scalper. Dashboard: Assistant page, "Hybrid strategy selector" (status, evidence, latest decisions, decide now).
+  API `/api/hybrid/status`, `/api/hybrid/decisions`, `/api/hybrid/decide`. `HYBRID_MODE=off` records decisions
+  without gating. Full audit of every strategy: `docs/STRATEGY_AUDIT.md`.
+
 ### Trade direction, margin guard, closing one position
 
 - **Trade direction** (phone app, Bot screen; or `TRADE_DIRECTION` in `.env`): **AUTO** (default: each robot

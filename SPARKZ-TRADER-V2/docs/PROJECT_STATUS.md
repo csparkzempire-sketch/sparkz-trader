@@ -155,6 +155,11 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
 
 ## 7. What is left to build or do
 
+### Hybrid strategy selector (December 2026) - done
+- `app/hybrid`: regime (8 labels), eligibility computed from the trade records, selector with stored decisions; gates the multi-market robot, the gold robot's MT5 orders and the demo scalper. See `docs/STRATEGY_AUDIT.md` and report section 30.
+- The regime does NOT filter the validated daily robots: tested on 925 trades, every filter cut total profit by more than half.
+- The multi-market robot now only trades VALIDATED markets (gold, BTC, ETH); others are SHADOW.
+
 ### Phase 1 audit (December 2026) - done and still open
 - Fixed: account-wide drawdown and daily-loss protection on MT5 equity, kept over restarts (H1, H2); "confidence" relabelled with real history (H4).
 - Open: swap costs missing from the backtests (H3); news sources not yet verified live (H5); gold spread unverified (M1); weak sub-strategies to test out-of-sample (M2); no walk-forward of the daily robots (M3); crash-path duplicate test (M4).
