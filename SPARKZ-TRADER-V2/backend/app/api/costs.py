@@ -95,7 +95,9 @@ def _no_constant(name):
     raise ValueError(f"{name} is not a number SPARKZ accepts")
 
 
-@router.post("/swaps/report")
+@router.post("/swaps/report", summary="Report MT5 symbol specifications (read-only collector)",
+             openapi_extra={"requestBody": {"required": True, "content": {"application/json": {
+                 "schema": SpecReportIn.model_json_schema()}}}})
 async def report(request: Request, x_bridge_token: str | None = Header(default=None)):
     _authorise(x_bridge_token)
     raw = await request.body()

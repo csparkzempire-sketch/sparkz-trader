@@ -225,3 +225,91 @@ def test_report_never_keeps_credentials(api):
     api.c.post("/api/costs/swaps/report", json=body, headers={"X-Bridge-Token": TOKEN})
     text = api.store.path.read_text()
     assert "secret" not in text and "51234567" not in text
+
+
+# ---------------------------------------------------------------- the REAL application (app.main), not a test router
+def test_the_running_application_serves_the_report_route(monkeypatch, tmp_path):
+    """Integration: the route is registered in app.main (OpenAPI lists POST), works with the dashboard password
+    switched ON (the collector has no dashboard login, only the bridge token), stores in SPECS, leaves ORDERS alone
+    and is returned by GET /api/costs/swaps."""
+    import app.main as m
+    from app.auth import hash_password
+    monkeypatch.setenv("SPARKZ_BRIDGE_TOKEN", TOKEN)
+    monkeypatch.setenv("SPARKZ_DASHBOARD_PASSWORD_HASH", hash_password("owner pass 123"))
+    monkeypatch.delenv("SPARKZ_DASHBOARD_PASSWORD", raising=False)
+    monkeypatch.setattr("app.config.DATA_DIR", tmp_path)
+    store = sw.SpecStore(tmp_path / "specs.json")
+    monkeypatch.setattr(sw, "SPECS", store)
+    monkeypatch.setattr(costs, "SPECS", store)
+    c = TestClient(m.app)
+
+    # registered in the application itself
+    def flat(routes, prefix=""):                         # FastAPI 0.165 nests included routers
+        for r in routes:
+            inner = getattr(r, "original_router", None)
+            if inner is not None:
+                yield from flat(inner.routes, prefix + getattr(inner, "prefix", ""))
+            elif getattr(r, "methods", None):
+                for meth in r.methods:
+                    path = r.path if r.path.startswith(prefix) else prefix + r.path
+                    yield path, meth, getattr(r, "endpoint", None)
+    routes = {(p, meth): ep for p, meth, ep in flat(m.app.routes)}
+    assert routes[("/api/costs/swaps/report", "POST")] is costs.report        # this exact handler, in app.main
+    assert routes[("/api/costs/swaps", "GET")] is costs.swaps
+    api = c.get("/openapi.json").json()
+    assert "post" in api["paths"]["/api/costs/swaps/report"] and "get" in api["paths"]["/api/costs/swaps"]
+    schema = api["paths"]["/api/costs/swaps/report"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+    assert {"specs", "failed", "account_demo", "server"} <= set(schema["properties"])
+
+    # token: the bridge token, not the dashboard login
+    body = report_body()
+    assert c.post("/api/costs/swaps/report", json=body).json()["detail"] == "invalid bridge token"
+    assert c.post("/api/costs/swaps/report", json=body, headers={"X-Bridge-Token": "x"}).status_code == 401
+    assert c.get("/api/costs/swaps").status_code == 401                  # reading stays behind the dashboard login
+    assert c.put("/api/costs/swaps/report", json=body, headers={"X-Bridge-Token": TOKEN}).status_code in (401, 405)
+
+    # bad data, NaN, infinity, missing fields
+    hdr = {"X-Bridge-Token": TOKEN}
+    for raw in (json.dumps(body).replace("-61.5", "NaN", 1), json.dumps(body).replace("-61.5", "Infinity", 1),
+                json.dumps(body).replace("-61.5", "-Infinity", 1), "{not json"):
+        assert c.post("/api/costs/swaps/report", content=raw, headers={**hdr, "Content-Type": "application/json"}).status_code == 422
+    missing = json.loads(json.dumps(body))
+    del missing["specs"][1]["swap_mode"]
+    assert c.post("/api/costs/swaps/report", json=missing, headers=hdr).status_code == 422
+    assert store.all() == {}
+
+    # a valid report: stored, account state untouched
+    before = ORDERS.account_report()
+    r = c.post("/api/costs/swaps/report", json=body, headers=hdr)
+    assert r.status_code == 200 and r.json()["stored"] == ["XAUUSDm", "BTCUSDm", "ETHUSDm"]
+    assert ORDERS.account_report() == before
+    assert set(store.all()) == {"XAUUSDM", "BTCUSDM", "ETHUSDM"}
+
+    # the GET endpoint returns them (with the dashboard login)
+    tok = c.post("/api/auth/login", json={"password": "owner pass 123"}).json()["token"]
+    g = c.get("/api/costs/swaps", headers={"Authorization": f"Bearer {tok}"}).json()
+    cur = g["current_broker"]["symbols"]
+    assert set(cur) == {"XAUUSDM", "BTCUSDM", "ETHUSDM"} and cur["XAUUSDM"]["source"] == "mt5_collector"
+    assert cur["XAUUSDM"]["long_cost_pct_per_year"] > 0 and g["swap_check"]["XAUUSD"]["broker"]["source"] == "mt5_collector"
+
+
+def test_the_collector_reaches_the_real_application_over_its_own_http_client(monkeypatch, tmp_path):
+    """The collector's own post function, pointed at app.main through the test client's transport."""
+    import app.main as m
+    monkeypatch.setenv("SPARKZ_BRIDGE_TOKEN", TOKEN)
+    monkeypatch.delenv("SPARKZ_DASHBOARD_PASSWORD", raising=False)
+    monkeypatch.delenv("SPARKZ_DASHBOARD_PASSWORD_HASH", raising=False)
+    store = sw.SpecStore(tmp_path / "specs.json")
+    monkeypatch.setattr(sw, "SPECS", store)
+    monkeypatch.setattr(costs, "SPECS", store)
+    c = TestClient(m.app)
+
+    def post(url, token, payload):                    # same contract as mt5_bridge.http_post
+        r = c.post(url.replace("http://sparkz", ""), json=payload, headers={"X-Bridge-Token": token})
+        if r.status_code >= 400:
+            raise RuntimeError(f"server answered HTTP {r.status_code}: {r.text[:300]}")
+        return r.json()
+    code, lines, _ = run(["--symbols", "XAUUSDm,ETHUSDm", "--server", "http://sparkz"], post=post)
+    assert code == 0 and "Server stored: XAUUSDm, ETHUSDm" in lines[-1] and set(store.all()) == {"XAUUSDM", "ETHUSDM"}
+    code, lines, _ = run(["--symbols", "XAUUSDm"], post=post, env={"SPARKZ_BRIDGE_TOKEN": "wrong"})
+    assert code == 4 and "HTTP 401" in lines[-1]

@@ -93,7 +93,9 @@ was adopted.** The regime is recorded and shown with every decision but never bl
 `symbol_info` / `account_info` (through a proxy that refuses every other MT5 function), never imports the Trader,
 works with BRIDGE_TRADE=false and EXECUTION_MODE=SIMULATION, and posts swap long / short, swap mode, triple-swap day,
 contract size, point, digits, tick value / size, currencies, spread, calculation mode and bid / ask to
-`POST /api/costs/swaps/report` (SPARKZ_BRIDGE_TOKEN; validated; stored apart from the trading account state). Never
+`POST /api/costs/swaps/report` (SPARKZ_BRIDGE_TOKEN; validated; stored apart from the trading account state). The
+route is exempt from the dashboard login (like `/api/bridge/*`) because the collector authenticates with the bridge
+token instead; reading the specs (`GET /api/costs/swaps`) still needs the dashboard login. Never
 the login, password or account name. A trading bridge run with `--trade` also reports the same fields. The server keeps the latest in `data/symbol_specs.json` and shows
 them at `/api/costs/swaps`. MT5's Python API gives **no trading-session table and no rollover time**, so rollover is
 assumed at 21:00 UTC (00:00 UTC run as a check: same conclusions). The broker's own numbers from the Exness account

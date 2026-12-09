@@ -58,11 +58,14 @@ def dashboard_key_ok(key: str | None, ip: str = "local") -> bool:
 
 
 OPEN_PATHS = ("/api/auth/login", "/api/auth/status")
+# machine endpoints that check SPARKZ_BRIDGE_TOKEN themselves instead of the dashboard login
+BRIDGE_TOKEN_ROUTES = {("POST", "/api/costs/swaps/report")}
 
 
 async def _dashboard_guard(request, call_next):
     p = request.url.path
-    if request.method == "OPTIONS" or not p.startswith("/api/") or p.startswith("/api/bridge/"):
+    if request.method == "OPTIONS" or not p.startswith("/api/") or p.startswith("/api/bridge/") \
+            or (request.method, p.rstrip("/")) in BRIDGE_TOKEN_ROUTES:
         return await call_next(request)
     a, ip = get_auth(), client_ip(request.headers, request.client)
     if a.enabled and not a.rate_ok(ip):
