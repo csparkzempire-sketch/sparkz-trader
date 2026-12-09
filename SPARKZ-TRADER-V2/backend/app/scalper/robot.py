@@ -469,7 +469,7 @@ class ScalpRobot:
             self._say(f"waiting: {why}")
             return False
         if self.news is not None:
-            n = self.news.check(self.cfg.symbol)
+            n = getattr(self.news, "check_scalper", self.news.check)(self.cfg.symbol)
             if n:
                 self._say(f"waiting: {n}")
                 return False

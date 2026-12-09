@@ -12,6 +12,7 @@ def client(tmp_path_factory):
     d = tmp_path_factory.mktemp("api")
     os.environ["SPARKZ_V2_DB_URL"] = f"sqlite:///{d / 'api.db'}"
     os.environ["MARKET_DATA_PROVIDER"] = "MOCK"
+    os.environ["NEWS_CENTRE"] = "off"                     # no background fetching from the internet in tests
     from app.main import app
     with TestClient(app) as c:
         for _ in range(50):
@@ -21,6 +22,7 @@ def client(tmp_path_factory):
         yield c
     os.environ.pop("SPARKZ_V2_DB_URL")
     os.environ.pop("MARKET_DATA_PROVIDER")
+    os.environ.pop("NEWS_CENTRE")
 
 
 def test_dashboard_has_every_panel(client):
@@ -165,3 +167,39 @@ def test_positions_endpoint_and_direction_setting(client):
     assert r.status_code == 200 and client.get("/api/positions").json()["guard"]["direction"] == "sell_only"
     client.post("/api/settings/reset/TRADE_DIRECTION")
     assert client.get("/api/positions").json()["guard"]["direction"] == "auto"
+
+
+def test_news_centre_endpoints(client):
+    from datetime import datetime, timedelta, timezone
+    from app.api.state import STATE
+    from app.news.providers import CalEvent
+    c = STATE.news_centre
+    now = datetime.now(timezone.utc)
+    c.store_events([CalEvent(title="CPI m/m", currency="USD", country="USD", time=now + timedelta(hours=2),
+                             impact="High", forecast="0.3%", previous="0.2%", source="test"),
+                    CalEvent(title="Retail Sales m/m", currency="USD", country="USD", time=now - timedelta(hours=1),
+                             impact="Medium", forecast="0.4%", previous="0.1%", actual="0.9%", source="test")])
+    c._mark(c.calendar.name, True, items=2)
+    o = client.get("/api/news/overview").json()
+    assert o["next_major"]["title"] == "CPI m/m" and o["timezone"] == "Africa/Lagos" and not o["calendar"]["stale"]
+    assert o["risk"][0]["mode"] == "CAUTION" and o["ai"]["available"] in (True, False)
+    cal = client.get("/api/news/calendar?when=this_week&impact=High&currency=USD").json()
+    assert [e["title"] for e in cal["events"]] == ["CPI m/m"] or now.weekday() == 6
+    rec = client.get("/api/news/calendar?when=recent").json()["events"]
+    r = next(e for e in rec if e["title"] == "Retail Sales m/m")
+    assert r["comparison"]["vs_forecast"] == "above" and r["status"] == "released"
+    assert client.get("/api/news/calendar?when=someday").status_code == 422
+    assert client.get("/api/news/calendar?tz=Mars/Base").status_code == 422
+    d = client.get(f"/api/news/events/{r['id']}").json()
+    assert d["notes"]["name"] == "US Retail Sales" and d["analysis"] is None
+    g = client.get("/api/news/gold").json()
+    assert any(i["family"] == "cpi" and i["next"] for i in g["items"]) and g["disclaimer"]
+    assert "headlines" in client.get("/api/news/feed").json()
+    assert client.post("/api/news/prefs/display", json={"timezone": "Europe/London"}).json()["display"]["timezone"] == "Europe/London"
+    assert client.post("/api/news/prefs/display", json={"timezone": "Nope/Nope"}).status_code == 422
+    client.post("/api/news/prefs/display", json={"timezone": "Africa/Lagos"})
+    risk = client.get("/api/news/risk?symbols=XAUUSD,EURGBP").json()
+    assert [m["mode"] for m in risk["markets"]] == ["CAUTION", "NORMAL"]
+    src = client.get("/api/news/sources").json()
+    assert {s["kind"] for s in src["sources"]} >= {"calendar", "actuals", "news", "ai"}
+    assert client.get("/api/news/alerts").json()["unread"] >= 0

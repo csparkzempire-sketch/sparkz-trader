@@ -30,6 +30,21 @@ if not exist ".env" (
   if errorlevel 1 goto :fail
 )
 
+rem install the Python packages again when backend\requirements.txt changed (a new version needs a new package)
+set "SPARKZ_REQ="
+for /f "usebackq delims=" %%H in (`powershell -NoProfile -Command "(Get-FileHash backend\requirements.txt -Algorithm SHA256).Hash"`) do set "SPARKZ_REQ=%%H"
+set "SPARKZ_REQ_OLD="
+if exist "backend\.sparkz-requirements" set /p SPARKZ_REQ_OLD=<"backend\.sparkz-requirements"
+if not "%SPARKZ_REQ%"=="%SPARKZ_REQ_OLD%" (
+  echo Installing the Python packages for this version ...
+  python -m pip install -q -r backend\requirements.txt
+  if not errorlevel 1 (
+    if defined SPARKZ_REQ > "backend\.sparkz-requirements" echo %SPARKZ_REQ%
+  ) else (
+    echo Some Python packages could not be installed: read the messages above. SPARKZ starts anyway.
+  )
+)
+
 rem build the dashboard when it is missing or its source changed (a new download): a fingerprint of
 rem frontend\src, frontend\public, package.json, index.html, mobile.html and vite.config.ts is kept in frontend\dist\.sparkz-build
 set "SPARKZ_FP="

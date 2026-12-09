@@ -247,6 +247,64 @@ and the open trade's entry, target and loss limit).
 `GET /api/chart` still returns the full label set (setups, levels, the price action map in `pa`) as JSON for
 other tools; the page no longer draws it.
 
+### Economic news & market intelligence (dashboard: Economic news)
+
+A page for the releases, central banks and headlines that move gold and the dollar, connected to the robots' risk
+engine. Everything comes from real sources; a value a source does not give is shown as "not available", never
+estimated. Code: `backend/app/news/` (providers, centre, risk, ai, gold notes), API `backend/app/api/news.py`
+(`/api/news/...`), page `frontend/src/pages/NewsPage.tsx`.
+
+**Sections:** News overview (next major release with countdown, high-impact events, today's events, XAUUSD headline
+sentiment, gold volatility from real 1h candles, the gold robot's news mode) · Economic calendar (today / tomorrow /
+this week / next week / recently released, impact and currency filters, red / orange / green impact, live countdowns,
+actual vs forecast vs previous) · Gold market intelligence (US data, Federal Reserve, other central banks and
+geopolitics: why each matters, what has tended to support or pressure gold, what to watch, next and last release) ·
+Live financial news (headline, time, source, category, instruments, official release vs news report, link) · AI news
+analysis (pre-news and post-news) · News alerts · News settings (timezone, alerts, news trading policy, source status).
+Times default to **Africa/Lagos (WAT)**; change it in News settings.
+
+**Data sources and keys** (put keys in `.env`; they never reach the browser; restart with START_SPARKZ.bat):
+
+| What | Source | Key | Cost |
+|---|---|---|---|
+| Calendar: events, times, impact, forecast, previous | Forex Factory weekly export (`nfs.faireconomy.media`) | none | free |
+| Calendar with actual values (alternative) | Financial Modeling Prep, `NEWS_CALENDAR_PROVIDER=fmp` + `FMP_API_KEY` | yes | paid plan (the economic calendar is not in FMP's free plan, per third-party comparisons - check FMP's pricing) |
+| Actual values of US releases (CPI, core CPI, PPI, PCE, NFP, unemployment, claims, retail sales, GDP, earnings) | FRED (St. Louis Fed), `FRED_API_KEY` | yes | free: https://fredaccount.stlouisfed.org/apikeys |
+| Headlines | Federal Reserve, BLS, BEA, US Treasury, ECB, Bank of England (official RSS), CNBC, MarketWatch (public RSS) | none | free |
+| More headlines | Finnhub `FINNHUB_API_KEY` (its economic calendar is premium and not used) | yes | free tier |
+| AI analysis and headline sentiment | Claude (Anthropic API): `ant auth login` on the PC, or `ANTHROPIC_API_KEY` | yes | pay per use; capped by `NEWS_AI_MAX_PER_DAY` (default 40) |
+
+Reuters, Bloomberg and the Financial Times have no free public feed and are not integrated. A FRED actual is shown
+only when FRED published a new observation on the release day (computed from the official series and labelled so);
+until then the actual stays "pending" / "not available". Sources are checked every few minutes; a failing or stale
+source (calendar older than 3 h, headlines older than 1 h) is shown on the page with its last error.
+
+**AI analysis** (Claude, model `NEWS_AI_MODEL`, default `claude-opus-5-5`): for an event it writes what is scheduled
+or happened, why it matters for gold, the expectation (only the calendar's forecast), result vs expectation, a
+possible bullish and bearish gold scenario, expected volatility, variables to watch and a short interpretation. It
+gets only the values above, SPARKZ's notes and the loaded headlines, and is told not to add numbers or news. Every
+output is labelled "AI analysis - not an official forecast" with the model and time. High-impact USD releases are
+analysed automatically once before and once after the release; others with the button. It never trades.
+
+**News risk monitor** (`backend/app/news/risk.py`; settings in News settings, defaults in `.env`):
+- **NORMAL:** normal strategy and risk limits.
+- **CAUTION** (high-impact event for the market's currencies within 120 min before / 60 after): new trades of the
+  gold robot and the multi-market robot use `NEWS_CAUTION_RISK_SCALE` x the risk (default 0.5; if even 0.01 lot is
+  too big for the reduced risk, the trade is skipped); the demo scalper waits.
+- **RESTRICTED** (inside the event's window: default 30/30 min; FOMC 60/90, CPI and NFP 45/45, PCE 30/30; switch
+  any group off): no new position.
+- Open positions keep their stop loss and take profit and are managed as usual. The news never opens, closes or
+  enlarges a trade and never removes a stop. If the calendar cannot be loaded, "if the calendar cannot be loaded"
+  decides: allow (default, shown as "news protection NOT active"), caution, or restrict.
+
+**Alerts:** in the page (and on Telegram if switched on) 60 / 30 / 15 / 5 minutes before and at the release, then
+when the actual arrives and when it is far from the forecast; FOMC, CPI, NFP, PCE, all high-impact events for chosen
+currencies, optional geopolitical and central-bank headlines. Each alert is raised once (stored with a unique key).
+
+**Database:** tables `economic_events`, `news_event_history` (every change of forecast / actual / time),
+`financial_news`, `news_sources`, `news_analysis`, `news_alerts`, `news_user_preferences` in the same SQLite file,
+created at start and kept for later study.
+
 ### Trade direction, margin guard, closing one position
 
 - **Trade direction** (phone app, Bot screen; or `TRADE_DIRECTION` in `.env`): **AUTO** (default: each robot

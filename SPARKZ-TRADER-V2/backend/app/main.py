@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import auth as auth_api
 from app.api import settings as settings_api
 from app.api import live as live_api
-from app.api import (account, approvals, assistant, backtest, baskets, bot, bridge, chart, control, execution, market, mobile, positions, scalper,
+from app.api import (account, approvals, assistant, backtest, baskets, bot, bridge, chart, control, execution, market, mobile, news, positions, scalper,
                      strategy, system, trades, weekly)
 from app.api.state import STATE
 from app.auth import client_ip, get_auth
@@ -82,7 +82,7 @@ app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http
                    allow_methods=["*"], allow_headers=["*"])
 for r in (market.router, bot.router, mobile.router, scalper.router, strategy.router, baskets.router, account.router, backtest.router, system.router,
           bridge.router, assistant.router, execution.router, chart.router, trades.router, approvals.router, weekly.router,
-          control.router, auth_api.router, settings_api.router, live_api.router, positions.router):
+          control.router, auth_api.router, settings_api.router, live_api.router, positions.router, news.router):
     app.include_router(r)
 
 

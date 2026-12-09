@@ -76,3 +76,7 @@ class EquityRow(Base):
     balance: Mapped[float] = mapped_column(Float)
     floating: Mapped[float] = mapped_column(Float)
     positions: Mapped[int] = mapped_column(Integer)
+
+
+# the news centre tables (app/news/models.py) are part of the same database
+import app.news.models  # noqa: E402,F401
