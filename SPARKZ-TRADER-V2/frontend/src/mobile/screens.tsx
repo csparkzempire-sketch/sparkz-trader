@@ -232,6 +232,7 @@ const DIRS: [string, string][] = [["auto", "AUTO"], ["buy_only", "BUY only"], ["
 function DirectionCard({ say }: { say: (m: string) => void }) {
   const [g, setG] = useState<Dict | null>(null);
   const [busy, setBusy] = useState(false);
+  const [askReset, setAskReset] = useState(false);
   const load = () => get("/api/positions").then((d) => setG(d.guard)).catch(() => setG(null));
   useEffect(() => { load(); const t = setInterval(load, 15_000); return () => clearInterval(t); }, []);
   if (!g) return null;
@@ -243,6 +244,12 @@ function DirectionCard({ say }: { say: (m: string) => void }) {
   };
   const lv = g.margin_level;
   const low = isNum(lv) && g.min_level && lv < g.min_level;
+  const ag: Dict | null = g.account ?? null;
+  const resetPeak = async () => {
+    setBusy(true); buzz(20);
+    try { await post("/api/positions/guard/reset-peak"); say("Account guard reset."); load(); }
+    catch (e) { say((e as Error).message); } finally { setBusy(false); setAskReset(false); }
+  };
   return (
     <section className="card">
       <h3>Trade direction</h3>
@@ -257,6 +264,24 @@ function DirectionCard({ say }: { say: (m: string) => void }) {
       <div className="row" style={{ marginTop: 10 }}><span className="k">Margin level</span>
         <span className={`v num ${low ? "down" : ""}`}>{isNum(lv) ? `${money(lv, 0)} %` : "no trade open"}</span></div>
       <p className="muted" style={{ fontSize: 12, margin: "4px 0 0" }}>Margin guard: no new trade below {money(g.min_level, 0)} %; below {money(g.alert_level, 0)} % the newest SPARKZ trade is closed and you are told.</p>
+      {ag && <>
+        <h3 style={{ marginTop: 16 }}>Account guard</h3>
+        <div className="row"><span className="k">Today (limit {money(ag.daily_loss_limit_pct, 1)} %)</span><span className="v num">{isNum(ag.equity) ? `−${money(ag.daily_loss_pct, 2)} %` : "no MT5 report"}</span></div>
+        <div className="row"><span className="k">From the high point (limit {money(ag.max_drawdown_pct, 1)} %)</span><span className="v num">{isNum(ag.equity) ? `−${money(ag.drawdown_pct, 2)} %` : "—"}</span></div>
+        {ag.problem && <p className="down" style={{ fontSize: 13, margin: "8px 0" }}>{ag.problem}</p>}
+        <p className="muted" style={{ fontSize: 12, margin: "4px 0 8px" }}>Measured on MT5 equity for all robots together and saved on the PC, so a restart does not reset it. Open trades are never closed by it.</p>
+        <button className="btn dark" disabled={busy} onClick={() => setAskReset(true)}>Reset the high point</button>
+      </>}
+      {askReset && (
+        <Sheet onClose={() => setAskReset(false)}>
+          <h2>Reset the account guard?</h2>
+          <p>The drawdown is measured again from today's equity ({money(ag?.equity)}). Do this after you have checked what went wrong, or after a deposit or withdrawal. It is written in the event log and told to Telegram.</p>
+          <div className="btns">
+            <button className="btn ghost" onClick={() => setAskReset(false)}>Cancel</button>
+            <button className="btn gold" disabled={busy} onClick={resetPeak}>Reset</button>
+          </div>
+        </Sheet>
+      )}
     </section>
   );
 }

@@ -29,12 +29,15 @@ def fmt(v, digits) -> str:
 def proposal_text(p: dict) -> str:
     d = p.get("digits")
     top = ", ".join(f"{k.replace('_', ' ')} {v}%" for k, v in (p.get("top_strategies") or []))
+    ah = p.get("agreement_history") or {}
+    hist = f"\nHistory at this agreement level: {ah['text']}" if ah.get("text") else ""
     past = (f"\nPast record of this setup: target first in {p['past_hit_rate_pct']}% of {p['past_samples']}"
             if p.get("past_samples") else "")
     return (f"🔔 Proposal #{p['id']}: {p['side']} {p['symbol']} ({p['timeframe']})\n"
             f"Entry ≈ {fmt(p['entry'], d)}   SL {fmt(p['stop'], d)}   TP {fmt(p['target'], d)}   "
             f"(1:{p['risk_reward']})\n"
-            f"Confidence {p.get('confidence_pct')}% · bias {p.get('bias')} · {str(p.get('strategy', '')).replace('_', ' ')}"
+            f"Strategy agreement {p.get('confidence_pct')}% (not a probability) · bias {p.get('bias')} · "
+            f"{str(p.get('strategy', '')).replace('_', ' ')}{hist}"
             f"{past}\nTop strategies now: {top}\n"
             f"Risk if approved: about {p['risk_per_trade']:g} (account currency) at the stop loss.\n"
             f"Expires {p['expires_at'][11:16]} UTC. Nothing is placed unless you approve.")

@@ -67,7 +67,7 @@ export default function AssistantBacktestPage() {
                 ? <input className={input} type="number" step="0.01" min="0" value={f.spread} onChange={(e) => set("spread", Number(e.target.value))} />
                 : <div className="text-sm py-2">{mk?.costs ?? "typical"}</div>}
             </Field>
-            <Field label="Confidence needed" hint="0.55 = 55%, as live">
+            <Field label="Strategy agreement needed" hint="0.55 = 55% of the strategies' votes, as live (not a probability)">
               <input className={input} type="number" step="0.05" min="0" max="1" value={f.min_confidence} onChange={(e) => set("min_confidence", Number(e.target.value))} />
             </Field>
             <Field label="Decision rule">
@@ -118,8 +118,8 @@ export default function AssistantBacktestPage() {
                     [NAMES[k] ?? k, v.trades, num(v.win_rate_pct, 1), num(v.expectancy_r, 3), <span className={v.net_usd >= 0 ? "text-accent-up" : "text-accent-down"}>{signedMoney(v.net_usd)}</span>])} />
               </Panel>
             </div>
-            <Panel title="By confidence">
-              <Table head={["Confidence", "Trades", "Win %", "Avg R", "Net $"]} align={["l", "r", "r", "r", "r"]}
+            <Panel title="By strategy agreement (higher is not automatically better: check the Avg R column)">
+              <Table head={["Agreement", "Trades", "Win %", "Avg R", "Net $"]} align={["l", "r", "r", "r", "r"]}
                 rows={Object.entries(r.by_band ?? {}).map(([k, v]: [string, any]) => [`${k}%`, v.trades, num(v.win_rate_pct, 1), num(v.expectancy_r, 3), signedMoney(v.net_usd)])} />
             </Panel>
             <Panel title={`Latest ${allTrades ? r.trades?.length ?? 0 : Math.min(30, r.trades?.length ?? 0)} trades`}

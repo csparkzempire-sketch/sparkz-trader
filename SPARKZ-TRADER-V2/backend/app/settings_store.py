@@ -46,6 +46,10 @@ SPEC = [
     Item("MARGIN_ALERT_LEVEL", "All robots", "Margin guard: close the newest trade below (%, 0 = off)", "float",
          0, 100000, help="Below this, Telegram is told and the newest SPARKZ position is closed (one a minute) "
                          "until the level is back above it. Brokers force-close far lower (Exness: stop out 0 %)."),
+    Item("ACCOUNT_DAILY_LOSS_PERCENT", "All robots", "Account guard: daily loss limit (% of MT5 equity, 0 = off)",
+         "float", 0, 50, help="No new trade from any robot once MT5 equity is this far below the day's start (UTC)."),
+    Item("ACCOUNT_MAX_DRAWDOWN_PERCENT", "All robots", "Account guard: maximum drawdown (% below the high point, 0 = off)",
+         "float", 0, 90, help="No new trade from any robot until you reset it on the Bot screen."),
     Item("SCALP_MODE", "Scalper (demo)", "Mode", "choice", choices=("press", "ladder")),
     Item("SCALP_MARKETS", "Scalper (demo)", "Markets (all, or e.g. XAUUSD,EURUSD,BTCUSD)", "markets"),
     Item("SCALP_MAX_MARKETS", "Scalper (demo)", "Runs open at the same time", "int", 1, 20),
@@ -69,6 +73,7 @@ SCALP_FIELDS = {"SCALP_MODE": "mode", "SCALP_MARKETS": "markets", "SCALP_MAX_MAR
                 "SCALP_PRESS_SL_ATR": "press_sl_atr", "SCALP_LOT_CAP": "lot_cap", "SCALP_MAX_MINUTES": "max_minutes",
                 "SCALP_SECONDS_WINDOW": "seconds_window"}
 GUARD_FIELDS = {"TRADE_DIRECTION": "direction", "MARGIN_MIN_LEVEL": "min_level", "MARGIN_ALERT_LEVEL": "alert_level"}
+ACCOUNT_FIELDS = {"ACCOUNT_DAILY_LOSS_PERCENT": "daily_loss_pct", "ACCOUNT_MAX_DRAWDOWN_PERCENT": "max_drawdown_pct"}
 APPROVAL_FIELDS = {"APPROVAL_RISK_PERCENT": "risk_percent", "APPROVAL_RISK": "risk", "APPROVAL_MAX_OPEN": "max_open"}
 
 
@@ -138,6 +143,9 @@ class SettingsStore:
         g = getattr(S, "guard", None)
         for k, f in GUARD_FIELDS.items():
             out[k] = getattr(g, f) if g is not None else None
+        ag = getattr(g, "account", None)
+        for k, f in ACCOUNT_FIELDS.items():
+            out[k] = getattr(ag, f) if ag is not None else None
         sc = S.scalper.cfg if S.scalper is not None else None
         for k, f in SCALP_FIELDS.items():
             out[k] = getattr(sc, f) if sc is not None else None
@@ -191,6 +199,10 @@ class SettingsStore:
             for k, f in GUARD_FIELDS.items():
                 if k in vals:
                     setattr(g, f, vals[k])
+            if getattr(g, "account", None) is not None:
+                for k, f in ACCOUNT_FIELDS.items():
+                    if k in vals:
+                        setattr(g.account, f, float(vals[k]))
         if new_scalp is not None:
             S.scalper.cfg = new_scalp
             for r in S.scalper.robots.values():
@@ -245,6 +257,9 @@ class SettingsStore:
             return getattr(s.risk, RISK_FIELDS[key])
         if key == "TOTAL_RISK_PERCENT":
             return total_risk_percent(self.env)
+        if key in ACCOUNT_FIELDS:
+            from app.risk.account_guard import AccountGuard
+            return getattr(AccountGuard.from_env(None, self.env), ACCOUNT_FIELDS[key])
         if key in GUARD_FIELDS:
             from app.risk.guard import TradeGuard
             return getattr(TradeGuard.from_env(None, self.env), GUARD_FIELDS[key])

@@ -42,6 +42,7 @@ class TradeGuard:
         self.log = None                     # (kind, text) -> None: the event log
         self._last_action = 0.0
         self.last_alert: dict | None = None
+        self.account = None                 # app.risk.account_guard.AccountGuard: daily loss + drawdown on MT5 equity
 
     @classmethod
     def from_env(cls, book, env=os.environ) -> "TradeGuard":
@@ -49,13 +50,13 @@ class TradeGuard:
         return cls(book, d, _num(env, "MARGIN_MIN_LEVEL", 1000), _num(env, "MARGIN_ALERT_LEVEL", 300))
 
     # ------------------------------------------------------------------ account
-    def account(self) -> tuple[float | None, float | None]:
+    def _equity_margin(self) -> tuple[float | None, float | None]:
         acc = (self.book.account_report() if self.book is not None else None) or {}
         eq, used = acc.get("equity"), acc.get("margin")
         return (float(eq) if eq else None), (float(used) if used is not None else None)
 
     def margin_level(self) -> float | None:
-        eq, used = self.account()
+        eq, used = self._equity_margin()
         if eq is None or not used:
             return None                     # nothing open: no level
         return eq / used * 100
@@ -73,9 +74,15 @@ class TradeGuard:
         why = self.direction_problem(side, symbol)
         if why:
             return why
+        if self.account is not None:
+            eq, _ = self.account_equity()
+            self.account.observe(eq)
+            why = self.account.problem()
+            if why:
+                return why
         if not self.min_level:
             return None
-        eq, used = self.account()
+        eq, used = self._equity_margin()
         if eq is None or used is None:
             return None                     # no MT5 report: the other checks decide
         after = used + (extra_margin or 0.0)
@@ -89,6 +96,30 @@ class TradeGuard:
         return None
 
     # ------------------------------------------------------------------ watching open trades
+    def account_equity(self) -> tuple[float | None, float | None]:
+        acc = (self.book.account_report() if self.book is not None else None) or {}
+        eq = acc.get("equity")
+        return (float(eq) if eq else None), acc.get("balance")
+
+    def watch_account(self) -> list[str]:
+        """Every few seconds: feed the account guard and send its alerts (each once)."""
+        if self.account is None:
+            return []
+        eq, _ = self.account_equity()
+        msgs = self.account.observe(eq)
+        for m in msgs:
+            if self.notify is not None:
+                try:
+                    self.notify(m)
+                except Exception:
+                    pass
+            if self.log is not None:
+                try:
+                    self.log("ACCOUNT_GUARD", m)
+                except Exception:
+                    pass
+        return msgs
+
     def watch(self) -> dict | None:
         """Called every few seconds: below MARGIN_ALERT_LEVEL, warn and close the newest SPARKZ position."""
         if not self.alert_level:
@@ -132,7 +163,7 @@ class TradeGuard:
 
         def loop():
             while not self._stop:
-                for f in (self.watch, extra):
+                for f in (self.watch_account, self.watch, extra):
                     if f is not None:
                         try:
                             f()
@@ -149,4 +180,5 @@ class TradeGuard:
     def snapshot(self) -> dict:
         lv = self.margin_level()
         return {"direction": self.direction, "margin_level": None if lv is None else round(lv, 1),
-                "min_level": self.min_level, "alert_level": self.alert_level, "last_alert": self.last_alert}
+                "min_level": self.min_level, "alert_level": self.alert_level, "last_alert": self.last_alert,
+                "account": self.account.snapshot() if self.account is not None else None}

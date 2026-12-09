@@ -36,3 +36,25 @@ def close(ticket: int):
     except Exception:
         pass
     return clean(p)
+
+
+@router.post("/guard/reset-peak")
+def reset_peak():
+    """Restart the account guard's drawdown measure from today's equity (after checking, or after a deposit or
+    withdrawal). Logged and told to Telegram."""
+    g = STATE.guard
+    if g is None or g.account is None:
+        raise HTTPException(503, "the server is starting")
+    snap = g.account.reset_peak("the phone app / dashboard")
+    text = f"Account guard reset from the app: drawdown now measured from equity {snap['equity']}"
+    try:
+        from datetime import datetime, timezone
+        STATE.runner.robot.log.add(datetime.now(timezone.utc), "ACCOUNT_GUARD", text, {})
+    except Exception:
+        pass
+    if g.notify is not None:
+        try:
+            g.notify("🔄 " + text)
+        except Exception:
+            pass
+    return clean(snap)

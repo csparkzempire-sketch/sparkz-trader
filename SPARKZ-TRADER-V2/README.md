@@ -315,6 +315,16 @@ created at start and kept for later study.
   `MARGIN_MIN_LEVEL` (default 1000 %). Below `MARGIN_ALERT_LEVEL` (default 300 %), Telegram is told and the newest
   SPARKZ position is closed, one a minute, until the level is back above it. Exness force-closes far lower (margin
   call 60 %, stop out 0 %); 0 turns either rule off. Both are in the phone's Settings.
+- **Account guard** (`app/risk/account_guard.py`): measured on MT5 EQUITY for all robots together and saved in
+  `data/account_guard.json`, so a restart does not reset it. Daily loss: no new trade from any robot once equity is
+  `ACCOUNT_DAILY_LOSS_PERCENT` (default 3) below the UTC day's start, until 00:00 UTC. Drawdown: no new trade once
+  equity is `ACCOUNT_MAX_DRAWDOWN_PERCENT` (default 10) below its high point, until you press **Reset the high point**
+  on the phone's Bot screen (also needed after a deposit or withdrawal). Telegram is told once; `/status` shows both.
+  Open trades are not closed by it (the emergency stop does that).
+- **Strategy agreement, not "confidence":** the assistant's percentage is the share of its strategies' votes that
+  agree, not a chance of winning - in the daily history tests higher agreement did not give better results. The
+  app now calls it "strategy agreement (not a probability)" and shows, for daily markets with a history study, how
+  trades at the same agreement level actually did (`app/assistant/calibration.py`).
 - **Close one position:** phone app, Trade screen: tap a position, then **Close this position**. Only positions
   SPARKZ opened are listed (gold robot, multi-market robot, scalper). `GET /api/positions`,
   `POST /api/positions/{ticket}/close`. Needs the bridge from this version (START_SPARKZ.bat now restarts it).
