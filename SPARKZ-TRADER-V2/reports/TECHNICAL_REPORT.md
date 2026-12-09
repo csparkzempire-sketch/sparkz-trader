@@ -1239,3 +1239,40 @@ filter, in-sample and out-of-sample, with at least as many positive windows.
 - **No filter was adopted.** In the hybrid selector the regime is advisory for the validated daily robots: recorded
   and shown, never blocking. It does restrict the short-term strategies (scalping, range), which have no validated
   edge in any regime.
+
+## 31. Overnight swap sensitivity and stricter validation of the daily robots (`app/research/swap_sensitivity.py`, `app/hybrid/eligibility.py`)
+
+**Question:** the daily robots hold trades for about 11 nights, but no history test charged overnight swap. How much
+financing can each absorb, and do their statistics survive a stricter test?
+
+**Swap data.** Historical swap rates are not available (MT5 keeps none; brokers change them). The trading bridge now
+reports the broker's current specification (`symbol_info`: swap long / short, mode, triple day, contract size, point),
+kept in `data/symbol_specs.json` and shown at `/api/costs/swaps`. No MT5 is available in the development environment,
+so the Exness numbers are not in this report.
+
+**Method (fixed beforehand).** Each trade of `portfolio_trades_{XAUUSD,BTCUSD,ETHUSD}.json` is charged
+`nights x rate / 365 x entry / |entry - stop|` R, for rates 0-40 %/yr, on longs only, shorts only and both. Nights =
+rollovers at 21:00 UTC between entry and exit; gold Monday-Friday with Wednesday x3, crypto every day. Credits are
+never counted. Results in `reports/studies/swap_sensitivity.json`.
+
+| Market | Trades | Original avg R / total R / t | Avg nights | Entry ÷ risk | Break-even rate (avg R = 0): both / long / short | t falls below 2 (both) | At 5 %/yr both | At 10 %/yr both | At 20 %/yr both |
+|---|---|---|---|---|---|---|---|---|---|
+| XAUUSD | 487 | +0.130 / 63.2 / 2.36 | 11.0 | 60 | 10.5 / 19.1 / 23.5 % | 1.7 % | +0.068R | +0.007R | −0.116R |
+| BTCUSD | 232 | +0.254 / 59.0 / 3.07 | 11.4 | 18 | 68.7 / 123.5 / 155.0 % | 24.5 % | +0.236R | +0.217R | +0.180R |
+| ETHUSD | 206 | +0.267 / 55.1 / 3.16 | 12.2 | 13 | 91.7 / 163.5 / 209.0 % | 33.8 % | +0.253R | +0.238R | +0.209R |
+
+Rollover at 00:00 UTC instead changes the break-even rates by under 3 %. Gold's longest holds (8+ nights, 272 trades)
+make all of its profit and carry most of the swap: at 20 %/yr both buckets turn negative.
+
+**Stricter statistics.** The t used is now the smallest of plain, HAC (Newey-West) and month-sum t; a moving-block
+bootstrap interval must lie above 0; a Bonferroni bar (critical t 2.96 for 33 configurations tried) is required for
+VALIDATED. Gold: used t 2.31 (fails the bar); BTC 2.95 (fails by 0.01); ETH 3.16 (passes). Bootstrap 95 % intervals:
+gold +0.041 … +0.216R, BTC +0.121 … +0.406R, ETH +0.140 … +0.406R.
+
+**Provenance.** The study's strategy code, preset and evidence are fingerprinted (`app/hybrid/provenance.py`,
+`reports/studies/provenance.json`); the logic at the evidence commits 694394e / 752dad8 equals today's.
+
+**Conclusion.** Gold, BTC and ETH are PROVISIONALLY_VALIDATED (demo and research only). Gold's edge is fragile: a
+swap of a few % a year removes its significance and ~10 %/yr both sides removes the edge. BTC and ETH absorb large
+swaps. Promotion to VALIDATED needs the broker's actual swaps (2x must leave a positive average), the multiple-testing
+bar, a matching fingerprint and an independently recorded check (`docs/STRATEGY_AUDIT.md` section 6).

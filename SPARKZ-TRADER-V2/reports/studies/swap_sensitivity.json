@@ -1,0 +1,1066 @@
+{
+  "method": "(fixed before looking at the results):\n  - Trades: reports/studies/portfolio_trades_{XAUUSD,BTCUSD,ETHUSD}.json (daily assistant robots, after spread).\n  - Nights charged: each broker rollover between entry and exit. Rollover = 21:00 UTC (00:00 on a UTC+3 summer\n    server); 00:00 UTC is run as an alternative. Gold: Monday-Friday rollovers, Wednesday charged x3 (MT5's usual\n    triple day, covering the weekend) = 7 charges a week. Crypto: every calendar day, weekends included.\n  - Cost in R of one charged night = annual rate / 365 x entry price / |entry - stop|  (the trade's risk).\n  - Rates: 0, 2, 5, 10, 15, 20, 30, 40 % a year, charged on longs only, shorts only, and both sides.\n    (Charging both sides is the harsh case: in practice one side is often cheaper or even credited.)\n  - Break-even rates: the annual rate at which the average R reaches 0, and at which the t-statistic (the smaller\n    of the plain and the HAC t, app/hybrid/stats.py) falls below 2.\n  - Holding-time buckets and weekend / triple-day exposure are shown so the cost can be judged per trade type.\n  - Current broker rates, when the trading bridge has reported them (data/symbol_specs.json), are converted to the\n    same annual % and placed on the same scale. They are TODAY's rates: past rates may have been higher or lower.",
+  "rollover_utc_hour": 21,
+  "markets": {
+    "XAUUSD": {
+      "trades": 487,
+      "original": {
+        "avg_r": 0.13,
+        "total_r": 63.2,
+        "t": 2.36,
+        "hac_t": 2.6,
+        "hac_ci95": [
+          0.032,
+          0.227
+        ]
+      },
+      "exposure": {
+        "avg_nights": 11.0,
+        "avg_nights_long": 11.94,
+        "avg_nights_short": 9.92,
+        "held_over_weekend_pct": 74.1,
+        "crossed_triple_day_pct": 74.5,
+        "avg_entry_over_risk": 60.2,
+        "cost_r_per_trade_at_10pct": 0.123
+      },
+      "grid": {
+        "both": {
+          "0": {
+            "avg_r": 0.13,
+            "total_r": 63.2,
+            "t": 2.36,
+            "hac_t": 2.6,
+            "hac_ci95": [
+              0.032,
+              0.227
+            ]
+          },
+          "2": {
+            "avg_r": 0.105,
+            "total_r": 51.2,
+            "t": 1.92,
+            "hac_t": 2.11,
+            "hac_ci95": [
+              0.008,
+              0.203
+            ]
+          },
+          "5": {
+            "avg_r": 0.068,
+            "total_r": 33.2,
+            "t": 1.25,
+            "hac_t": 1.37,
+            "hac_ci95": [
+              -0.029,
+              0.166
+            ]
+          },
+          "10": {
+            "avg_r": 0.007,
+            "total_r": 3.2,
+            "t": 0.12,
+            "hac_t": 0.13,
+            "hac_ci95": [
+              -0.091,
+              0.104
+            ]
+          },
+          "15": {
+            "avg_r": -0.055,
+            "total_r": -26.7,
+            "t": -1.02,
+            "hac_t": -1.1,
+            "hac_ci95": [
+              -0.153,
+              0.043
+            ]
+          },
+          "20": {
+            "avg_r": -0.116,
+            "total_r": -56.7,
+            "t": -2.17,
+            "hac_t": -2.31,
+            "hac_ci95": [
+              -0.215,
+              -0.018
+            ]
+          },
+          "30": {
+            "avg_r": -0.24,
+            "total_r": -116.7,
+            "t": -4.48,
+            "hac_t": -4.64,
+            "hac_ci95": [
+              -0.341,
+              -0.138
+            ]
+          },
+          "40": {
+            "avg_r": -0.363,
+            "total_r": -176.6,
+            "t": -6.75,
+            "hac_t": -6.79,
+            "hac_ci95": [
+              -0.467,
+              -0.258
+            ]
+          }
+        },
+        "long_only": {
+          "0": {
+            "avg_r": 0.13,
+            "total_r": 63.2,
+            "t": 2.36,
+            "hac_t": 2.6,
+            "hac_ci95": [
+              0.032,
+              0.227
+            ]
+          },
+          "2": {
+            "avg_r": 0.116,
+            "total_r": 56.6,
+            "t": 2.12,
+            "hac_t": 2.34,
+            "hac_ci95": [
+              0.019,
+              0.213
+            ]
+          },
+          "5": {
+            "avg_r": 0.096,
+            "total_r": 46.6,
+            "t": 1.76,
+            "hac_t": 1.94,
+            "hac_ci95": [
+              -0.001,
+              0.192
+            ]
+          },
+          "10": {
+            "avg_r": 0.062,
+            "total_r": 30.1,
+            "t": 1.14,
+            "hac_t": 1.26,
+            "hac_ci95": [
+              -0.034,
+              0.158
+            ]
+          },
+          "15": {
+            "avg_r": 0.028,
+            "total_r": 13.5,
+            "t": 0.51,
+            "hac_t": 0.57,
+            "hac_ci95": [
+              -0.068,
+              0.123
+            ]
+          },
+          "20": {
+            "avg_r": -0.006,
+            "total_r": -3.0,
+            "t": -0.12,
+            "hac_t": -0.13,
+            "hac_ci95": [
+              -0.102,
+              0.089
+            ]
+          },
+          "30": {
+            "avg_r": -0.074,
+            "total_r": -36.1,
+            "t": -1.37,
+            "hac_t": -1.52,
+            "hac_ci95": [
+              -0.17,
+              0.021
+            ]
+          },
+          "40": {
+            "avg_r": -0.142,
+            "total_r": -69.2,
+            "t": -2.62,
+            "hac_t": -2.88,
+            "hac_ci95": [
+              -0.239,
+              -0.045
+            ]
+          }
+        },
+        "short_only": {
+          "0": {
+            "avg_r": 0.13,
+            "total_r": 63.2,
+            "t": 2.36,
+            "hac_t": 2.6,
+            "hac_ci95": [
+              0.032,
+              0.227
+            ]
+          },
+          "2": {
+            "avg_r": 0.119,
+            "total_r": 57.8,
+            "t": 2.16,
+            "hac_t": 2.38,
+            "hac_ci95": [
+              0.021,
+              0.217
+            ]
+          },
+          "5": {
+            "avg_r": 0.102,
+            "total_r": 49.8,
+            "t": 1.86,
+            "hac_t": 2.03,
+            "hac_ci95": [
+              0.004,
+              0.201
+            ]
+          },
+          "10": {
+            "avg_r": 0.075,
+            "total_r": 36.3,
+            "t": 1.36,
+            "hac_t": 1.47,
+            "hac_ci95": [
+              -0.025,
+              0.174
+            ]
+          },
+          "15": {
+            "avg_r": 0.047,
+            "total_r": 22.9,
+            "t": 0.86,
+            "hac_t": 0.91,
+            "hac_ci95": [
+              -0.054,
+              0.148
+            ]
+          },
+          "20": {
+            "avg_r": 0.019,
+            "total_r": 9.5,
+            "t": 0.35,
+            "hac_t": 0.37,
+            "hac_ci95": [
+              -0.083,
+              0.122
+            ]
+          },
+          "30": {
+            "avg_r": -0.036,
+            "total_r": -17.4,
+            "t": -0.64,
+            "hac_t": -0.66,
+            "hac_ci95": [
+              -0.142,
+              0.07
+            ]
+          },
+          "40": {
+            "avg_r": -0.091,
+            "total_r": -44.2,
+            "t": -1.61,
+            "hac_t": -1.61,
+            "hac_ci95": [
+              -0.201,
+              0.019
+            ]
+          }
+        }
+      },
+      "break_even": {
+        "both": {
+          "expectancy_zero_pct": 10.5,
+          "t_2_pct": 1.7
+        },
+        "long_only": {
+          "expectancy_zero_pct": 19.1,
+          "t_2_pct": 3.0
+        },
+        "short_only": {
+          "expectancy_zero_pct": 23.5,
+          "t_2_pct": 3.6
+        }
+      },
+      "buckets": [
+        {
+          "bucket": "0 nights",
+          "trades": 37,
+          "avg_r": -0.598,
+          "avg_r_at_10pct": -0.598,
+          "avg_r_at_20pct": -0.598,
+          "cost_r_per_trade_per_10pct": 0.0
+        },
+        {
+          "bucket": "1-2 nights",
+          "trades": 68,
+          "avg_r": -0.034,
+          "avg_r_at_10pct": -0.066,
+          "avg_r_at_20pct": -0.099,
+          "cost_r_per_trade_per_10pct": 0.033
+        },
+        {
+          "bucket": "3-7 nights",
+          "trades": 110,
+          "avg_r": 0.082,
+          "avg_r_at_10pct": -0.018,
+          "avg_r_at_20pct": -0.117,
+          "cost_r_per_trade_per_10pct": 0.1
+        },
+        {
+          "bucket": "8-14 nights",
+          "trades": 65,
+          "avg_r": 0.291,
+          "avg_r_at_10pct": 0.11,
+          "avg_r_at_20pct": -0.072,
+          "cost_r_per_trade_per_10pct": 0.181
+        },
+        {
+          "bucket": "15+ nights",
+          "trades": 207,
+          "avg_r": 0.288,
+          "avg_r_at_10pct": 0.119,
+          "avg_r_at_20pct": -0.05,
+          "cost_r_per_trade_per_10pct": 0.169
+        }
+      ]
+    },
+    "BTCUSD": {
+      "trades": 232,
+      "original": {
+        "avg_r": 0.254,
+        "total_r": 59.0,
+        "t": 3.07,
+        "hac_t": 3.4,
+        "hac_ci95": [
+          0.108,
+          0.401
+        ]
+      },
+      "exposure": {
+        "avg_nights": 11.38,
+        "avg_nights_long": 11.5,
+        "avg_nights_short": 11.26,
+        "held_over_weekend_pct": 79.3,
+        "crossed_triple_day_pct": 0.0,
+        "avg_entry_over_risk": 17.5,
+        "cost_r_per_trade_at_10pct": 0.037
+      },
+      "grid": {
+        "both": {
+          "0": {
+            "avg_r": 0.254,
+            "total_r": 59.0,
+            "t": 3.07,
+            "hac_t": 3.4,
+            "hac_ci95": [
+              0.108,
+              0.401
+            ]
+          },
+          "2": {
+            "avg_r": 0.247,
+            "total_r": 57.2,
+            "t": 2.99,
+            "hac_t": 3.3,
+            "hac_ci95": [
+              0.1,
+              0.393
+            ]
+          },
+          "5": {
+            "avg_r": 0.236,
+            "total_r": 54.7,
+            "t": 2.86,
+            "hac_t": 3.15,
+            "hac_ci95": [
+              0.089,
+              0.382
+            ]
+          },
+          "10": {
+            "avg_r": 0.217,
+            "total_r": 50.4,
+            "t": 2.64,
+            "hac_t": 2.91,
+            "hac_ci95": [
+              0.071,
+              0.363
+            ]
+          },
+          "15": {
+            "avg_r": 0.199,
+            "total_r": 46.1,
+            "t": 2.42,
+            "hac_t": 2.67,
+            "hac_ci95": [
+              0.053,
+              0.345
+            ]
+          },
+          "20": {
+            "avg_r": 0.18,
+            "total_r": 41.8,
+            "t": 2.2,
+            "hac_t": 2.42,
+            "hac_ci95": [
+              0.034,
+              0.326
+            ]
+          },
+          "30": {
+            "avg_r": 0.143,
+            "total_r": 33.2,
+            "t": 1.75,
+            "hac_t": 1.92,
+            "hac_ci95": [
+              -0.003,
+              0.289
+            ]
+          },
+          "40": {
+            "avg_r": 0.106,
+            "total_r": 24.6,
+            "t": 1.3,
+            "hac_t": 1.43,
+            "hac_ci95": [
+              -0.04,
+              0.252
+            ]
+          }
+        },
+        "long_only": {
+          "0": {
+            "avg_r": 0.254,
+            "total_r": 59.0,
+            "t": 3.07,
+            "hac_t": 3.4,
+            "hac_ci95": [
+              0.108,
+              0.401
+            ]
+          },
+          "2": {
+            "avg_r": 0.25,
+            "total_r": 58.0,
+            "t": 3.03,
+            "hac_t": 3.35,
+            "hac_ci95": [
+              0.104,
+              0.396
+            ]
+          },
+          "5": {
+            "avg_r": 0.244,
+            "total_r": 56.6,
+            "t": 2.96,
+            "hac_t": 3.27,
+            "hac_ci95": [
+              0.098,
+              0.39
+            ]
+          },
+          "10": {
+            "avg_r": 0.234,
+            "total_r": 54.2,
+            "t": 2.84,
+            "hac_t": 3.14,
+            "hac_ci95": [
+              0.088,
+              0.379
+            ]
+          },
+          "15": {
+            "avg_r": 0.223,
+            "total_r": 51.8,
+            "t": 2.72,
+            "hac_t": 3.01,
+            "hac_ci95": [
+              0.078,
+              0.369
+            ]
+          },
+          "20": {
+            "avg_r": 0.213,
+            "total_r": 49.4,
+            "t": 2.6,
+            "hac_t": 2.88,
+            "hac_ci95": [
+              0.068,
+              0.358
+            ]
+          },
+          "30": {
+            "avg_r": 0.192,
+            "total_r": 44.6,
+            "t": 2.35,
+            "hac_t": 2.61,
+            "hac_ci95": [
+              0.048,
+              0.337
+            ]
+          },
+          "40": {
+            "avg_r": 0.172,
+            "total_r": 39.9,
+            "t": 2.11,
+            "hac_t": 2.34,
+            "hac_ci95": [
+              0.028,
+              0.315
+            ]
+          }
+        },
+        "short_only": {
+          "0": {
+            "avg_r": 0.254,
+            "total_r": 59.0,
+            "t": 3.07,
+            "hac_t": 3.4,
+            "hac_ci95": [
+              0.108,
+              0.401
+            ]
+          },
+          "2": {
+            "avg_r": 0.251,
+            "total_r": 58.2,
+            "t": 3.03,
+            "hac_t": 3.35,
+            "hac_ci95": [
+              0.104,
+              0.398
+            ]
+          },
+          "5": {
+            "avg_r": 0.246,
+            "total_r": 57.1,
+            "t": 2.97,
+            "hac_t": 3.28,
+            "hac_ci95": [
+              0.099,
+              0.393
+            ]
+          },
+          "10": {
+            "avg_r": 0.238,
+            "total_r": 55.1,
+            "t": 2.88,
+            "hac_t": 3.17,
+            "hac_ci95": [
+              0.091,
+              0.385
+            ]
+          },
+          "15": {
+            "avg_r": 0.23,
+            "total_r": 53.2,
+            "t": 2.78,
+            "hac_t": 3.05,
+            "hac_ci95": [
+              0.082,
+              0.377
+            ]
+          },
+          "20": {
+            "avg_r": 0.221,
+            "total_r": 51.3,
+            "t": 2.68,
+            "hac_t": 2.94,
+            "hac_ci95": [
+              0.074,
+              0.369
+            ]
+          },
+          "30": {
+            "avg_r": 0.205,
+            "total_r": 47.5,
+            "t": 2.48,
+            "hac_t": 2.71,
+            "hac_ci95": [
+              0.056,
+              0.353
+            ]
+          },
+          "40": {
+            "avg_r": 0.189,
+            "total_r": 43.7,
+            "t": 2.28,
+            "hac_t": 2.48,
+            "hac_ci95": [
+              0.039,
+              0.338
+            ]
+          }
+        }
+      },
+      "break_even": {
+        "both": {
+          "expectancy_zero_pct": 68.7,
+          "t_2_pct": 24.5
+        },
+        "long_only": {
+          "expectancy_zero_pct": 123.5,
+          "t_2_pct": 44.3
+        },
+        "short_only": {
+          "expectancy_zero_pct": 155.0,
+          "t_2_pct": 53.7
+        }
+      },
+      "buckets": [
+        {
+          "bucket": "0 nights",
+          "trades": 17,
+          "avg_r": 0.234,
+          "avg_r_at_10pct": 0.234,
+          "avg_r_at_20pct": 0.234,
+          "cost_r_per_trade_per_10pct": 0.0
+        },
+        {
+          "bucket": "1-2 nights",
+          "trades": 32,
+          "avg_r": 0.064,
+          "avg_r_at_10pct": 0.051,
+          "avg_r_at_20pct": 0.039,
+          "cost_r_per_trade_per_10pct": 0.013
+        },
+        {
+          "bucket": "3-7 nights",
+          "trades": 42,
+          "avg_r": 0.374,
+          "avg_r_at_10pct": 0.347,
+          "avg_r_at_20pct": 0.319,
+          "cost_r_per_trade_per_10pct": 0.028
+        },
+        {
+          "bucket": "8-14 nights",
+          "trades": 41,
+          "avg_r": 0.17,
+          "avg_r_at_10pct": 0.125,
+          "avg_r_at_20pct": 0.08,
+          "cost_r_per_trade_per_10pct": 0.045
+        },
+        {
+          "bucket": "15+ nights",
+          "trades": 100,
+          "avg_r": 0.302,
+          "avg_r_at_10pct": 0.251,
+          "avg_r_at_20pct": 0.199,
+          "cost_r_per_trade_per_10pct": 0.052
+        }
+      ]
+    },
+    "ETHUSD": {
+      "trades": 206,
+      "original": {
+        "avg_r": 0.267,
+        "total_r": 55.1,
+        "t": 3.16,
+        "hac_t": 3.8,
+        "hac_ci95": [
+          0.13,
+          0.405
+        ]
+      },
+      "exposure": {
+        "avg_nights": 12.17,
+        "avg_nights_long": 12.32,
+        "avg_nights_short": 12.01,
+        "held_over_weekend_pct": 82.5,
+        "crossed_triple_day_pct": 0.0,
+        "avg_entry_over_risk": 13.3,
+        "cost_r_per_trade_at_10pct": 0.029
+      },
+      "grid": {
+        "both": {
+          "0": {
+            "avg_r": 0.267,
+            "total_r": 55.1,
+            "t": 3.16,
+            "hac_t": 3.8,
+            "hac_ci95": [
+              0.13,
+              0.405
+            ]
+          },
+          "2": {
+            "avg_r": 0.262,
+            "total_r": 53.9,
+            "t": 3.09,
+            "hac_t": 3.72,
+            "hac_ci95": [
+              0.124,
+              0.399
+            ]
+          },
+          "5": {
+            "avg_r": 0.253,
+            "total_r": 52.1,
+            "t": 2.99,
+            "hac_t": 3.6,
+            "hac_ci95": [
+              0.115,
+              0.391
+            ]
+          },
+          "10": {
+            "avg_r": 0.238,
+            "total_r": 49.1,
+            "t": 2.82,
+            "hac_t": 3.39,
+            "hac_ci95": [
+              0.101,
+              0.376
+            ]
+          },
+          "15": {
+            "avg_r": 0.224,
+            "total_r": 46.1,
+            "t": 2.65,
+            "hac_t": 3.18,
+            "hac_ci95": [
+              0.086,
+              0.361
+            ]
+          },
+          "20": {
+            "avg_r": 0.209,
+            "total_r": 43.1,
+            "t": 2.48,
+            "hac_t": 2.98,
+            "hac_ci95": [
+              0.071,
+              0.347
+            ]
+          },
+          "30": {
+            "avg_r": 0.18,
+            "total_r": 37.1,
+            "t": 2.13,
+            "hac_t": 2.56,
+            "hac_ci95": [
+              0.042,
+              0.318
+            ]
+          },
+          "40": {
+            "avg_r": 0.151,
+            "total_r": 31.1,
+            "t": 1.79,
+            "hac_t": 2.14,
+            "hac_ci95": [
+              0.013,
+              0.289
+            ]
+          }
+        },
+        "long_only": {
+          "0": {
+            "avg_r": 0.267,
+            "total_r": 55.1,
+            "t": 3.16,
+            "hac_t": 3.8,
+            "hac_ci95": [
+              0.13,
+              0.405
+            ]
+          },
+          "2": {
+            "avg_r": 0.264,
+            "total_r": 54.4,
+            "t": 3.12,
+            "hac_t": 3.76,
+            "hac_ci95": [
+              0.127,
+              0.402
+            ]
+          },
+          "5": {
+            "avg_r": 0.259,
+            "total_r": 53.4,
+            "t": 3.06,
+            "hac_t": 3.7,
+            "hac_ci95": [
+              0.122,
+              0.397
+            ]
+          },
+          "10": {
+            "avg_r": 0.251,
+            "total_r": 51.7,
+            "t": 2.97,
+            "hac_t": 3.59,
+            "hac_ci95": [
+              0.114,
+              0.388
+            ]
+          },
+          "15": {
+            "avg_r": 0.243,
+            "total_r": 50.0,
+            "t": 2.88,
+            "hac_t": 3.48,
+            "hac_ci95": [
+              0.106,
+              0.38
+            ]
+          },
+          "20": {
+            "avg_r": 0.235,
+            "total_r": 48.4,
+            "t": 2.78,
+            "hac_t": 3.37,
+            "hac_ci95": [
+              0.098,
+              0.371
+            ]
+          },
+          "30": {
+            "avg_r": 0.218,
+            "total_r": 45.0,
+            "t": 2.59,
+            "hac_t": 3.14,
+            "hac_ci95": [
+              0.082,
+              0.355
+            ]
+          },
+          "40": {
+            "avg_r": 0.202,
+            "total_r": 41.6,
+            "t": 2.4,
+            "hac_t": 2.91,
+            "hac_ci95": [
+              0.066,
+              0.338
+            ]
+          }
+        },
+        "short_only": {
+          "0": {
+            "avg_r": 0.267,
+            "total_r": 55.1,
+            "t": 3.16,
+            "hac_t": 3.8,
+            "hac_ci95": [
+              0.13,
+              0.405
+            ]
+          },
+          "2": {
+            "avg_r": 0.265,
+            "total_r": 54.6,
+            "t": 3.12,
+            "hac_t": 3.77,
+            "hac_ci95": [
+              0.127,
+              0.403
+            ]
+          },
+          "5": {
+            "avg_r": 0.261,
+            "total_r": 53.8,
+            "t": 3.08,
+            "hac_t": 3.71,
+            "hac_ci95": [
+              0.123,
+              0.399
+            ]
+          },
+          "10": {
+            "avg_r": 0.255,
+            "total_r": 52.5,
+            "t": 3.0,
+            "hac_t": 3.61,
+            "hac_ci95": [
+              0.116,
+              0.393
+            ]
+          },
+          "15": {
+            "avg_r": 0.248,
+            "total_r": 51.1,
+            "t": 2.93,
+            "hac_t": 3.51,
+            "hac_ci95": [
+              0.11,
+              0.387
+            ]
+          },
+          "20": {
+            "avg_r": 0.242,
+            "total_r": 49.8,
+            "t": 2.85,
+            "hac_t": 3.41,
+            "hac_ci95": [
+              0.103,
+              0.381
+            ]
+          },
+          "30": {
+            "avg_r": 0.229,
+            "total_r": 47.2,
+            "t": 2.69,
+            "hac_t": 3.21,
+            "hac_ci95": [
+              0.089,
+              0.369
+            ]
+          },
+          "40": {
+            "avg_r": 0.216,
+            "total_r": 44.6,
+            "t": 2.54,
+            "hac_t": 3.02,
+            "hac_ci95": [
+              0.076,
+              0.357
+            ]
+          }
+        }
+      },
+      "break_even": {
+        "both": {
+          "expectancy_zero_pct": 91.7,
+          "t_2_pct": 33.8
+        },
+        "long_only": {
+          "expectancy_zero_pct": 163.5,
+          "t_2_pct": 60.8
+        },
+        "short_only": {
+          "expectancy_zero_pct": 209.0,
+          "t_2_pct": 74.8
+        }
+      },
+      "buckets": [
+        {
+          "bucket": "0 nights",
+          "trades": 12,
+          "avg_r": 0.749,
+          "avg_r_at_10pct": 0.749,
+          "avg_r_at_20pct": 0.749,
+          "cost_r_per_trade_per_10pct": 0.0
+        },
+        {
+          "bucket": "1-2 nights",
+          "trades": 22,
+          "avg_r": -0.183,
+          "avg_r_at_10pct": -0.191,
+          "avg_r_at_20pct": -0.198,
+          "cost_r_per_trade_per_10pct": 0.007
+        },
+        {
+          "bucket": "3-7 nights",
+          "trades": 42,
+          "avg_r": 0.504,
+          "avg_r_at_10pct": 0.48,
+          "avg_r_at_20pct": 0.456,
+          "cost_r_per_trade_per_10pct": 0.024
+        },
+        {
+          "bucket": "8-14 nights",
+          "trades": 35,
+          "avg_r": 0.114,
+          "avg_r_at_10pct": 0.074,
+          "avg_r_at_20pct": 0.035,
+          "cost_r_per_trade_per_10pct": 0.039
+        },
+        {
+          "bucket": "15+ nights",
+          "trades": 95,
+          "avg_r": 0.263,
+          "avg_r_at_10pct": 0.227,
+          "avg_r_at_20pct": 0.19,
+          "cost_r_per_trade_per_10pct": 0.036
+        }
+      ]
+    }
+  },
+  "alternative_rollover_00utc": {
+    "XAUUSD": {
+      "break_even": {
+        "both": {
+          "expectancy_zero_pct": 10.3,
+          "t_2_pct": 1.6
+        },
+        "long_only": {
+          "expectancy_zero_pct": 18.7,
+          "t_2_pct": 3.0
+        },
+        "short_only": {
+          "expectancy_zero_pct": 22.9,
+          "t_2_pct": 3.5
+        }
+      },
+      "exposure": {
+        "avg_nights": 11.12,
+        "avg_nights_long": 12.02,
+        "avg_nights_short": 10.08,
+        "held_over_weekend_pct": 74.1,
+        "crossed_triple_day_pct": 76.8,
+        "avg_entry_over_risk": 60.2,
+        "cost_r_per_trade_at_10pct": 0.126
+      }
+    },
+    "BTCUSD": {
+      "break_even": {
+        "both": {
+          "expectancy_zero_pct": 70.0,
+          "t_2_pct": 24.9
+        },
+        "long_only": {
+          "expectancy_zero_pct": 125.8,
+          "t_2_pct": 45.1
+        },
+        "short_only": {
+          "expectancy_zero_pct": 157.6,
+          "t_2_pct": 54.6
+        }
+      },
+      "exposure": {
+        "avg_nights": 11.25,
+        "avg_nights_long": 11.35,
+        "avg_nights_short": 11.15,
+        "held_over_weekend_pct": 80.2,
+        "crossed_triple_day_pct": 0.0,
+        "avg_entry_over_risk": 17.5,
+        "cost_r_per_trade_at_10pct": 0.036
+      }
+    },
+    "ETHUSD": {
+      "break_even": {
+        "both": {
+          "expectancy_zero_pct": 92.7,
+          "t_2_pct": 34.2
+        },
+        "long_only": {
+          "expectancy_zero_pct": 165.4,
+          "t_2_pct": 61.5
+        },
+        "short_only": {
+          "expectancy_zero_pct": 210.8,
+          "t_2_pct": 75.6
+        }
+      },
+      "exposure": {
+        "avg_nights": 12.1,
+        "avg_nights_long": 12.23,
+        "avg_nights_short": 11.95,
+        "held_over_weekend_pct": 79.6,
+        "crossed_triple_day_pct": 0.0,
+        "avg_entry_over_risk": 13.3,
+        "cost_r_per_trade_at_10pct": 0.029
+      }
+    }
+  },
+  "broker_rates_now": {
+    "XAUUSD": null,
+    "BTCUSD": null,
+    "ETHUSD": null
+  }
+}

@@ -109,7 +109,7 @@ function Timeframes({ tfs }: { tfs: Dict }) {
   return <Panel title="Timeframe by timeframe"><Table head={["TF", "Trend", "ADX", "RSI", "Last structure", "Active setups"]} rows={rows} /></Panel>;
 }
 
-const STATUS_CLS: Record<string, string> = { VALIDATED: "text-accent-up", DEMO_ONLY: "text-accent-warn", SHADOW: "text-base-muted", RESEARCH_ONLY: "text-accent-down" };
+const STATUS_CLS: Record<string, string> = { VALIDATED: "text-accent-up", PROVISIONALLY_VALIDATED: "text-accent-warn", DEMO_ONLY: "text-accent-warn", SHADOW: "text-base-muted", RESEARCH_ONLY: "text-accent-down" };
 
 function HybridSelector() {
   const [st, setSt] = useState<Dict | null>(null);
@@ -133,12 +133,14 @@ function HybridSelector() {
         {["XAUUSD", "BTCUSD", "ETHUSD", "EURUSD", "GBPUSD", "USDJPY"].map((x) => <option key={x}>{x}</option>)}</select>
       <Button kind="ghost" onClick={decideNow} disabled={busy}>{busy ? "Deciding…" : "Decide now (1d)"}</Button></span>}>
       <ErrorBox error={err} />
-      <p className="text-xs text-base-muted mb-3">Decides which strategy may act (TREND_FOLLOWING, SCALPING, RANGE_STRATEGY or NO_TRADE) from the stored evidence, then the risk manager and every existing check still decide the trade. Only VALIDATED strategies may trade a real account.</p>
+      <p className="text-xs text-base-muted mb-3">Decides which strategy may act (TREND_FOLLOWING, SCALPING, RANGE_STRATEGY or NO_TRADE) from the stored evidence, then the risk manager and every existing check still decide the trade. Only VALIDATED strategies are live-eligible; PROVISIONALLY_VALIDATED means the history statistics pass but the swap, multiple-testing, provenance or independent checks are still open, so demo and research only.</p>
       <Table head={["Strategy", "Status (1d)", "Evidence"]} rows={(st?.strategies ?? []).map((x: Dict) => [
         <span>{x.strategy.replace(/_/g, " ")}<div className="text-[11px] text-base-muted">{x.engine}</div></span>,
-        <b className={STATUS_CLS[x.status] ?? ""}>{x.status}</b>,
-        <span className="whitespace-normal text-xs">{x.evidence?.passed ? `${x.evidence.trades} trades ${x.evidence.period ?? ""}: ${x.evidence.avg_r >= 0 ? "+" : ""}${x.evidence.avg_r}R per trade, t ${x.evidence.t_stat}, out-of-sample ${x.evidence.oos_avg_r}R, windows ${x.evidence.positive_windows}, max DD ${x.evidence.max_drawdown_r}R${(x.evidence.caveats ?? []).length ? ` · caveat: ${x.evidence.caveats.join(", ")}` : ""}`
-          : (x.evidence?.failed ?? []).join("; ")}</span>])} />
+        <span><b className={STATUS_CLS[x.status] ?? ""}>{x.status.replace(/_/g, " ")}</b>
+          <div className="text-[11px] text-base-muted">{x.live_eligible ? "live-eligible" : "not live-eligible"}</div></span>,
+        <span className="whitespace-normal text-xs">{x.evidence?.passed ? `${x.evidence.trades} trades ${x.evidence.period ?? ""}: ${x.evidence.avg_r >= 0 ? "+" : ""}${x.evidence.avg_r}R per trade, t ${x.evidence.conservative_t ?? x.evidence.t_stat} (conservative), bootstrap ${JSON.stringify(x.evidence.bootstrap_ci95 ?? null)}, out-of-sample ${x.evidence.oos_avg_r}R, windows ${x.evidence.positive_windows}, max DD ${x.evidence.max_drawdown_r}R${(x.evidence.caveats ?? []).length ? ` · caveat: ${x.evidence.caveats.join(", ")}` : ""}`
+          : (x.evidence?.failed ?? []).join("; ")}
+          {(x.promotion?.blockers ?? []).length > 0 && <ul className="mt-1 list-disc pl-4 text-accent-warn">{x.promotion.blockers.map((b: string) => <li key={b}>{b}</li>)}</ul>}</span>])} />
       {rt && <p className="text-xs text-base-muted mt-3">Regime as a filter on the daily robots ({rt.trades} trades): {Object.entries(rt.verdict ?? {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(" · ")}. Without a filter {rt.filters?.none?.total_r}R; the regime is therefore shown and recorded, never blocking those robots.</p>}
       <div className="mt-4">
         <div className="stat-label mb-1">Latest decisions</div>

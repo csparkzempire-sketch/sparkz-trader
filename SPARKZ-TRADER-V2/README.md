@@ -310,11 +310,17 @@ created at start and kept for later study.
 `backend/app/hybrid/` decides, for a market at a moment, which strategy may act - TREND_FOLLOWING (the validated
 daily robots), SCALPING, RANGE_STRATEGY or NO_TRADE - and records why in the `strategy_decisions` table. The risk
 manager and every existing check still decide the trade afterwards; the selector never sizes or opens anything.
-- **Eligibility comes from the stored evidence** (`eligibility.py`): VALIDATED needs at least 100 trades, positive
-  expectancy after costs with t >= 2, a positive last 40 % (out-of-sample), at least 60 % positive 3-year windows
-  and a drawdown of at most 25R. Today: gold, BTC and ETH daily VALIDATED; scalping DEMO_ONLY (−0.12R per trade);
-  stand-alone range trading and other markets SHADOW (recorded, never executed); grids, martingale and lot
-  escalation RESEARCH_ONLY (refused for MT5). Only VALIDATED strategies may ever trade a real account.
+- **Eligibility comes from the stored evidence** (`eligibility.py`, `stats.py`): PROVISIONALLY_VALIDATED needs at
+  least 100 trades, a positive average after costs with t >= 2 (the smallest of plain, HAC and monthly t), a
+  block-bootstrap interval above 0, a positive last 40 % (out-of-sample), at least 60 % positive 3-year windows and a
+  drawdown of at most 25R. VALIDATED - the only live-eligible status - also needs the multiple-testing bar, a matching
+  code/evidence fingerprint (`provenance.py`), the broker's current swap rates passing at 2x, and an independent
+  check recorded in `reports/studies/verification.json`. Today: gold, BTC and ETH daily PROVISIONALLY_VALIDATED
+  (demo / research only); scalping DEMO_ONLY (−0.12R per trade); stand-alone range trading and other markets SHADOW
+  (recorded, never executed); grids, martingale and lot escalation RESEARCH_ONLY (refused for MT5).
+- **Swap costs**: the bridge reports each symbol's MT5 swap specification (`/api/costs/swaps`); the history has no
+  swap, so `python -m app.research.swap_sensitivity` shows the rate each robot can absorb (gold ≈ 10 %/yr, BTC ≈ 69 %,
+  ETH ≈ 92 %, charged on both sides; report section 31).
 - **Regime** (`regime.py`): STRONG / WEAK BULLISH or BEARISH, RANGING, HIGH_VOLATILITY, NEWS_RISK, UNCERTAIN. Tested
   as a filter on the daily robots' 925 trades (report section 30): it would have cut total profit by more than half,
   so for them it is advisory only. It restricts scalping (trend and calm only, with the trend).
@@ -323,7 +329,7 @@ manager and every existing check still decide the trade afterwards; the selector
 - **Where:** the multi-market robot's proposals and approvals, the gold robot's opening orders (MT5), the demo
   scalper. Dashboard: Assistant page, "Hybrid strategy selector" (status, evidence, latest decisions, decide now).
   API `/api/hybrid/status`, `/api/hybrid/decisions`, `/api/hybrid/decide`. `HYBRID_MODE=off` records decisions
-  without gating. Full audit of every strategy: `docs/STRATEGY_AUDIT.md`.
+  without gating on demo; a real account always needs a VALIDATED strategy. Full audit of every strategy: `docs/STRATEGY_AUDIT.md`.
 
 ### Trade direction, margin guard, closing one position
 

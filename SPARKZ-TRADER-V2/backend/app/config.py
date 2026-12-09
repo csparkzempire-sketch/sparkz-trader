@@ -287,6 +287,8 @@ class Settings(BaseModel):
                 bad.append(f"POSITION_SIZE_MODE={self.sizing.mode.value}")
             if self.risk.max_positions > 1:
                 bad.append(f"MAX_POSITIONS={self.risk.max_positions}")
+            if self.video_style_mode:
+                bad.append("VIDEO_STYLE_MODE=true (position-increasing research)")
             if bad:
                 raise ValueError(f"EXECUTION_MODE={self.execution.mode} refuses grids, adding to a position and lot "
                                  f"multipliers ({', '.join(bad)}): they are for backtests only. Use the "

@@ -6,14 +6,19 @@ the final say, and every existing check (news, account guard, margin, total risk
 
 Order of checks (any one gives NO_TRADE for the strategy asked about):
   1. data          the candles must be trustworthy (app/hybrid/regime.data_problem)
-  2. eligibility   the strategy must be allowed on this account: VALIDATED anywhere; DEMO_ONLY on demo /
-                   simulation; SHADOW never executed; RESEARCH_ONLY in simulation only (app/hybrid/eligibility.py)
+  2. eligibility   the strategy must be allowed on this account: VALIDATED anywhere; PROVISIONALLY_VALIDATED and
+                   DEMO_ONLY on demo / simulation; SHADOW never executed; RESEARCH_ONLY in simulation only
+                   (app/hybrid/eligibility.py). Only VALIDATED is live-eligible.
   3. account       the account guard / risk checks must have no problem (daily loss, drawdown)
   4. news          RESTRICTED (inside a high-impact news window) = NEWS_RISK
   5. spread        the spread may not exceed SPREAD_MAX_SHARE (10 %) of the planned risk to the stop
   6. regime        for short-term strategies (scalping, range): only in a fitting, calm regime. For the validated
                    daily robots the regime is ADVISORY ONLY: tested on their 925 trades (report section 30), every
                    regime filter cut total profit by more than half in- and out-of-sample, so it never blocks them.
+
+HYBRID_MODE=off switches the gate off for demo and simulation accounts only (decisions are still recorded). On a
+REAL account the eligibility rule always applies, whatever the mode: off can never let a strategy that is not
+VALIDATED trade real money.
 """
 
 from __future__ import annotations
@@ -103,8 +108,16 @@ class HybridSelector:
     def gate(self, *args, **kwargs) -> str | None:
         """None when the selector lets the proposed strategy act, else why not (for the robots)."""
         d = self.decide(*args, **kwargs)
-        if self.mode == "off" or d["selected"] != "NO_TRADE":
+        if d["selected"] != "NO_TRADE":
             return None
+        if self.mode == "off":
+            if d["account"] != "real":
+                return None
+            st = elig.status_of(d["proposed"], d["symbol"], d["timeframe"])
+            if elig.may_execute(st["status"], "real"):
+                return None                      # off: only the eligibility rule is kept on real accounts
+            return (f"hybrid selector (mode off, real account): {d['proposed']} is {st['status']}, "
+                    "not live-eligible")
         return "hybrid selector: NO_TRADE - " + "; ".join(d["reasons"][:2])
 
     # ------------------------------------------------------------------ rules
@@ -143,6 +156,14 @@ class HybridSelector:
             out.append(f"validated: {ev.get('trades')} trades {ev.get('period', '')}, {ev.get('avg_r'):+.3f}R per trade "
                        f"after costs, out-of-sample {ev.get('oos_avg_r'):+.3f}R, {ev.get('positive_windows')} positive "
                        f"3-year windows, max drawdown {ev.get('max_drawdown_r')}R")
+            for c in ev.get("caveats") or []:
+                out.append(f"caveat: {c}")
+        elif st["status"] == "PROVISIONALLY_VALIDATED":
+            out.append(f"provisionally validated (demo / research only, not live): {ev.get('trades')} trades "
+                       f"{ev.get('period', '')}, {ev.get('avg_r'):+.3f}R per trade after spread, conservative t "
+                       f"{ev.get('conservative_t')}, out-of-sample {ev.get('oos_avg_r'):+.3f}R")
+            for b in (st.get("promotion") or {}).get("blockers", [])[:4]:
+                out.append(f"not yet VALIDATED - {b}")
             for c in ev.get("caveats") or []:
                 out.append(f"caveat: {c}")
         else:

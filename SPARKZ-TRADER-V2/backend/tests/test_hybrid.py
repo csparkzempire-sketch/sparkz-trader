@@ -43,13 +43,19 @@ def selector(news="NORMAL", guard=None):
 def test_registry_reads_the_evidence_and_never_assumes_scalping_works():
     reg = {x["strategy"]: x for x in elig.registry("XAUUSDm", "1d")}
     tf = reg["TREND_FOLLOWING"]["evidence"]
-    assert reg["TREND_FOLLOWING"]["status"] == "VALIDATED" and tf["trades"] == 487 and tf["avg_r"] > 0
-    assert all(c["passed"] for c in tf["checks"].values()) and "overnight swap not included" in tf["caveats"]
+    # the history statistics pass, but swap / multiple testing / independent checks are open: provisional, not live
+    assert reg["TREND_FOLLOWING"]["status"] == "PROVISIONALLY_VALIDATED" and tf["trades"] == 487 and tf["avg_r"] > 0
+    assert reg["TREND_FOLLOWING"]["live_eligible"] is False
+    assert all(c["passed"] for c in tf["checks"].values()) and any("swap" in c for c in tf["caveats"])
+    blockers = " ".join(reg["TREND_FOLLOWING"]["promotion"]["blockers"])
+    assert "swap" in blockers and "independent" in blockers and "multiple_testing" in blockers   # gold t 2.31 < 2.96
+    assert not any(x["live_eligible"] for x in reg.values())
     assert reg["SCALPING"]["status"] == "DEMO_ONLY" and reg["SCALPING"]["evidence"]["avg_r"] < 0
     assert reg["RANGE_STRATEGY"]["status"] == "SHADOW" and reg["POSITION_INCREASING"]["status"] == "RESEARCH_ONLY"
     assert elig.registry("EURUSD", "1d")[0]["status"] == "SHADOW"          # summary only: no out-of-sample check
     assert elig.registry("XAUUSD", "15m")[0]["status"] == "SHADOW"         # the daily robot is only tested on 1d
     assert elig.may_execute("DEMO_ONLY", "demo") and not elig.may_execute("DEMO_ONLY", "real")
+    assert elig.may_execute("PROVISIONALLY_VALIDATED", "demo") and not elig.may_execute("PROVISIONALLY_VALIDATED", "real")
     assert not elig.may_execute("SHADOW", "demo") and not elig.may_execute("RESEARCH_ONLY", "demo")
     assert not elig.may_execute("RESEARCH_ONLY", "real")
 
@@ -69,7 +75,8 @@ def test_selects_the_validated_daily_robot_and_records_why():
     d = s.decide("XAUUSD", "1d", candles(drift=1.0), spread=0.3, account="demo", side="BUY",
                  plan={"entry": 2300, "stop": 2250}, now=NOW, source="test")
     assert d["selected"] == "TREND_FOLLOWING" and d["regime"] in ("STRONG_BULLISH", "WEAK_BULLISH")
-    assert any("validated: 487 trades" in r for r in d["reasons"]) and any("advisory" in r for r in d["reasons"])
+    assert any("provisionally validated" in r and "487 trades" in r for r in d["reasons"])
+    assert any("not yet VALIDATED" in r for r in d["reasons"]) and any("advisory" in r for r in d["reasons"])
     rej = {r["strategy"]: r["why"] for r in d["rejected"]}
     assert "DEMO_ONLY" not in rej.get("SCALPING", "") or "not the strategy" in rej["SCALPING"]
     assert "RESEARCH_ONLY" in str(d["rejected"]) and d["invalidation"] and d["news"]["mode"] == "NORMAL"
@@ -85,7 +92,9 @@ def test_unvalidated_strategies_are_rejected_everywhere_they_are_not_allowed():
     real = s.decide("XAUUSD", "5m", candles(freq="5min", end=NOW, drift=0.6), account="real", proposed="SCALPING",
                     side="BUY", now=NOW)
     assert real["selected"] == "NO_TRADE" and "DEMO_ONLY on a real account" in real["reasons"][0]
-    assert s.gate("XAUUSD", "1d", up, account="real", side="BUY", now=NOW) is None      # validated: allowed on real
+    why = s.gate("XAUUSD", "1d", up, account="real", side="BUY", now=NOW)                # provisional: never on real
+    assert why and "PROVISIONALLY_VALIDATED on a real account" in why
+    assert s.gate("XAUUSD", "1d", up, account="demo", side="BUY", now=NOW) is None
 
 
 def test_news_restriction_gives_news_risk_and_no_trade():
@@ -138,19 +147,31 @@ def test_spread_and_account_guard_reject():
     assert d["selected"] == "NO_TRADE" and "daily loss" in d["reasons"][0]
 
 
-def test_off_mode_records_but_does_not_gate():
+def test_off_mode_records_but_does_not_gate_demo_and_never_opens_real_money():
     s = selector()
     s.mode = "off"
     assert s.gate("EURUSD", "1d", candles(), account="demo", side="BUY", now=NOW) is None
     assert s.history(1)[0]["selected"] == "NO_TRADE"
+    # off can never let a strategy that is not VALIDATED trade a real account
+    up = candles(drift=1.0)
+    assert "not live-eligible" in s.gate("XAUUSD", "1d", up, account="real", side="BUY", now=NOW)
+    assert "not live-eligible" in s.gate("EURUSD", "1d", up, account="real", side="BUY", now=NOW)
+    assert "not live-eligible" in s.gate("XAUUSD", "5m", candles(freq="5min", drift=0.6), account="real",
+                                         proposed="SCALPING", side="BUY", now=NOW)
 
 
 # ---------------------------------------------------------------- research modules, grids, martingale
 def test_grids_multipliers_and_position_adding_are_refused_for_mt5():
     from app.config import load_settings
     for preset in ("fixed_grid", "atr_grid", "video_style", "signal_grid"):
-        with pytest.raises(Exception, match="refuses grids"):
-            load_settings(preset, overrides={"execution": {"mode": "MT5_DEMO"}, "market": {"provider": "BRIDGE"}})
+        for mode in ("MT5_DEMO", "MT5_LIVE"):
+            with pytest.raises(Exception, match="refuses grids"):
+                load_settings(preset, overrides={"execution": {"mode": mode}, "market": {"provider": "BRIDGE"}})
+    # the video-style flag alone is refused too, even with its grid and lot growth switched off
+    with pytest.raises(Exception, match="VIDEO_STYLE_MODE"):
+        load_settings("video_style", overrides={"execution": {"mode": "MT5_DEMO"}, "market": {"provider": "BRIDGE"},
+                                                "grid": {"mode": "NONE"}, "sizing": {"mode": "FIXED"},
+                                                "risk": {"max_positions": 1}})
     with pytest.raises(Exception, match="MULTIPLIER|refuses"):
         load_settings("multiplier_high_risk", overrides={"execution": {"mode": "MT5_DEMO"}, "market": {"provider": "BRIDGE"}})
     assert load_settings("video_style").grid.mode.value != "NONE"          # still runs as a backtest / simulation

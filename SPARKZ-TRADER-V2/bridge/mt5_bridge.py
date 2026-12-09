@@ -171,6 +171,7 @@ class Bridge:
     def _send(self, tick=None, bars=None) -> dict:
         body = {"symbol": self.as_symbol, "broker_symbol": self.symbol, "tick": tick, "bars_1m": bars or []}
         if self.trader is not None:
+            self.trader.spec_symbols = list(self.watch)
             body["account"] = self.trader.account_payload()
         return self.post(self.url, self.token, body)
 

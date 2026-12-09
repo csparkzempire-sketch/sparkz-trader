@@ -208,8 +208,9 @@ def test_news_centre_endpoints(client):
 def test_hybrid_selector_endpoints(client):
     st = client.get("/api/hybrid/status?symbol=XAUUSD&tf=1d").json()
     s = {x["strategy"]: x["status"] for x in st["strategies"]}
-    assert s == {"TREND_FOLLOWING": "VALIDATED", "SCALPING": "DEMO_ONLY", "RANGE_STRATEGY": "SHADOW",
+    assert s == {"TREND_FOLLOWING": "PROVISIONALLY_VALIDATED", "SCALPING": "DEMO_ONLY", "RANGE_STRATEGY": "SHADOW",
                  "POSITION_INCREASING": "RESEARCH_ONLY"}
+    assert not any(x["live_eligible"] for x in st["strategies"])
     assert st["regime_filter_test"]["verdict"]["with_regime"] == "NOT ADOPTED"
     assert client.get("/api/hybrid/status?symbol=EURUSD&tf=1d").json()["strategies"][0]["status"] == "SHADOW"
     d = client.get("/api/hybrid/decide?symbol=XAUUSD&tf=1h").json()        # the robot's mock feed
