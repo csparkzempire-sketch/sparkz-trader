@@ -177,6 +177,12 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
                        + ("of unknown age" if quote.get("age_s") is None else f"{quote['age_s']:.0f} s old")
                        + f" (stale above {mk.TICK_MAX_AGE:g} s) - no BUY or SELL")
         return done("WAIT")
+    tta = quote.get("tick_time_age_s")
+    if "tick_time_age_s" in quote and (tta is None or tta > mk.TICK_TIME_MAX_AGE or tta < -120):
+        reasons.append("live market confirmation unavailable: the broker's last gold tick time is "
+                       + ("unknown" if tta is None else f"{tta:.0f} s old") + " (frozen quote, closed market or wrong "
+                       "--utc-offset) - no BUY or SELL")
+        return done("WAIT")
     if react.get("last_bar_age_s") is None or react["last_bar_age_s"] > mk.BAR_MAX_AGE:
         reasons.append("live market confirmation unavailable: the latest MT5 1-minute candle is "
                        + ("missing" if react.get("last_bar_age_s") is None else f"{react['last_bar_age_s']:.0f} s old")

@@ -56,7 +56,7 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
         </div>
         <div>
           <div className="stat-label">Live market (MT5)</div>
-          {s.feed_status && <div className="text-[11px] text-base-muted mb-1">gold symbol: <b className="text-base-text">{s.feed_status.broker_symbol ?? "not connected"}</b> (reported as {s.feed_status.robot_feed_reports_as ?? "—"}) · last update {local(s.feed_status.last_update, tz)} · last M1 candle {local(s.feed_status.last_m1_candle, tz)} · {s.feed_status.m1_candles} M1 candles{s.feed_status.problem ? ` · ${s.feed_status.problem}` : ""}</div>}
+          {s.feed_status && <FeedStatus f={s.feed_status} tz={tz} />}
           {q.unavailable ? <p className="text-sm text-accent-warn">{q.unavailable}</p> : (
             <div className="text-sm space-y-0.5">
               <div>Gold <b className="font-mono-nums">{q.bid} / {q.ask}</b> · spread {q.spread}{r.spread_ratio != null && ` (${r.spread_ratio}x normal)`}</div>
@@ -151,6 +151,19 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
         <p className="text-[11px] text-base-muted mt-3">Deterministic engine: the news gives a hypothesis, the market reaction must confirm it. Confidence levels are labels, not probabilities (no historical calibration yet). Not a promise of profit; the news strategy is unvalidated and never trades real money. BLS polls: {(s.bls_polls ?? []).map((p: Dict) => `${local(p.at, tz)} ${p.result}`).join(" · ") || "none yet"}.</p>
       </>}
     </Panel>
+  );
+}
+
+function FeedStatus({ f, tz }: { f: Dict; tz: string }) {
+  const tone = f.fresh ? "text-accent-up border-accent-up/60" : f.connection === "CONNECTED" ? "text-accent-warn border-accent-warn/60" : "text-accent-down border-accent-down/60";
+  return (
+    <div className={`border ${tone} px-2 py-1.5 mb-2 text-xs`}>
+      <div className="font-semibold">Gold feed: {f.connection ?? "—"} · {f.fresh ? "FRESH" : "STALE / NOT USABLE"}</div>
+      <div className="text-base-text">symbol <b>{f.broker_symbol ?? "none"}</b>{f.robot_feed_reports_as ? ` (as ${f.robot_feed_reports_as})` : ""} · bid {f.bid ?? "—"} · ask {f.ask ?? "—"} · spread {f.spread ?? "—"}</div>
+      <div className="text-base-muted">last tick {local(f.last_tick_time, tz)} ({f.tick_time_age_s ?? "—"} s old) · received {local(f.last_update, tz)} ({f.tick_age_s ?? "—"} s ago)</div>
+      <div className="text-base-muted">latest M1 candle {local(f.last_m1_candle, tz)} ({f.m1_age_s ?? "—"} s) · {f.m1_candles ?? 0} M1 candles</div>
+      {!f.fresh && <div className="mt-0.5">{f.why}{f.why && f.connection !== "CONNECTED" ? " · run CHECK_MT5_FEED.bat on the PC" : ""}</div>}
+    </div>
   );
 }
 

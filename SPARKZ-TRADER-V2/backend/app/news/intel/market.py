@@ -26,7 +26,9 @@ import pandas as pd
 
 SNAPSHOT_OFFSETS = (("T-30m", -1800), ("T-5m", -300), ("T+0", 0), ("T+1m", 60), ("T+3m", 180), ("T+5m", 300),
                     ("T+15m", 900), ("T+30m", 1800))
-TICK_MAX_AGE = 20.0          # seconds: older quotes are stale
+TICK_MAX_AGE = 20.0          # seconds since the server last RECEIVED the quote from the bridge
+TICK_TIME_MAX_AGE = 90.0     # seconds since the broker's own last tick time (MT5 repeats an old quote when the
+                             # terminal loses the broker: receipt alone would make a frozen price look fresh)
 BAR_MAX_AGE = 180.0          # seconds: the last 1m candle must be this recent
 
 
@@ -51,8 +53,11 @@ class Feed:
         if self._robot(symbol) and self.store.tick is not None:
             t = self.store.tick
             age = self.clock() - (self.store.tick_received or 0)
+            tt = t.time.timestamp() if hasattr(t.time, "timestamp") else None
+            tage = None if tt is None else round(self.clock() - tt, 1)
             return {"bid": t.bid, "ask": t.ask, "mid": (t.bid + t.ask) / 2, "spread": round(t.ask - t.bid, 6),
-                    "age_s": round(age, 1), "source": f"MT5 bridge ({self.store.broker_symbol or symbol})"}
+                    "age_s": round(age, 1), "tick_time": t.time.isoformat() if tt is not None else None,
+                    "tick_time_age_s": tage, "source": f"MT5 bridge ({self.store.broker_symbol or symbol})"}
         if self.watch.has(symbol):
             t = self.watch.tick(symbol)
             age = self.watch.age(symbol)
@@ -82,15 +87,18 @@ class Feed:
                "source": None, "live_ticks": False, "m1_candles": 0}
         if self._robot(symbol):
             out["source"] = "robot feed (bridge BRIDGE_SYMBOL)"
-            t = self.store.tick
-            if t is not None and self.store.tick_received:
-                out.update(live_ticks=True, last_tick_time=t.time.isoformat() if hasattr(t.time, "isoformat") else str(t.time),
+            q = self.quote(symbol)
+            if "unavailable" not in q:
+                out.update(live_ticks=True, last_tick_time=q.get("tick_time"), tick_time_age_s=q.get("tick_time_age_s"),
                            last_update=datetime.fromtimestamp(self.store.tick_received, timezone.utc).isoformat(timespec="seconds"),
-                           tick_age_s=round(self.clock() - self.store.tick_received, 1), bid=t.bid, ask=t.ask)
+                           tick_age_s=q["age_s"], bid=q["bid"], ask=q["ask"], spread=q["spread"])
             df = self.store.frame(None)
             out["m1_candles"] = int(len(df))
             if len(df):
-                out["last_m1_candle"] = pd.Timestamp(df["timestamp"].iloc[-1]).isoformat()
+                last = pd.Timestamp(df["timestamp"].iloc[-1])
+                out["last_m1_candle"] = last.isoformat()
+                out["m1_age_s"] = round(self.clock() - (last + pd.Timedelta(minutes=1)).timestamp(), 1)
+            out.update(freshness(out))
         elif self.watch.has(symbol):
             out.update(source="bridge --watch (5m and slower candles only: no 1-minute candles)",
                        broker_symbol=self.watch.broker_symbol(symbol), live_ticks=self.watch.tick(symbol) is not None,
@@ -98,6 +106,9 @@ class Feed:
         else:
             out["problem"] = (f"no MT5 feed reports {symbol}: the bridge's gold symbol is "
                               f"{self.store.broker_symbol or 'not connected'}; no other instrument is substituted")
+        if "connection" not in out:
+            out.update(connection="DISCONNECTED" if "problem" in out else "CONNECTED (no 1-minute candles)",
+                       fresh=False, why=out.get("problem") or "only 5-minute and slower candles: no confirmation")
         return out
 
     def recent_spreads(self, symbol: str, since: float, until: float) -> list[float]:
@@ -117,6 +128,26 @@ class Feed:
     def symbol_for(self, role: str) -> str | None:
         return (self.env.get({"DXY": "NEWS_DXY_SYMBOL", "US10Y": "NEWS_US10Y_SYMBOL",
                               "US02Y": "NEWS_US02Y_SYMBOL"}[role]) or "").strip() or None
+
+
+def freshness(st: dict) -> dict:
+    """CONNECTED + FRESH only when the quote was received recently, the broker's tick time is recent and a recent
+    closed 1-minute candle exists; otherwise the exact reason."""
+    if not st.get("live_ticks"):
+        return {"connection": "DISCONNECTED", "fresh": False, "why": "no quote from the MT5 bridge"}
+    why = []
+    if st.get("tick_age_s") is None or st["tick_age_s"] > TICK_MAX_AGE:
+        why.append(f"last quote received {st.get('tick_age_s')} s ago (limit {TICK_MAX_AGE:g} s): bridge stopped?")
+    ta = st.get("tick_time_age_s")
+    if ta is None or ta > TICK_TIME_MAX_AGE:
+        why.append(f"the broker's last tick is {ta} s old (limit {TICK_TIME_MAX_AGE:g} s): MT5 lost the broker, the "
+                   "market is closed, or the bridge's --utc-offset is wrong")
+    if ta is not None and ta < -120:
+        why.append(f"the tick time is {-ta:.0f} s in the future: the bridge's --utc-offset is wrong")
+    m1 = st.get("m1_age_s")
+    if m1 is None or m1 > BAR_MAX_AGE:
+        why.append(f"latest closed 1-minute candle {m1} s old (limit {BAR_MAX_AGE:g} s)")
+    return {"connection": "CONNECTED", "fresh": not why, "why": "; ".join(why) or "fresh"}
 
 
 def atr(df: pd.DataFrame, n: int = 14) -> float | None:

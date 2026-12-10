@@ -305,6 +305,15 @@ currencies, optional geopolitical and central-bank headlines. Each alert is rais
 `financial_news`, `news_sources`, `news_analysis`, `news_alerts`, `news_user_preferences` in the same SQLite file,
 created at start and kept for later study.
 
+### AI news intelligence (Economic news page)
+
+`backend/app/news/intel/` reads a release with its economic meaning (CPI: headline and core together), takes official
+figures from the BLS API (or labelled figures you type in), and checks the gold reaction on the live MT5 feed before
+saying BUY, SELL, WAIT or NO TRADE (MANUAL signals only; DEMO AUTO not enabled; LIVE refused). Missing or stale data
+always gives WAIT. Gold feed check, read-only: double-click `CHECK_MT5_FEED.bat` (or `CHECK_MT5_FEED.bat XAUUSD`) -
+it lists the gold symbols your MT5 really has, reads the live tick and 1-minute candles, and confirms the SPARKZ
+server receives the same symbol. The price bridge must run with `BRIDGE_SYMBOL` set to the exact Market Watch name.
+
 ### Hybrid strategy selector (INTELLIGENT HYBRID mode)
 
 `backend/app/hybrid/` decides, for a market at a moment, which strategy may act - TREND_FOLLOWING (the validated
