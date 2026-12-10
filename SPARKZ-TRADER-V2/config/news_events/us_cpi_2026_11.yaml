@@ -1,0 +1,23 @@
+# One scheduled event session for the news intelligence engine (app/news/intel/engine.py).
+# The reference estimates below are PRE-RELEASE REFERENCE ESTIMATES supplied by the owner, NOT verified consensus and
+# NOT actual results. The engine prefers the economic calendar's consensus when it has one and flags any difference.
+# They are only used until this event expires; future CPI releases are built from the calendar automatically.
+id: us_cpi_2026_11
+title: US NOVEMBER 2026 CPI
+kind: us_cpi
+reference_month: "2026-11"
+release_local: "2026-12-10 08:30"
+release_tz: America/New_York
+display_tz: Africa/Lagos
+currency: USD
+importance: High
+reference_estimates:
+  label: Pre-release reference estimates supplied by the owner (not verified consensus, not actual results)
+  cpi_mm: -0.1
+  cpi_yy: 3.7
+  core_cpi_mm: 0.2
+  core_cpi_yy: 2.9
+previous_reference:
+  label: Previous monthly readings supplied by the owner
+  cpi_mm: 0.4
+  core_cpi_mm: 0.3
