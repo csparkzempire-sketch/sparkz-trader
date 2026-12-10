@@ -118,11 +118,13 @@ class ApprovalManager:
         self.order_seq = 0
         self.last_scan: float | None = None
         self.scan_errors: dict[str, str] = {}
+        self.skipped: dict[str, str] = {}             # markets whose last setup the hybrid selector held back
         self._stop = False
         self._thread: threading.Thread | None = None
         self.portfolio = None                     # app.risk.portfolio.PortfolioRisk: the total risk limit
         self.news = None                          # app.market.news.NewsFilter
         self.guard = None                         # app.risk.guard.TradeGuard: BUY/SELL-only mode, margin level
+        self.selector = None                      # app.hybrid.selector.HybridSelector: which strategy may trade
         self.paused = False                       # app.control.TradingPause: no new proposal or trade while paused
         self._load()
 
@@ -178,6 +180,10 @@ class ApprovalManager:
         if symbol in self.cfg.auto_markets:
             return "auto"
         return self.cfg.default_mode
+
+    def _spread_now(self, sym: str) -> float:
+        t = self.watch.tick(sym)
+        return max(0.0, t["ask"] - t["bid"]) if t else 0.0
 
     def trade_risk(self) -> float:
         """Money one trade risks: APPROVAL_RISK_PERCENT of the current MT5 equity, else APPROVAL_RISK."""
@@ -246,6 +252,14 @@ class ApprovalManager:
         if self.guard is not None and self.guard.direction_problem(side, sym):
             return None                                   # BUY-only / SELL-only mode: not proposed
         entry, stop, target = float(plan["entry"]), float(plan["stop"]), float(plan["target"])
+        if self.selector is not None:                     # only validated strategies are proposed (decision recorded)
+            from app.hybrid.selector import account_mode
+            why = self.selector.gate(sym, tf, frames.get(tf), spread=spread, account=account_mode(self.book),
+                                     side=side, plan={"entry": entry, "stop": stop}, source="multi-market scan")
+            if why:
+                self.scan_errors.pop(sym, None)
+                self.skipped[sym] = why
+                return None
         risk = abs(entry - stop)
         if risk <= 0 or (target - entry) * (1 if side == "BUY" else -1) <= 0:
             return None
@@ -333,6 +347,15 @@ class ApprovalManager:
                     raise ApprovalError(why)
             if self.guard is not None:
                 why = self.guard.check(p["side"], p["symbol"])
+                if why:
+                    raise ApprovalError(why)
+            if self.selector is not None:
+                from app.hybrid.selector import account_mode
+                why = self.selector.gate(p["symbol"], p["timeframe"],
+                                         self.watch.frame(p["symbol"], p["timeframe"], closed_only=True),
+                                         spread=self._spread_now(p["symbol"]), account=account_mode(self.book),
+                                         side=p["side"], plan={"entry": p["entry"], "stop": p["stop"]},
+                                         source=f"approve #{pid}")
                 if why:
                     raise ApprovalError(why)
             trade_risk = float(p.get("risk_per_trade") or self.trade_risk())
@@ -508,6 +531,7 @@ class ApprovalManager:
                     "trading": ex is not None, "problem": None if ex is None else ex.account_problem(),
                     "last_scan": None if self.last_scan is None else _iso(self.last_scan),
                     "scan_errors": dict(self.scan_errors),
+                    "held_back_by_selector": dict(self.skipped),
                     "pending": [p for p in ps if p["status"] == "PENDING"],
                     "active": [p for p in ps if p["status"] in ("SENT", "OPEN", "CLOSING")],
                     "history": [p for p in ps if p["status"] not in OPEN_STATES][:100],

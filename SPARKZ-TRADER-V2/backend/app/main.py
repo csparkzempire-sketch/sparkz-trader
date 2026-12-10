@@ -24,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import auth as auth_api
 from app.api import settings as settings_api
 from app.api import live as live_api
-from app.api import (account, approvals, assistant, backtest, baskets, bot, bridge, chart, control, execution, market, mobile, news, positions, scalper,
+from app.api import (account, approvals, assistant, backtest, baskets, bot, bridge, chart, control, costs, execution, hybrid, market, mobile, news, positions, scalper,
                      strategy, system, trades, weekly)
 from app.api.state import STATE
 from app.auth import client_ip, get_auth
@@ -58,11 +58,14 @@ def dashboard_key_ok(key: str | None, ip: str = "local") -> bool:
 
 
 OPEN_PATHS = ("/api/auth/login", "/api/auth/status")
+# machine endpoints that check SPARKZ_BRIDGE_TOKEN themselves instead of the dashboard login
+BRIDGE_TOKEN_ROUTES = {("POST", "/api/costs/swaps/report")}
 
 
 async def _dashboard_guard(request, call_next):
     p = request.url.path
-    if request.method == "OPTIONS" or not p.startswith("/api/") or p.startswith("/api/bridge/"):
+    if request.method == "OPTIONS" or not p.startswith("/api/") or p.startswith("/api/bridge/") \
+            or (request.method, p.rstrip("/")) in BRIDGE_TOKEN_ROUTES:
         return await call_next(request)
     a, ip = get_auth(), client_ip(request.headers, request.client)
     if a.enabled and not a.rate_ok(ip):
@@ -82,7 +85,7 @@ app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http
                    allow_methods=["*"], allow_headers=["*"])
 for r in (market.router, bot.router, mobile.router, scalper.router, strategy.router, baskets.router, account.router, backtest.router, system.router,
           bridge.router, assistant.router, execution.router, chart.router, trades.router, approvals.router, weekly.router,
-          control.router, auth_api.router, settings_api.router, live_api.router, positions.router, news.router):
+          control.router, auth_api.router, settings_api.router, live_api.router, positions.router, news.router, hybrid.router, costs.router):
     app.include_router(r)
 
 

@@ -155,9 +155,21 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
 
 ## 7. What is left to build or do
 
+### Hybrid strategy selector (December 2026) - done
+- `app/hybrid`: regime (8 labels), eligibility computed from the trade records, selector with stored decisions; gates the multi-market robot, the gold robot's MT5 orders and the demo scalper. See `docs/STRATEGY_AUDIT.md` and report section 30.
+- The regime does NOT filter the validated daily robots: tested on 925 trades, every filter cut total profit by more than half.
+- The multi-market robot now only trades (provisionally) validated markets (gold, BTC, ETH) on demo; others are SHADOW.
+
+### PR #73 validation review (December 2026) - done, awaiting the owner
+- Gold, BTC, ETH reclassified PROVISIONALLY_VALIDATED (demo and research only, not live-eligible).
+- Stricter statistics (HAC / monthly / bootstrap, Bonferroni bar 2.96 for 33 configurations): gold 2.31 fails, BTC 2.95 fails by 0.01, ETH 3.16 passes.
+- Swap sensitivity (report section 31): gold loses its edge at ~10 %/yr of swap on both sides (significance at ~2 %); BTC ~69 %, ETH ~92 %.
+- Bridge now reports MT5 swap specs; the Exness rates are still to be received (run the updated bridge).
+- Provenance fingerprint of the strategy code and evidence; `HYBRID_MODE=off` can no longer open real-account trades; VIDEO_STYLE_MODE refused for MT5.
+
 ### Phase 1 audit (December 2026) - done and still open
 - Fixed: account-wide drawdown and daily-loss protection on MT5 equity, kept over restarts (H1, H2); "confidence" relabelled with real history (H4).
-- Open: swap costs missing from the backtests (H3); news sources not yet verified live (H5); gold spread unverified (M1); weak sub-strategies to test out-of-sample (M2); no walk-forward of the daily robots (M3); crash-path duplicate test (M4).
+- Open: swap costs missing from the backtests (H3: now measured as a sensitivity test, broker rates pending); news sources not yet verified live (H5); gold spread unverified (M1); weak sub-strategies to test out-of-sample (M2); no walk-forward of the daily robots (M3); crash-path duplicate test (M4).
 - Next planned: bridge reports swap rates and real spread, then a re-run of the portfolio test with them; walk-forward / out-of-sample tests; news analysis with Treasury yields and the dollar index; the 10-point analysis format.
 
 ### Must do (before real money)
@@ -167,7 +179,7 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
    - run the drills: emergency stop, pause, MT5 closed, internet off, PC restart, wrong password, real-money lock;
    - then **2–3 months of demo trading** with the recommended setup;
    - then a go / no-go review: at least 20 demo trades, live results in line with history, no order errors.
-4. **Overnight swap check for BTC and ETH:** measure the swap fees on Exness and re-run the portfolio test with them. Crypto positions are held up to 20 days.
+4. **Overnight swap check:** with MT5 open and SPARKZ running, double-click `COLLECT_MT5_SPECS.bat` (read-only; e.g. `COLLECT_MT5_SPECS.bat XAUUSDm,BTCUSDm,ETHUSDm`) so the Exness swap rates reach `/api/costs/swaps`; the eligibility check then re-scores gold, BTC and ETH with them. Gold is the sensitive one (break-even ≈ 10 %/yr). Positions are held up to 20 days.
 
 ### Offered next (waiting for the owner's choice)
 - **A. "Cautious demo" risk profile:** one tap; 0.25 % per trade, 1 % daily loss, 5 % drawdown, 3 positions.

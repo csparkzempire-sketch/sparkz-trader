@@ -1,0 +1,17 @@
+{
+  "evidence_commit": "694394e",
+  "fingerprint": "3469e152e70a178c0210aef198f5f13f81b563decefbff60a8b33150450b6e57",
+  "parts": {
+    "app/assistant/context.py": "40c5ae17078c7243e1501cf0cdcb335c8041f8df44b137c67a14dff0860fe436",
+    "app/assistant/detectors.py": "a0e51400c503246dd10b27e9fe578b79e0ba472e2061693346351b2d3ba54907",
+    "app/assistant/engine.py": "d84bd300336b4c41a5cc58917717a49c2b4ea2f8bb04897070e03c62e6377f40",
+    "app/assistant/study.py": "fe418f9ab7fd078b49fafcdb38440fca7f14593a3a7fc6315bd62305860eff0f",
+    "app/market/indicators.py": "2aea1914156b8008d8e698083e0f3f78084406160e2761b52b63800a085da246",
+    "app/research/structure.py": "67163d59b1b0d400602bfe0e6f3ab1c10e0e308366943206744686a101388497",
+    "app/research/scalp.py": "0e31dcee8b2f919fba5b46b15b9fe8cd48104252a22fa81ecb898d75e9312598",
+    "config/presets/assistant_daily.yaml": "0c76c5aee38dca5ed67767771707f351200c60b57fb16cb2917870924013d5ad",
+    "reports/studies/portfolio_trades_XAUUSD.json": "91dce2e2463ed1795aa67b5cb28d38fb173d551627383f39f6e6e688cf73ce4b",
+    "reports/studies/portfolio_trades_BTCUSD.json": "53e7362f17870df0ed0c69cab5e7988223f9fd0381131cd6d30fc57606ac9175",
+    "reports/studies/portfolio_trades_ETHUSD.json": "50207586b33892c6722aa411c8857d74970508d29cf275290e4dc6a192d5cb27"
+  }
+}

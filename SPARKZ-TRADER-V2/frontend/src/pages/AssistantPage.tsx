@@ -109,6 +109,82 @@ function Timeframes({ tfs }: { tfs: Dict }) {
   return <Panel title="Timeframe by timeframe"><Table head={["TF", "Trend", "ADX", "RSI", "Last structure", "Active setups"]} rows={rows} /></Panel>;
 }
 
+const STATUS_CLS: Record<string, string> = { VALIDATED: "text-accent-up", PROVISIONALLY_VALIDATED: "text-accent-warn", DEMO_ONLY: "text-accent-warn", SHADOW: "text-base-muted", RESEARCH_ONLY: "text-accent-down" };
+
+function HybridSelector() {
+  const [st, setSt] = useState<Dict | null>(null);
+  const [dec, setDec] = useState<Dict[]>([]);
+  const [sym, setSym] = useState("XAUUSD");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const load = useCallback(() => {
+    get(`/api/hybrid/status?symbol=${sym}&tf=1d`).then(setSt).catch((e) => setErr((e as Error).message));
+    get("/api/hybrid/decisions?limit=12").then((d) => setDec(d.decisions ?? [])).catch(() => setDec([]));
+  }, [sym]);
+  useEffect(() => { load(); }, [load]);
+  const decideNow = async () => {
+    setBusy(true); setErr(null);
+    try { await get(`/api/hybrid/decide?symbol=${encodeURIComponent(sym)}&tf=1d`); load(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const rt: Dict | null = st?.regime_filter_test ?? null;
+  return (
+    <Panel title="Hybrid strategy selector" right={<span className="flex gap-2 items-center">
+      <select value={sym} onChange={(e) => setSym(e.target.value)} className="bg-base-panel border border-base-border px-2 py-1 text-xs">
+        {["XAUUSD", "BTCUSD", "ETHUSD", "EURUSD", "GBPUSD", "USDJPY"].map((x) => <option key={x}>{x}</option>)}</select>
+      <Button kind="ghost" onClick={decideNow} disabled={busy}>{busy ? "Deciding…" : "Decide now (1d)"}</Button></span>}>
+      <ErrorBox error={err} />
+      <p className="text-xs text-base-muted mb-3">Decides which strategy may act (TREND_FOLLOWING, SCALPING, RANGE_STRATEGY or NO_TRADE) from the stored evidence, then the risk manager and every existing check still decide the trade. Only VALIDATED strategies are live-eligible; PROVISIONALLY_VALIDATED means the history statistics pass but the swap, multiple-testing, provenance or independent checks are still open, so demo and research only.</p>
+      <Table head={["Strategy", "Status (1d)", "Evidence"]} rows={(st?.strategies ?? []).map((x: Dict) => [
+        <span>{x.strategy.replace(/_/g, " ")}<div className="text-[11px] text-base-muted">{x.engine}</div></span>,
+        <span><b className={STATUS_CLS[x.status] ?? ""}>{x.status.replace(/_/g, " ")}</b>
+          <div className="text-[11px] text-base-muted">{x.live_eligible ? "live-eligible" : "not live-eligible"}</div></span>,
+        <span className="whitespace-normal text-xs">{x.evidence?.passed ? `${x.evidence.trades} trades ${x.evidence.period ?? ""}: ${x.evidence.avg_r >= 0 ? "+" : ""}${x.evidence.avg_r}R per trade, t ${x.evidence.conservative_t ?? x.evidence.t_stat} (conservative), bootstrap ${JSON.stringify(x.evidence.bootstrap_ci95 ?? null)}, out-of-sample ${x.evidence.oos_avg_r}R, windows ${x.evidence.positive_windows}, max DD ${x.evidence.max_drawdown_r}R${(x.evidence.caveats ?? []).length ? ` · caveat: ${x.evidence.caveats.join(", ")}` : ""}`
+          : (x.evidence?.failed ?? []).join("; ")}
+          {(x.promotion?.blockers ?? []).length > 0 && <ul className="mt-1 list-disc pl-4 text-accent-warn">{x.promotion.blockers.map((b: string) => <li key={b}>{b}</li>)}</ul>}</span>])} />
+      {rt && <p className="text-xs text-base-muted mt-3">Regime as a filter on the daily robots ({rt.trades} trades): {Object.entries(rt.verdict ?? {}).map(([k, v]) => `${k.replace(/_/g, " ")} ${v}`).join(" · ")}. Without a filter {rt.filters?.none?.total_r}R; the regime is therefore shown and recorded, never blocking those robots.</p>}
+      <div className="mt-4">
+        <div className="stat-label mb-1">Latest decisions</div>
+        {dec.length ? <Table head={["Time (UTC)", "Market", "Source", "Regime", "Selected", "Why"]} rows={dec.map((d) => [
+          String(d.time).slice(0, 16).replace("T", " "), `${d.symbol} ${d.timeframe}`, d.source, d.regime,
+          <b className={d.selected === "NO_TRADE" ? "text-accent-down" : "text-accent-up"}>{d.selected}</b>,
+          <span className="whitespace-normal text-xs">{(d.reasons ?? [])[0]}</span>])} /> : <Empty>No decision recorded yet.</Empty>}
+      </div>
+    </Panel>
+  );
+}
+
+const pct = (v: unknown) => (v == null ? "—" : `${v} %`);
+
+/** /api/costs/swaps: the broker's swap rates (from the MT5 bridge) and how much swap each daily robot can absorb. */
+function SwapCosts() {
+  const [d, setD] = useState<Dict | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { get("/api/costs/swaps").then(setD).catch((e) => setErr((e as Error).message)); }, []);
+  const specs = Object.values(d?.broker_specs ?? {}) as Dict[];
+  const sens: Dict = d?.sensitivity ?? {};
+  const chk: Dict = d?.swap_check ?? {};
+  return (
+    <Panel title="Overnight swap costs">
+      <ErrorBox error={err} />
+      <p className="text-xs text-base-muted mb-3">The history tests charge spread but no swap. Below: the annual swap (both sides) at which each daily robot's average result reaches zero, and where its t-statistic drops below 2. The broker's own rates come from the MT5 trading bridge; past rates are not available.</p>
+      <Table head={["Market", "Original avg R (t)", "Break-even: both / long / short", "t < 2 at (both)", "With the broker's current swaps"]}
+        rows={Object.entries(sens).map(([m, x]: [string, any]) => [m,
+          `${x.original.avg_r >= 0 ? "+" : ""}${x.original.avg_r}R (${x.original.t})`,
+          `${pct(x.break_even.both.expectancy_zero_pct)} / ${pct(x.break_even.long_only.expectancy_zero_pct)} / ${pct(x.break_even.short_only.expectancy_zero_pct)}`,
+          pct(x.break_even.both.t_2_pct),
+          <span className={`whitespace-normal text-xs ${chk[m]?.passed ? "text-accent-up" : "text-accent-warn"}`}>{chk[m]?.detail ?? "—"}</span>])} />
+      <div className="mt-4">
+        <div className="stat-label mb-1">Broker swap specification (MT5)</div>
+        {specs.length ? <Table head={["Symbol", "Long", "Short", "Mode", "Triple day", "Received (UTC)", "Account", "From"]} rows={specs.map((x) => [
+          x.symbol, num(x.swap_long, 2), num(x.swap_short, 2), x.swap_mode_name ?? x.swap_mode, x.swap_rollover3days_name ?? "—",
+          String(x.received_at ?? "").slice(0, 16).replace("T", " "), x.account_demo ? "demo" : x.account_demo === false ? "real" : "—", x.source === "mt5_collector" ? "collector" : "trading bridge"])} />
+          : <Empty>No swap rates received yet: with MT5 open, double-click COLLECT_MT5_SPECS.bat (read-only, never trades).</Empty>}
+        <p className="text-[11px] text-base-muted mt-2">{d?.note}</p>
+      </div>
+    </Panel>
+  );
+}
+
 export default function AssistantPage() {
   const { data, error, reload } = useAssistant();
   const r = data?.report;
@@ -128,6 +204,8 @@ export default function AssistantPage() {
           <Plan p={r.plan} />
           <FitBars fit={r.strategy_fit_pct} />
           <Timeframes tfs={r.timeframes} />
+          <HybridSelector />
+          <SwapCosts />
           <p className="text-[11px] text-base-muted">{r.disclaimer}</p>
         </>
       )}

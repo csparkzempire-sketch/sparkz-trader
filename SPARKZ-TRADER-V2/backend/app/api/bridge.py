@@ -87,6 +87,26 @@ class ApprovedPositionIn(BaseModel):
     price_current: float = 0.0
 
 
+class SymbolSpecIn(BaseModel):
+    """One symbol's contract and overnight-swap specification from MT5 symbol_info (the broker's own numbers)."""
+    symbol: str = Field(max_length=32)
+    swap_long: float | None = None
+    swap_short: float | None = None
+    swap_mode: int | None = None
+    swap_mode_name: str | None = Field(default=None, max_length=32)
+    swap_rollover3days: int | None = None
+    swap_rollover3days_name: str | None = Field(default=None, max_length=16)
+    contract_size: float | None = None
+    point: float | None = None
+    digits: int | None = None
+    tick_value: float | None = None
+    tick_size: float | None = None
+    currency_profit: str | None = Field(default=None, max_length=8)
+    currency_margin: str | None = Field(default=None, max_length=8)
+    spread_points: float | None = None
+    trade_calc_mode: int | None = None
+
+
 class AccountIn(BaseModel):
     """The MT5 account as the trading bridge sees it (never the login or password)."""
     demo: bool
@@ -110,6 +130,8 @@ class AccountIn(BaseModel):
     symbol: str = Field(default="", max_length=32)
     symbol_tradable: bool | None = None
     tick_age_seconds: float | None = None
+    symbol_specs: list[SymbolSpecIn] = Field(default_factory=list, max_length=50)
+    server_utc_offset_hours: float | None = None
 
 
 class ResultIn(BaseModel):
@@ -192,6 +214,10 @@ def push(body: PushIn, x_bridge_token: str | None = Header(default=None)):
     htf = {tf: [b.model_dump() for b in v] for tf, v in body.bars_htf.items()}
     if body.account is not None:
         ORDERS.set_account(body.account.model_dump())
+        if body.account.symbol_specs:
+            from app.costs.swaps import SPECS
+            SPECS.record([x.model_dump() for x in body.account.symbol_specs], demo=body.account.demo,
+                         server=body.account.server)
     return STORE.push(body.symbol.upper(), body.broker_symbol, tick, bars, htf)
 
 

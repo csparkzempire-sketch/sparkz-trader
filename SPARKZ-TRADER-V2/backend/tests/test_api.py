@@ -203,3 +203,17 @@ def test_news_centre_endpoints(client):
     src = client.get("/api/news/sources").json()
     assert {s["kind"] for s in src["sources"]} >= {"calendar", "actuals", "news", "ai"}
     assert client.get("/api/news/alerts").json()["unread"] >= 0
+
+
+def test_hybrid_selector_endpoints(client):
+    st = client.get("/api/hybrid/status?symbol=XAUUSD&tf=1d").json()
+    s = {x["strategy"]: x["status"] for x in st["strategies"]}
+    assert s == {"TREND_FOLLOWING": "PROVISIONALLY_VALIDATED", "SCALPING": "DEMO_ONLY", "RANGE_STRATEGY": "SHADOW",
+                 "POSITION_INCREASING": "RESEARCH_ONLY"}
+    assert not any(x["live_eligible"] for x in st["strategies"])
+    assert st["regime_filter_test"]["verdict"]["with_regime"] == "NOT ADOPTED"
+    assert client.get("/api/hybrid/status?symbol=EURUSD&tf=1d").json()["strategies"][0]["status"] == "SHADOW"
+    d = client.get("/api/hybrid/decide?symbol=XAUUSD&tf=1h").json()        # the robot's mock feed
+    assert d["selected"] == "NO_TRADE" and d["regime"] in ("STRONG_BULLISH", "WEAK_BULLISH", "STRONG_BEARISH",
+                                                           "WEAK_BEARISH", "RANGING", "HIGH_VOLATILITY", "UNCERTAIN")
+    assert client.get("/api/hybrid/decisions?limit=5").json()["decisions"][0]["source"].startswith("dashboard")

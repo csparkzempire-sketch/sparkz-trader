@@ -84,6 +84,8 @@ class Trader:
         self.done_path, self.max_tick_age, self.clock = done_path, max_tick_age, clock
         self.max_scalp_lots = max_scalp_lots
         self.offset: float | None = None     # broker server time - UTC, hours (set by the bridge)
+        self.spec_symbols: list[str] = [symbol]   # symbols whose contract / swap specs are reported (the bridge's --watch)
+        self._specs: tuple[float, list] | None = None
         self.last_risk: float | None = None  # money lost at the stop loss of the last opening order (MT5's figure)
         self.done: list[str] = self._load_done()     # order keys already handled (never executed twice)
 
@@ -156,7 +158,39 @@ class Trader:
                               for p in self._positions()],
                 "approved_positions": self._approved_payload(),
                 "scalp_positions": self._scalp_payload(), "scalp_closed": self._scalp_closed(),
-                "features": ["approvals", "scalper", "close_any"]}    # OPEN_PLAN / CLOSE_TICKET, SCALP_OPEN / SCALP_CLOSE
+                "symbol_specs": self.symbol_specs(), "server_utc_offset_hours": self.offset,
+                "features": ["approvals", "scalper", "close_any", "symbol_specs"]}    # OPEN_PLAN / CLOSE_TICKET, SCALP_OPEN / SCALP_CLOSE
+
+    SWAP_MODES = {0: "DISABLED", 1: "POINTS", 2: "CURRENCY_SYMBOL", 3: "CURRENCY_MARGIN", 4: "CURRENCY_DEPOSIT",
+                  5: "INTEREST_CURRENT", 6: "INTEREST_OPEN", 7: "REOPEN_CURRENT", 8: "REOPEN_BID"}
+    WEEKDAYS = {0: "Sunday", 1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday"}
+
+    def symbol_specs(self) -> list[dict]:
+        """The broker's own contract and swap specification of each reported symbol (MT5 symbol_info), refreshed
+        every 5 minutes. MT5's Python API gives no trading-session or rollover-time data, so none is reported."""
+        now = self.clock()
+        if self._specs is not None and now - self._specs[0] < 300:
+            return self._specs[1]
+        out = []
+        for sym in list(dict.fromkeys(self.spec_symbols)):
+            info = self.mt5.symbol_info(sym)
+            if info is None:
+                continue
+
+            def g(name, default=None):
+                v = getattr(info, name, default)
+                return v if isinstance(v, (int, float, str)) or v is None else default
+            mode = g("swap_mode")
+            out.append({"symbol": sym, "swap_long": g("swap_long"), "swap_short": g("swap_short"),
+                        "swap_mode": mode, "swap_mode_name": self.SWAP_MODES.get(mode, "UNKNOWN") if mode is not None else None,
+                        "swap_rollover3days": g("swap_rollover3days"),
+                        "swap_rollover3days_name": self.WEEKDAYS.get(g("swap_rollover3days")),
+                        "contract_size": g("trade_contract_size"), "point": g("point"), "digits": g("digits"),
+                        "tick_value": g("trade_tick_value"), "tick_size": g("trade_tick_size"),
+                        "currency_profit": g("currency_profit"), "currency_margin": g("currency_margin"),
+                        "spread_points": g("spread"), "trade_calc_mode": g("trade_calc_mode")})
+        self._specs = (now, out)
+        return out
 
     def _approved_payload(self) -> list[dict]:
         out = []
