@@ -125,7 +125,8 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
            "dollar": dxy or {"status": "DATA UNAVAILABLE", "why": "no DXY feed (set NEWS_DXY_SYMBOL and --watch it)"},
            "yields": {"status": "AVAILABLE"} if yields_available else
                      {"status": "DATA UNAVAILABLE", "why": "no intraday Treasury-yield feed; confidence lowered"},
-           "notes": list(data_notes or [])}
+           "notes": list(data_notes or []),
+           "evidence": evidence(analysis, react, quote, dxy, yields_available, s)}
 
     def done(decision, conf=None, ttl=s.decision_ttl):
         end = release + timedelta(minutes=s.window)
@@ -148,9 +149,9 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
         return done("WAIT")
     if ph == "RELEASE_PENDING":
         if minutes >= s.no_actual_after:
-            reasons.append(f"no actual figures {minutes:.0f} minutes after the release time (DATA UNAVAILABLE): "
-                           "forecasts are never used in their place")
-            return done("NO_TRADE")
+            reasons.append(f"DATA UNAVAILABLE: no actual figures {minutes:.0f} minutes after the release time; "
+                           "forecasts are never used in their place, so no signal")
+            return done("WAIT")
         reasons.append("waiting for the actual figures (never replaced by forecasts)")
         return done("WAIT")
     if discrepancy and not analysis.get("official"):
@@ -168,11 +169,19 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
     reasons.append(f"CPI {analysis['scenario']} ({analysis.get('strength')}): hypothesis gold {hyp}")
     # market evidence
     if "unavailable" in quote or not react.get("available"):
-        reasons.append(f"no usable MT5 market data: {quote.get('unavailable') or react.get('why')}")
-        return done("NO_TRADE" if minutes >= s.confirm_after else "WAIT")
-    if quote.get("age_s") is not None and quote["age_s"] > mk.TICK_MAX_AGE:
-        reasons.append(f"MT5 price is {quote['age_s']:.0f} s old (stale feed)")
-        return done("NO_TRADE")
+        reasons.append("live market confirmation unavailable: "
+                       f"{quote.get('unavailable') or react.get('why')} - no BUY or SELL without it")
+        return done("WAIT")
+    if quote.get("age_s") is None or quote["age_s"] > mk.TICK_MAX_AGE:
+        reasons.append("live market confirmation unavailable: the MT5 gold price is "
+                       + ("of unknown age" if quote.get("age_s") is None else f"{quote['age_s']:.0f} s old")
+                       + f" (stale above {mk.TICK_MAX_AGE:g} s) - no BUY or SELL")
+        return done("WAIT")
+    if react.get("last_bar_age_s") is None or react["last_bar_age_s"] > mk.BAR_MAX_AGE:
+        reasons.append("live market confirmation unavailable: the latest MT5 1-minute candle is "
+                       + ("missing" if react.get("last_bar_age_s") is None else f"{react['last_bar_age_s']:.0f} s old")
+                       + " - no BUY or SELL")
+        return done("WAIT")
     if ph in ("ACTUAL_DATA_RECEIVED", "INITIAL_REACTION"):
         reasons.append(f"initial reaction ({minutes:.1f} min): the first spike is not a confirmed direction; "
                        f"confirmation is checked from {s.confirm_after:g} minutes")
@@ -247,6 +256,49 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
     return done("BUY" if want == 1 else "SELL", conf)
 
 
+def evidence(analysis: dict, react: dict, quote: dict, dxy: dict | None, yields_available: bool, s: Settings) -> dict:
+    """Each piece of evidence judged on its own (status + detail), before they are combined into the decision."""
+    hyp = analysis.get("gold")
+    ev = {}
+    sc = analysis.get("scenario")
+    ev["cpi_surprise"] = {"status": sc or "UNKNOWN",
+                          "detail": f"gold hypothesis {hyp}" if hyp else "no directional hypothesis"}
+    if not react.get("available") or "unavailable" in quote:
+        na = {"status": "DATA UNAVAILABLE", "detail": quote.get("unavailable") or react.get("why") or "no MT5 data"}
+        for k in ("gold_reaction", "market_structure", "momentum", "volatility"):
+            ev[k] = dict(na)
+    else:
+        mv, d = react.get("move_atr"), react.get("direction")
+        agree = None if not hyp or d not in ("UP", "DOWN") else (d == hyp)
+        ev["gold_reaction"] = {"status": "NONE" if mv is None or abs(mv) < s.min_move_atr else
+                               ("CONFIRMS" if agree else "CONTRADICTS" if agree is False else d),
+                               "detail": f"{d} {mv} x M5 ATR from {react.get('reference_price')}"}
+        br = react.get("broke_range")
+        ev["market_structure"] = {"status": f"BROKE {br}" if br else "INSIDE PRE-RELEASE RANGE",
+                                  "detail": f"pre-release range {react.get('pre_range_low')} - {react.get('pre_range_high')}, "
+                                            f"retracement {react.get('retracement')}"}
+        lc = react.get("last_closes") or []
+        ev["momentum"] = {"status": f"{sum(c == hyp for c in lc)}/{len(lc)} candles agree" if hyp else
+                          ("/".join(lc) or "no post-release candle yet"),
+                          "detail": "last closed 1-minute candles"}
+        v = react.get("volatility")
+        ev["volatility"] = {"status": "SPIKE" if v is not None and v > s.spike_atr else "NORMAL" if v is not None else "N/A",
+                            "detail": f"biggest post-release minute {v} x M5 ATR" if v is not None else "no post-release candle"}
+    r = react.get("spread_ratio")
+    ev["spread"] = {"status": "ABNORMAL" if r is not None and r > s.max_spread_ratio else "NORMAL" if r is not None
+                    else ("UNKNOWN" if "unavailable" not in quote else "DATA UNAVAILABLE"),
+                    "detail": f"{quote.get('spread')} ({r}x the pre-release median)" if r is not None else
+                    f"current {quote.get('spread')}; no pre-release spreads recorded"}
+    ev["dxy"] = ({"status": "DATA UNAVAILABLE", "detail": (dxy or {}).get("why") or "no DXY feed configured"}
+                 if not dxy or dxy.get("status") != "AVAILABLE" else
+                 {"status": "CONFIRMS" if hyp and dxy.get("direction") not in (None, "FLAT") and (dxy["direction"] == "UP") != (hyp == "UP")
+                  else "CONTRADICTS" if hyp and dxy.get("direction") not in (None, "FLAT") else dxy.get("direction"),
+                  "detail": f"{dxy.get('symbol')} {dxy.get('direction')} {dxy.get('move')}"})
+    ev["us_yields"] = ({"status": "AVAILABLE", "detail": "configured MT5 bond symbol"} if yields_available else
+                       {"status": "DATA UNAVAILABLE", "detail": "no intraday 2-year / 10-year / real-yield feed; not invented"})
+    return ev
+
+
 # ======================================================================================== sessions
 def load_definitions(folder: Path = EVENTS_DIR) -> list[dict]:
     out = []
@@ -279,12 +331,17 @@ class Engine:
         self.guard_fn, self.stopped_fn, self.demo_fn = guard_fn, stopped_fn, demo_fn
         self.lock = threading.RLock()
         self.sessions: dict[str, dict] = {}
+        self.schedule_fn = None                  # (ref_month, release) -> {"verified", "detail"}; None = bls.gov
         self._stop = threading.Event()
         self._thread = None
         want = (env.get("NEWS_INTEL_MODE") or "MANUAL").strip().upper()
         self.mode_note = None
         if want == "LIVE":
             self.mode_note = "LIVE mode refused: real-money execution stays locked; MANUAL used"
+            want = "MANUAL"
+        elif want == "DEMO_AUTO":
+            self.mode_note = ("DEMO AUTO is not enabled yet: the news strategy has no approved eligibility and the "
+                              "45-minute news protection stays in force; MANUAL used")
             want = "MANUAL"
         self.mode = want if want in MODES else "MANUAL"
 
@@ -333,6 +390,7 @@ class Engine:
                         "snapshots": old.get("snapshots", {}), "actuals": old.get("actuals", {}),
                         "bls_polls": old.get("bls_polls", []), "history": old.get("history", []),
                         "manual_actuals": old.get("manual_actuals"), "recorded": old.get("recorded", False),
+                        "log": old.get("log", []), "schedule_check": old.get("schedule_check"),
                     }
 
     def _calendar_cpi(self, now: datetime) -> list[dict]:
@@ -376,31 +434,47 @@ class Engine:
         cal_state = self._calendar_state()
         verified = True
         figs = {}
+        ref_file = f"config/news_events/{sess.get('definition_file')}" if sess.get("definition_file") else "event definition"
+        cal_time = cal_state.get("last_success")
         for k in cpi_mod.FIGURES:
             row = cal.get(k) or {}
             fc, fsrc = row.get("forecast"), (f"calendar consensus ({row.get('source') or cal_state.get('source')})"
                                              if row.get("forecast") else None)
+            fkind, ftime = ("PROVIDER_CONSENSUS", cal_time) if fc is not None else (None, None)
             if fc is None and ref.get(k) is not None:
                 fc, fsrc = ref[k], ref.get("label") or "pre-release reference estimate"
+                fkind, ftime = "REFERENCE_ESTIMATE", f"read from {ref_file}"
                 verified = False
             elif fc is not None and ref.get(k) is not None and abs((number(fc) or 0) - float(ref[k])) > 0.05:
                 notes.append(f"{k}: calendar consensus {fc} differs from the reference estimate {ref[k]}%")
-            pv, psrc = row.get("previous"), ("calendar" if row.get("previous") else None)
+            pv, psrc = row.get("previous"), (f"calendar ({row.get('source') or cal_state.get('source')})"
+                                             if row.get("previous") else None)
+            pkind = "PREVIOUS_PUBLISHED" if pv is not None else None
             if pv is None and prev_ref.get(k) is not None:
-                pv, psrc = prev_ref[k], prev_ref.get("label") or "owner reference"
-            act, asrc, at = None, None, None
+                pv, psrc, pkind = prev_ref[k], prev_ref.get("label") or "owner reference", "REFERENCE_ESTIMATE"
+            revised = None
+            if bls and k in ("cpi_mm", "core_cpi_mm"):
+                now_prev = bls.get(f"previous_{k}_now")
+                if now_prev is not None:
+                    revised = {"value": now_prev, "kind": "PREVIOUS_REVISED", "source": bls.get("source"),
+                               "retrieved_at": bls.get("retrieved_at"),
+                               "changed": pv is not None and number(pv) is not None and abs(number(pv) - now_prev) > 0.05}
+            act, asrc, at, akind = None, None, None, None
             if bls and bls.get(k) is not None:
-                act, asrc, at = bls[k], bls.get("source"), bls.get("retrieved_at")
+                act, asrc, at, akind = bls[k], bls.get("source"), bls.get("retrieved_at"), "OFFICIAL_BLS_ACTUAL"
             elif manual and manual.get(k) is not None:
-                act, asrc, at = manual[k], f"entered by the owner from {manual.get('source')}", manual.get("entered_at")
+                act, asrc, at, akind = (manual[k], f"entered by the owner from {manual.get('source')}",
+                                        manual.get("entered_at"), "OWNER_ENTERED_ACTUAL")
             elif row.get("actual"):
-                act, asrc, at = row["actual"], row.get("actual_source") or row.get("source") or "calendar", row.get("updated_at")
+                act, asrc, at, akind = (row["actual"], row.get("actual_source") or row.get("source") or "calendar",
+                                        cal_time, "PROVIDER_ACTUAL")
             other = row.get("actual")
             if act is not None and other and asrc and not str(asrc).startswith(str(row.get("actual_source") or "calendar")):
                 if abs((number(act) or 0) - (number(other) or 0)) > 0.05:
                     discrepancies.append(f"{k}: {asrc} says {act}, calendar says {other}")
-            figs[k] = {"actual": act, "actual_source": asrc, "actual_time": at,
-                       "forecast": fc, "forecast_source": fsrc, "previous": pv, "previous_source": psrc}
+            figs[k] = {"actual": act, "actual_source": asrc, "actual_time": at, "actual_kind": akind,
+                       "forecast": fc, "forecast_source": fsrc, "forecast_kind": fkind, "forecast_retrieved_at": ftime,
+                       "previous": pv, "previous_source": psrc, "previous_kind": pkind, "previous_revised": revised}
         meta = {"calendar": cal_state, "official": bool(bls)}
         if bls:
             pr = prev_ref.get("cpi_mm") if not (cal.get("cpi_mm") or {}).get("previous") else number(cal["cpi_mm"]["previous"])
@@ -417,6 +491,30 @@ class Engine:
         except Exception:
             return {}
 
+    @staticmethod
+    def log_event(sess: dict, now: datetime, kind: str, text: str, **data) -> None:
+        sess.setdefault("log", []).append({"time": now.isoformat(timespec="seconds"), "kind": kind, "text": text,
+                                           **data})
+        sess["log"] = sess["log"][-500:]
+
+    def check_schedule(self, sess: dict, now: datetime) -> None:
+        """Against the official BLS schedule: until verified, re-checked every 15 minutes while the event is ahead."""
+        last = sess.get("schedule_check") or {}
+        if sess.get("kind") != "us_cpi" or not sess.get("reference_month"):
+            return
+        if last.get("verified") or (last.get("at") and now - datetime.fromisoformat(last["at"]) < timedelta(minutes=15)):
+            return
+        rel = datetime.fromisoformat(sess["release"])
+        if now > rel + timedelta(hours=1):
+            return
+        if self.schedule_fn is not None:
+            res = self.schedule_fn(sess["reference_month"], rel)
+        else:
+            from app.news.intel.schedule import fetch_and_check
+            res = fetch_and_check(sess["reference_month"], rel)
+        sess["schedule_check"] = {**res, "at": now.isoformat(timespec="seconds")}
+        self.log_event(sess, now, "schedule", ("VERIFIED: " if res.get("verified") else "NOT VERIFIED: ") + res["detail"])
+
     def poll_bls(self, sess: dict, now: datetime) -> None:
         rel = datetime.fromisoformat(sess["release"])
         if sess.get("actuals", {}).get("bls") or not sess.get("reference_month") or self.bls is None:
@@ -432,11 +530,15 @@ class Engine:
             if figs:
                 sess.setdefault("actuals", {})["bls"] = figs
                 rec["result"] = "received"
+                self.log_event(sess, now, "actual", "official BLS figures received: " + ", ".join(
+                    f"{k} {figs.get(k)}" for k in cpi_mod.FIGURES), source=figs.get("source"))
             else:
                 rec["result"] = f"BLS has not published {sess['reference_month']} yet"
         except Exception as e:
             rec["result"] = f"error: {e}"[:200]
         sess["bls_polls"].append(rec)
+        if rec["result"] != "received":
+            self.log_event(sess, now, "bls_poll", rec["result"])
 
     # ---------------------------------------------------------------- market
     def _market(self, sess: dict, now: datetime) -> tuple[dict, dict, dict | None]:
@@ -469,11 +571,16 @@ class Engine:
             if label in sess["snapshots"]:
                 continue
             if when <= now < when + timedelta(seconds=45):
-                sess["snapshots"][label] = mk.snapshot(feed, syms, label, now)
+                sess["snapshots"][label] = snap = mk.snapshot(feed, syms, label, now)
+                g = snap["prices"].get("XAUUSD", {})
+                self.log_event(sess, now, "snapshot", f"{label} market snapshot: gold "
+                               + (f"{g.get('bid')} / {g.get('ask')}" if "bid" in g else g.get("unavailable", "n/a")))
             elif now >= when + timedelta(seconds=45) and label != "T+0":
                 rec = mk.reconstructed(feed.candles("XAUUSD", "1m"), label, when)
                 if rec is not None and now - when < timedelta(hours=6):
                     sess["snapshots"][label] = rec
+                    self.log_event(sess, now, "snapshot", f"{label} rebuilt from the MT5 1-minute candle close: "
+                                   f"{rec['prices']['XAUUSD']['mid']}")
 
     # ---------------------------------------------------------------- evaluation
     def evaluate(self, sid: str) -> dict:
@@ -482,6 +589,7 @@ class Engine:
             now = self.clock()
             rel = datetime.fromisoformat(sess["release"])
             self.capture(sess, now)
+            self.check_schedule(sess, now)
             self.poll_bls(sess, now)
             cal = self._calendar_rows(rel)
             figs, notes, verified, discrepancy, meta = self.figures(sess, cal)
@@ -506,9 +614,22 @@ class Engine:
                     why += ("; against: " + d["against"][-1]) if d["decision"] in ("WAIT",) else ""
                 sess["history"].append({"time": now.isoformat(timespec="seconds"), "phase": ph, "decision": d["decision"],
                                         "confidence": d.get("confidence"), "scenario": analysis.get("scenario"),
-                                        "why": why, "price": react.get("last_price")})
+                                        "why": why, "price": react.get("last_price"), "reasons": d["reasons"],
+                                        "against": d.get("against"), "evidence": d.get("evidence")})
+                if last is None or last["phase"] != ph:
+                    self.log_event(sess, now, "phase", f"phase {ph.replace('_', ' ')}")
+                self.log_event(sess, now, "decision", f"{d['decision']}" + (f" ({d['confidence']})" if d.get("confidence") else "")
+                               + f": {'; '.join(d['reasons'])}" + (f" | against: {'; '.join(d['against'])}" if d.get("against") else ""))
+            seen = sess.setdefault("actual_seen", {})
+            for k, f in figs.items():
+                if f["actual"] is not None and seen.get(k) != f["actual"]:
+                    seen[k] = f["actual"]
+                    self.log_event(sess, now, "actual", f"{k} actual {f['actual']} ({f['actual_kind']}: {f['actual_source']})")
+            feed = self.feed or mk.Feed()
+            status = feed.status("XAUUSD") if hasattr(feed, "status") else None
             sess.update(phase=ph, figures=figs, analysis=analysis, decision=d, quote=q, reaction=react, dxy=dxy,
-                        consensus_verified=verified, discrepancy=discrepancy, meta=meta, evaluated_at=now.isoformat())
+                        consensus_verified=verified, discrepancy=discrepancy, meta=meta, evaluated_at=now.isoformat(),
+                        feed_status=status)
             if ph == "EVENT_EXPIRED" and not sess.get("recorded"):
                 self._record(sess)
             self._save(sess)

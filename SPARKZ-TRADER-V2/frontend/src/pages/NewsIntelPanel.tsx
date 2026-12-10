@@ -6,6 +6,8 @@ import { Dict, get, post } from "../services/api";
 const FIG: [string, string][] = [["cpi_mm", "Headline CPI m/m"], ["cpi_yy", "Headline CPI y/y"], ["core_cpi_mm", "Core CPI m/m"], ["core_cpi_yy", "Core CPI y/y"]];
 const DEC_CLS: Record<string, string> = { BUY: "text-accent-up border-accent-up", SELL: "text-accent-down border-accent-down", WAIT: "text-accent-warn border-accent-warn", NO_TRADE: "text-base-muted border-base-border" };
 const NA = <span className="text-base-muted">DATA UNAVAILABLE</span>;
+const KIND: Record<string, string> = { OFFICIAL_BLS_ACTUAL: "official BLS actual", OWNER_ENTERED_ACTUAL: "entered by you", PROVIDER_ACTUAL: "provider actual (not official)",
+  PROVIDER_CONSENSUS: "provider consensus", REFERENCE_ESTIMATE: "reference estimate (not consensus)", PREVIOUS_PUBLISHED: "previous published", PREVIOUS_REVISED: "revised previous" };
 
 function useNow(ms = 1000) { const [n, set] = useState(Date.now()); useEffect(() => { const t = setInterval(() => set(Date.now()), ms); return () => clearInterval(t); }, [ms]); return n; }
 const pct = (v: unknown) => (v == null || v === "" ? null : typeof v === "number" ? `${v > 0 ? "+" : ""}${v}%` : String(v));
@@ -43,7 +45,8 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
           <div className="text-lg font-semibold">{s.title}</div>
           <div className="text-sm text-base-muted">{s.release_local} ({tz}) · {s.release_new_york}</div>
           <div className="mt-2 text-2xl font-mono-nums">{countdown(s.release, now)}</div>
-          <div className="text-xs text-base-muted mt-1">{s.currency} · importance {s.importance}</div>
+          <div className="text-xs text-base-muted mt-1">{s.currency} · importance {s.importance} · reference month {s.reference_month}</div>
+          <div className={`text-xs mt-1 ${s.schedule_check?.verified ? "text-accent-up" : "text-accent-warn"}`}>BLS schedule: {s.schedule_check ? `${s.schedule_check.verified ? "VERIFIED" : "NOT VERIFIED"} - ${s.schedule_check.detail}` : "not checked yet"}</div>
         </div>
         <div className={`border-2 ${DEC_CLS[d.decision] ?? ""} p-3 flex flex-col items-center justify-center text-center`}>
           <div className="stat-label">AI decision · XAUUSD</div>
@@ -53,6 +56,7 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
         </div>
         <div>
           <div className="stat-label">Live market (MT5)</div>
+          {s.feed_status && <div className="text-[11px] text-base-muted mb-1">gold symbol: <b className="text-base-text">{s.feed_status.broker_symbol ?? "not connected"}</b> (reported as {s.feed_status.robot_feed_reports_as ?? "—"}) · last update {local(s.feed_status.last_update, tz)} · last M1 candle {local(s.feed_status.last_m1_candle, tz)} · {s.feed_status.m1_candles} M1 candles{s.feed_status.problem ? ` · ${s.feed_status.problem}` : ""}</div>}
           {q.unavailable ? <p className="text-sm text-accent-warn">{q.unavailable}</p> : (
             <div className="text-sm space-y-0.5">
               <div>Gold <b className="font-mono-nums">{q.bid} / {q.ask}</b> · spread {q.spread}{r.spread_ratio != null && ` (${r.spread_ratio}x normal)`}</div>
@@ -71,9 +75,10 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
           <tbody>{FIG.map(([k, n]) => { const f: Dict = s.figures?.[k] ?? {}; const x: Dict = a.figures?.[k] ?? {}; return (
             <tr key={k} className="border-t border-base-border/60 align-top">
               <td className="py-1.5">{n}</td>
-              <td><b>{pct(f.actual) ?? NA}</b><div className="text-[10px] text-base-muted">{f.actual_source ?? ""}</div></td>
-              <td>{pct(f.forecast) ?? NA}<div className="text-[10px] text-base-muted">{f.forecast_source ?? ""}</div></td>
-              <td>{pct(f.previous) ?? NA}<div className="text-[10px] text-base-muted">{f.previous_source ?? ""}</div></td>
+              <td><b>{pct(f.actual) ?? NA}</b><div className="text-[10px] text-base-muted">{f.actual_kind ? `${KIND[f.actual_kind] ?? f.actual_kind} · ` : ""}{f.actual_source ?? ""}{f.actual_time ? ` · ${local(f.actual_time, tz)}` : ""}</div></td>
+              <td>{pct(f.forecast) ?? NA}<div className={`text-[10px] ${f.forecast_kind === "REFERENCE_ESTIMATE" ? "text-accent-warn" : "text-base-muted"}`}>{f.forecast_kind ? `${KIND[f.forecast_kind]} · ` : ""}{f.forecast_source ?? ""}{f.forecast_retrieved_at ? ` · ${String(f.forecast_retrieved_at).startsWith("read") ? f.forecast_retrieved_at : local(f.forecast_retrieved_at, tz)}` : ""}</div></td>
+              <td>{pct(f.previous) ?? NA}<div className="text-[10px] text-base-muted">{f.previous_kind ? `${KIND[f.previous_kind]} · ` : ""}{f.previous_source ?? ""}</div>
+                {f.previous_revised && <div className="text-[10px]">{KIND.PREVIOUS_REVISED}: <b>{pct(f.previous_revised.value)}</b>{f.previous_revised.changed ? " (changed)" : " (unchanged)"} · BLS</div>}</td>
               <td className={x.policy === "hawkish" ? "text-accent-down" : x.policy === "dovish" ? "text-accent-up" : ""}>{x.status ?? "—"}{x.policy && x.policy !== "neutral" ? ` (${x.policy})` : ""}</td>
             </tr>); })}</tbody>
         </table>
@@ -106,6 +111,14 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
         </div>
       </div>
 
+      {d.evidence && <div className="mt-4">
+        <div className="stat-label mb-1">Evidence, judged separately</div>
+        <table className="w-full text-xs"><tbody>{Object.entries(d.evidence).map(([k, v]: [string, any]) => (
+          <tr key={k} className="border-t border-base-border/50"><td className="py-1 pr-2 capitalize">{k.replace(/_/g, " ")}</td>
+            <td className={`pr-2 font-semibold ${v.status === "CONFIRMS" ? "text-accent-up" : v.status === "CONTRADICTS" || v.status === "ABNORMAL" ? "text-accent-down" : v.status === "DATA UNAVAILABLE" ? "text-base-muted" : ""}`}>{v.status}</td>
+            <td className="text-base-muted">{v.detail}</td></tr>))}</tbody></table>
+      </div>}
+
       {!compact && <>
         <div className="mt-4">
           <div className="stat-label mb-1">Reaction history (when and why the conclusion changed)</div>
@@ -128,6 +141,12 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
                 <td className="font-mono-nums">{x.prices?.XAUUSD?.mid ?? x.prices?.XAUUSD?.unavailable ?? "—"}</td><td className="text-base-muted">{x.reconstructed ? "from the 1m candle" : "live"}</td></tr>))}</tbody></table>
           </div>
           <ManualActuals sid={s.id} onDone={load} />
+        </div>
+        <div className="mt-4">
+          <div className="stat-label mb-1">Event log</div>
+          <div className="max-h-64 overflow-y-auto"><table className="w-full text-xs"><tbody>{(s.log ?? []).slice().reverse().map((x: Dict, i: number) => (
+            <tr key={i} className="border-t border-base-border/50 align-top"><td className="py-1 pr-2 whitespace-nowrap font-mono-nums">{local(x.time, tz)}</td>
+              <td className="pr-2 uppercase text-base-muted">{x.kind}</td><td>{x.text}</td></tr>))}</tbody></table></div>
         </div>
         <p className="text-[11px] text-base-muted mt-3">Deterministic engine: the news gives a hypothesis, the market reaction must confirm it. Confidence levels are labels, not probabilities (no historical calibration yet). Not a promise of profit; the news strategy is unvalidated and never trades real money. BLS polls: {(s.bls_polls ?? []).map((p: Dict) => `${local(p.at, tz)} ${p.result}`).join(" · ") || "none yet"}.</p>
       </>}

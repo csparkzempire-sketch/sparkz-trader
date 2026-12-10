@@ -91,7 +91,8 @@ def react(direction="DOWN", move_atr=-1.2, broke="DOWN", retr=0.2, closes=("DOWN
     return {"available": True, "reference_price": 4010.0, "last_price": 4010.0 + move_atr * 4, "atr_m5": 4.0,
             "move": move_atr * 4, "move_atr": move_atr, "direction": direction, "broke_range": broke,
             "retracement": retr, "last_closes": list(closes), "pre_range_high": 4014.0, "pre_range_low": 4006.0,
-            "post_high": 4012.0, "post_low": 4001.0, "spread": 0.3, "spread_ratio": ratio, "volatility": vol}
+            "post_high": 4012.0, "post_low": 4001.0, "spread": 0.3, "spread_ratio": ratio, "volatility": vol,
+            "last_bar_age_s": 20.0}
 
 
 def d(analysis=HOT, r=None, minutes=8, ph=None, q=Q, dxy=None, **kw):
@@ -152,10 +153,16 @@ def test_no_trade_cases():
     assert d(ph="EVENT_EXPIRED", minutes=70)["decision"] == "NO_TRADE"
     assert d(stopped="EMERGENCY by phone")["decision"] == "NO_TRADE"
     assert d(guard_problem="daily loss limit reached")["decision"] == "NO_TRADE"
-    assert d(q={**Q, "age_s": 90})["decision"] == "NO_TRADE"                        # stale feed
-    assert d(q={"unavailable": "no MT5 price"}, r={"available": False})["decision"] == "NO_TRADE"
-    x = d(ph="RELEASE_PENDING", minutes=35)
-    assert x["decision"] == "NO_TRADE" and "DATA UNAVAILABLE" in x["reasons"][0]
+
+
+
+def test_stale_or_missing_gold_data_gives_wait_never_buy_or_sell():
+    for x in (d(q={**Q, "age_s": 90}), d(q={**Q, "age_s": None}),
+              d(q={"unavailable": "no MT5 price"}, r={"available": False, "why": "no candles"}),
+              d(r={**react(), "last_bar_age_s": 600}), d(r={**react(), "last_bar_age_s": None})):
+        assert x["decision"] == "WAIT" and "live market confirmation unavailable" in x["reasons"][-1]
+    x = d(ph="RELEASE_PENDING", minutes=35)                     # no actual figures 35 minutes after the release
+    assert x["decision"] == "WAIT" and "DATA UNAVAILABLE" in x["reasons"][0]
 
 
 def test_missing_actuals_and_pre_event_wait():
@@ -252,8 +259,10 @@ def engine(tmp_path, clock, path=lambda m: 0.0, bls_figs=None, centre=None, **fe
         "release_local: '2026-12-10 08:30'\nrelease_tz: America/New_York\ndisplay_tz: Africa/Lagos\n"
         "reference_estimates: {label: ref, cpi_mm: -0.1, cpi_yy: 3.7, core_cpi_mm: 0.2, core_cpi_yy: 2.9}\n"
         "previous_reference: {label: prev, cpi_mm: 0.4, core_cpi_mm: 0.3}\n")
-    return Engine(centre=centre, feed=FakeFeed(path, clock, **feed_kw), bls=FakeBls(bls_figs), clock=clock,
-                  env={}, folder=tmp_path / "data", events_dir=folder)
+    e = Engine(centre=centre, feed=FakeFeed(path, clock, **feed_kw), bls=FakeBls(bls_figs), clock=clock,
+               env={}, folder=tmp_path / "data", events_dir=folder)
+    e.schedule_fn = lambda month, rel: {"verified": False, "detail": "not checked in tests"}
+    return e
 
 
 HOT_BLS = {"cpi_mm": 0.1, "cpi_yy": 3.9, "core_cpi_mm": 0.4, "core_cpi_yy": 3.1, "previous_cpi_mm_now": 0.3,
@@ -327,7 +336,7 @@ def test_stale_feed_and_missing_yields(tmp_path):
     t = [REL + timedelta(minutes=8)]
     e = engine(tmp_path, lambda: t[0], path=lambda m: -min(m, 10), bls_figs=HOT_BLS, age=120.0)
     s = e.current()
-    assert s["decision"]["decision"] == "NO_TRADE" and "stale" in s["decision"]["reasons"][-1]
+    assert s["decision"]["decision"] == "WAIT" and "stale" in s["decision"]["reasons"][-1]
     assert s["decision"]["yields"]["status"] == "DATA UNAVAILABLE"
 
 
@@ -376,3 +385,97 @@ def test_api_routes_on_the_real_application(tmp_path, monkeypatch):
     assert r["figures"]["core_cpi_mm"]["actual"] == 0.4 and r["analysis"]["scenario"] == "HOT"
     assert c.get("/api/news/intel/history").json() == {"events": []}
     assert "/api/news/intel" in c.get("/openapi.json").json()["paths"]
+
+
+
+# ---------------------------------------------------------------- operational readiness checks
+def test_release_time_uses_iana_zones_in_winter_and_summer(tmp_path):
+    from app.news.intel.engine import load_definitions
+    for local, utc_hm, lagos_hm in (("2026-12-10 08:30", "13:30", "14:30"), ("2026-07-14 08:30", "12:30", "13:30")):
+        (tmp_path / "e.yaml").write_text(f"id: x\ntitle: t\nrelease_local: '{local}'\nrelease_tz: America/New_York\n")
+        d = load_definitions(tmp_path)[0]
+        from zoneinfo import ZoneInfo
+        assert d["release"].strftime("%H:%M") == utc_hm
+        assert d["release"].astimezone(ZoneInfo("Africa/Lagos")).strftime("%H:%M") == lagos_hm
+
+
+def test_schedule_check_against_the_bls_page_text():
+    from app.news.intel.schedule import check
+    page = ("<table><tr><th>Reference Month</th><th>Release Date</th><th>Release Time</th></tr>"
+            "<tr><td>October 2026</td><td>Nov. 13, 2026</td><td>08:30 AM</td></tr>"
+            "<tr><td>November 2026</td><td>Dec. 10, 2026</td><td>08:30 AM</td></tr></table>")
+    assert check(page, "2026-11", REL)["verified"]
+    assert not check(page, "2026-11", REL + timedelta(days=1))["verified"]          # a different date
+    assert not check(page.replace("08:30 AM</td></tr></table>", "10:00 AM</td></tr></table>"), "2026-11", REL)["verified"]
+
+
+@pytest.mark.parametrize("vals, scenario", [
+    ((0.1, 3.9, 0.1, 2.7), "MIXED"),        # hot headline, cool core
+    ((-0.3, 3.5, 0.4, 3.1), "MIXED"),       # cool headline, hot core
+    ((None, None, None, None), "PENDING"),  # nothing released
+])
+def test_more_cpi_combinations(vals, scenario):
+    assert cpi.analyse(figs(*vals))["scenario"] == scenario
+
+
+def test_every_figure_is_labelled_with_its_kind_and_revisions_are_separate(tmp_path):
+    t = [REL + timedelta(minutes=8)]
+    e = engine(tmp_path, lambda: t[0], bls_figs={**HOT_BLS, "previous_core_cpi_mm_now": 0.3})
+    f = e.current()["figures"]
+    assert f["core_cpi_mm"]["actual_kind"] == "OFFICIAL_BLS_ACTUAL"
+    assert f["core_cpi_mm"]["forecast_kind"] == "REFERENCE_ESTIMATE"
+    assert "config/news_events/cpi.yaml" in f["core_cpi_mm"]["forecast_retrieved_at"]
+    assert f["cpi_mm"]["previous_kind"] == "REFERENCE_ESTIMATE"
+    rv = f["cpi_mm"]["previous_revised"]
+    assert rv["kind"] == "PREVIOUS_REVISED" and rv["value"] == 0.3 and rv["changed"] is True        # 0.4 -> 0.3
+    assert f["core_cpi_mm"]["previous_revised"]["changed"] is False
+
+
+def test_each_piece_of_evidence_is_judged_separately():
+    x = d(dxy={"status": "AVAILABLE", "direction": "UP", "symbol": "DXY", "move": 0.2})
+    ev = x["evidence"]
+    assert set(ev) == {"cpi_surprise", "gold_reaction", "market_structure", "momentum", "volatility", "spread", "dxy",
+                       "us_yields"}
+    assert ev["gold_reaction"]["status"] == "CONFIRMS" and ev["dxy"]["status"] == "CONFIRMS"
+    assert ev["us_yields"]["status"] == "DATA UNAVAILABLE" and ev["spread"]["status"] == "NORMAL"
+    nodxy = d()["evidence"]
+    assert nodxy["dxy"]["status"] == "DATA UNAVAILABLE"
+    gone = d(q={"unavailable": "no MT5 price"}, r={"available": False, "why": "x"})["evidence"]
+    assert gone["gold_reaction"]["status"] == "DATA UNAVAILABLE" and gone["spread"]["status"] == "DATA UNAVAILABLE"
+
+
+def test_gold_symbol_is_matched_exactly_never_substituted():
+    from app.news.intel.market import Feed
+    store = SimpleNamespace(symbol="XAUUSD", broker_symbol="XAUUSDm", tick=None, tick_received=None,
+                            frame=lambda tf=None: pd.DataFrame(columns=["timestamp", "open", "high", "low", "close"]))
+    watch = SimpleNamespace(has=lambda s: False)
+    f = Feed(store=store, watch=watch, env={})
+    assert f._robot("XAUUSD") and f._robot("XAUUSDm") and not f._robot("XAU") and not f._robot("XAUEUR")
+    other = Feed(store=SimpleNamespace(**{**store.__dict__, "symbol": "GOLD", "broker_symbol": "XAUUSD.r"}),
+                 watch=watch, env={})
+    assert not other._robot("XAUUSD") and "unavailable" in other.quote("XAUUSD")
+    st = other.status("XAUUSD")
+    assert "no other instrument is substituted" in st["problem"] and st["broker_symbol"] == "XAUUSD.r"
+    assert f.status("XAUUSD")["broker_symbol"] == "XAUUSDm" and f.status("XAUUSD")["live_ticks"] is False
+
+
+def test_demo_auto_stays_disabled(tmp_path):
+    e = Engine(feed=SimpleNamespace(), bls=FakeBls(None), env={"NEWS_INTEL_MODE": "DEMO_AUTO"}, folder=tmp_path,
+               events_dir=tmp_path)
+    assert e.mode == "MANUAL" and "not enabled" in e.mode_note and "45-minute" in e.mode_note
+
+
+def test_event_log_records_snapshots_actuals_phases_and_every_decision(tmp_path):
+    t = [REL - timedelta(minutes=30)]
+    e = engine(tmp_path, lambda: t[0], path=lambda m: -min(m, 10) * 0.9, bls_figs=HOT_BLS)
+    e.current()
+    for minute in (-5, 0.3, 1.5, 3, 5.5, 9, 15.5, 30.2):
+        t[0] = REL + timedelta(minutes=minute)
+        s = e.evaluate("us_cpi_2026_11")
+    kinds = [x["kind"] for x in s["log"]]
+    text = " ".join(x["text"] for x in s["log"])
+    assert {"snapshot", "actual", "phase", "decision", "schedule"} <= set(kinds)
+    assert "T-30m market snapshot" in text and "T-5m market snapshot" in text and "official BLS figures received" in text
+    decisions = [x for x in s["log"] if x["kind"] == "decision"]
+    assert all(":" in x["text"] for x in decisions)                     # every decision with its reasons
+    assert any(h["decision"] == "SELL" and h["reasons"] and "evidence" in h for h in s["history"])

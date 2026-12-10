@@ -41,8 +41,10 @@ class Feed:
         self.store, self.watch, self.clock, self.env = store, watch, clock, env
 
     def _robot(self, symbol: str) -> bool:
-        s = (self.store.symbol or "").upper()
-        return bool(s) and (s == symbol.upper() or s.startswith(symbol.upper()))
+        """The robot feed serves `symbol` only under that exact name: the name the bridge was told to report it as
+        (--as, XAUUSD for gold) or the exact broker symbol. Never a look-alike instrument."""
+        want = symbol.upper()
+        return want in ((self.store.symbol or "").upper(), (self.store.broker_symbol or "").upper()) and want != ""
 
     def quote(self, symbol: str) -> dict:
         """{bid, ask, spread, age_s, source} or {unavailable: why}."""
@@ -73,6 +75,30 @@ class Feed:
             df = self.watch.frame(symbol, tf)
             return df if len(df) else None
         return None
+
+    def status(self, symbol: str) -> dict:
+        """Which MT5 symbol feeds `symbol`, and when the last price and the last 1-minute candle arrived."""
+        out = {"requested": symbol, "robot_feed_reports_as": self.store.symbol, "broker_symbol": self.store.broker_symbol,
+               "source": None, "live_ticks": False, "m1_candles": 0}
+        if self._robot(symbol):
+            out["source"] = "robot feed (bridge BRIDGE_SYMBOL)"
+            t = self.store.tick
+            if t is not None and self.store.tick_received:
+                out.update(live_ticks=True, last_tick_time=t.time.isoformat() if hasattr(t.time, "isoformat") else str(t.time),
+                           last_update=datetime.fromtimestamp(self.store.tick_received, timezone.utc).isoformat(timespec="seconds"),
+                           tick_age_s=round(self.clock() - self.store.tick_received, 1), bid=t.bid, ask=t.ask)
+            df = self.store.frame(None)
+            out["m1_candles"] = int(len(df))
+            if len(df):
+                out["last_m1_candle"] = pd.Timestamp(df["timestamp"].iloc[-1]).isoformat()
+        elif self.watch.has(symbol):
+            out.update(source="bridge --watch (5m and slower candles only: no 1-minute candles)",
+                       broker_symbol=self.watch.broker_symbol(symbol), live_ticks=self.watch.tick(symbol) is not None,
+                       tick_age_s=self.watch.age(symbol))
+        else:
+            out["problem"] = (f"no MT5 feed reports {symbol}: the bridge's gold symbol is "
+                              f"{self.store.broker_symbol or 'not connected'}; no other instrument is substituted")
+        return out
 
     def recent_spreads(self, symbol: str, since: float, until: float) -> list[float]:
         """Spreads of the distinct ticks the bridge sent between two epoch times (robot feed only)."""
@@ -136,6 +162,9 @@ def reaction(df1: pd.DataFrame | None, release: datetime, now: datetime, quote: 
     ref = ref_price if ref_price is not None else float(pre["close"].iloc[-1])
     last = quote.get("mid") if "mid" in quote else (float(closed["close"].iloc[-1]) if len(closed) else None)
     hi, lo = (float(pre30["high"].max()), float(pre30["low"].min())) if len(pre30) else (None, None)
+    last_end = ts.iloc[-1] + pd.Timedelta(minutes=1)
+    out["last_bar_time"] = ts.iloc[-1].isoformat()
+    out["last_bar_age_s"] = round(max(0.0, (pd.Timestamp(now) - last_end).total_seconds()), 1)
     out.update(available=True, reference_price=round(ref, 3), last_price=None if last is None else round(last, 3),
                atr_m5=None if a5 is None else round(a5, 3), pre_range_high=hi, pre_range_low=lo,
                minutes_after=round((pd.Timestamp(now) - rel).total_seconds() / 60, 1), post_candles=len(post))
