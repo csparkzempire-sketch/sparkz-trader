@@ -101,6 +101,14 @@ them at `/api/costs/swaps`. MT5's Python API gives **no trading-session table an
 assumed at 21:00 UTC (00:00 UTC run as a check: same conclusions). The broker's own numbers from the Exness account
 have **not** been received in this environment (no MT5 here): they arrive when the owner runs the updated bridge.
 
+**Measured (Exness demo, Exness-MT5Trial10, 10 December 2026, read-only collector):** XAUUSDm swap long −627.4
+points, short 0.0 (mode POINTS, triple day Wednesday, contract 100, spread 200 points). With the usual 0.001 price step
+that is ≈ $62.7 per lot per night on longs, **≈ 5.7 % a year** at a gold price near $4,000 (5.2–6.0 % between $4,400 and
+$3,800); shorts pay nothing. Re-scored with these rates, gold's history falls from +0.130R to **≈ +0.091R per trade,
+t ≈ 1.67** (2× the swap: +0.052R). The average stays positive but the t-statistic is below 2: **gold fails the swap
+check** and stays PROVISIONALLY_VALIDATED (it also fails the multiple-testing bar). BTCUSDm / ETHUSDm not yet collected
+(a batch-file bug passed only the first symbol; fixed).
+
 **Historical swaps are not available** (MT5 keeps no history; brokers change rates often). So instead of guessing,
 every trade was charged assumed annual financing rates (`app/research/swap_sensitivity.py`), positive credits never
 counted, on longs only, shorts only and both:

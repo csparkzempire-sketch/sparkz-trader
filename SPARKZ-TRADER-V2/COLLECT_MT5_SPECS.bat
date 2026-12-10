@@ -20,10 +20,11 @@ if not exist ".env" (
   goto :end
 )
 
+rem %* passes every symbol: cmd treats commas as separators, so %1 would be only the first one
 if "%~1"=="" (
   python bridge\collect_mt5_specs.py
 ) else (
-  python bridge\collect_mt5_specs.py --symbols %1
+  python bridge\collect_mt5_specs.py --symbols %*
 )
 if errorlevel 1 (
   echo.

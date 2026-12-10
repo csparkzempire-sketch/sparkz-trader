@@ -164,7 +164,7 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
 - Gold, BTC, ETH reclassified PROVISIONALLY_VALIDATED (demo and research only, not live-eligible).
 - Stricter statistics (HAC / monthly / bootstrap, Bonferroni bar 2.96 for 33 configurations): gold 2.31 fails, BTC 2.95 fails by 0.01, ETH 3.16 passes.
 - Swap sensitivity (report section 31): gold loses its edge at ~10 %/yr of swap on both sides (significance at ~2 %); BTC ~69 %, ETH ~92 %.
-- Bridge now reports MT5 swap specs; the Exness rates are still to be received (run the updated bridge).
+- Read-only collector `COLLECT_MT5_SPECS.bat`. Exness gold measured (10 Dec 2026): long ≈ 5.7 %/yr, short free -> gold falls to ≈ +0.091R per trade, t ≈ 1.67: fails the swap check. BTC / ETH still to collect.
 - Provenance fingerprint of the strategy code and evidence; `HYBRID_MODE=off` can no longer open real-account trades; VIDEO_STYLE_MODE refused for MT5.
 
 ### Phase 1 audit (December 2026) - done and still open
