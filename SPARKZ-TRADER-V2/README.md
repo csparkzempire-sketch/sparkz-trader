@@ -305,6 +305,29 @@ currencies, optional geopolitical and central-bank headlines. Each alert is rais
 `financial_news`, `news_sources`, `news_analysis`, `news_alerts`, `news_user_preferences` in the same SQLite file,
 created at start and kept for later study.
 
+### AI news intelligence (Economic news page)
+
+`backend/app/news/intel/` reads a release with its economic meaning (CPI: headline and core together), takes official
+figures from the BLS API (or labelled figures you type in), and checks the gold reaction on the live MT5 feed before
+saying BUY, SELL, WAIT or NO TRADE (MANUAL signals only; DEMO AUTO not enabled; LIVE refused). Missing or stale data
+always gives WAIT. Gold feed check, read-only: double-click `CHECK_MT5_FEED.bat` (or `CHECK_MT5_FEED.bat XAUUSD`) -
+it lists the gold symbols your MT5 really has, reads the live tick and 1-minute candles, and confirms the SPARKZ
+server receives the same symbol. The price bridge must run with `BRIDGE_SYMBOL` set to the exact Market Watch name.
+
+### AI news performance (Economic news page)
+
+`backend/app/news/perf/` makes every news decision checkable. Each economic event is an immutable, hash-checked
+record (`reports/news_perf/records.jsonl` shipped, `data/news_perf/records.jsonl` on the PC) whose every figure
+says what it is (official actual, recorded consensus, reference estimate, previous, revised previous), where it
+came from and when, and whether it was captured LIVE, existed BEFORE the release, or was retrieved AFTER it. The
+tab shows the event history, actual vs forecast, gold's reaction at 1 / 3 / 5 / 15 / 30 / 60 minutes and 4 hours
+(change, %, direction, excursions, reversal, persistence), the original decision and its assessment, and the
+statistics with sample sizes and 95 % intervals. LIVE decisions and research REPLAYS are never mixed; replays use
+only candles closed at each minute. Missing records or prices are shown as INCOMPLETE, never filled in.
+On the PC: `python bridge/export_mt5_history.py --date 2026-12-10` (read-only) saves gold's MT5 history for a
+release day; `python -m app.news.perf.cli import-sessions` (from backend/) turns the engine's own session files
+into LIVE records. No automatic calibration: see the policy on the tab.
+
 ### Hybrid strategy selector (INTELLIGENT HYBRID mode)
 
 `backend/app/hybrid/` decides, for a market at a moment, which strategy may act - TREND_FOLLOWING (the validated

@@ -142,8 +142,8 @@ def parse_args(argv=None, environ=os.environ) -> argparse.Namespace:
     env = environ.get
     ap = argparse.ArgumentParser(description="Read-only: collect the broker's swap and contract specifications from "
                                              "the open MT5 terminal and send them to the SPARKZ server. Never trades.")
-    ap.add_argument("--symbols", default=env("SPECS_SYMBOLS") or DEFAULT_SYMBOLS,
-                    help="comma-separated MT5 symbol names exactly as in Market Watch, e.g. XAUUSDm,BTCUSDm,ETHUSDm "
+    ap.add_argument("--symbols", nargs="+", default=[env("SPECS_SYMBOLS") or DEFAULT_SYMBOLS],
+                    help="MT5 symbol names exactly as in Market Watch, separated by commas or spaces, e.g. XAUUSDm,BTCUSDm,ETHUSDm "
                          "(default: .env SPECS_SYMBOLS, else XAUUSD,BTCUSD,ETHUSD)")
     ap.add_argument("--server", default=env("BRIDGE_SERVER") or "http://127.0.0.1:8000", help="the SPARKZ server")
     ap.add_argument("--mt5-path", default=env("BRIDGE_MT5_PATH") or None, help="terminal64.exe, if MT5 is not open")
@@ -155,7 +155,8 @@ def parse_args(argv=None, environ=os.environ) -> argparse.Namespace:
 def main(argv=None, environ=os.environ, mt5_module=None, post=http_post, out=print) -> int:
     load_env(ENV_FILE, environ=environ)
     a = parse_args(argv, environ)
-    symbols = [s.strip() for s in a.symbols.split(",") if s.strip()]
+    # commas, spaces or both (Windows cmd splits "A,B,C" into separate words before Python sees it)
+    symbols = [s.strip() for part in a.symbols for s in part.replace(";", ",").split(",") if s.strip()]
     if not symbols:
         out("no symbols given")
         return 2

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorBox, Page, PageHeader, Panel } from "../components/ui";
 import { Dict, get, post } from "../services/api";
+import NewsIntelPanel from "./NewsIntelPanel";
+import NewsPerfPanel from "./NewsPerfPanel";
 
 // ------------------------------------------------------------------ helpers
-const SECTIONS: [string, string][] = [["overview", "News overview"], ["calendar", "Economic calendar"], ["gold", "Gold market intelligence"],
+const SECTIONS: [string, string][] = [["intel", "AI news intelligence"], ["perf", "AI news performance"], ["overview", "News overview"], ["calendar", "Economic calendar"], ["gold", "Gold market intelligence"],
   ["feed", "Live financial news"], ["ai", "AI news analysis"], ["alerts", "News alerts"], ["settings", "News settings"]];
 const WHEN: [string, string][] = [["today", "Today"], ["tomorrow", "Tomorrow"], ["this_week", "This week"], ["next_week", "Next week"], ["recent", "Recently released"]];
 const IMPACTS = ["High", "Medium", "Low"];
@@ -59,7 +61,7 @@ function Label({ children }: { children: React.ReactNode }) {
 
 // ------------------------------------------------------------------ page
 export default function NewsPage() {
-  const [tab, setTab] = useState(() => { try { return localStorage.getItem("sparkz-news-tab") ?? "overview"; } catch { return "overview"; } });
+  const [tab, setTab] = useState(() => { try { return localStorage.getItem("sparkz-news-tab") ?? "intel"; } catch { return "overview"; } });
   const [ov, setOv] = useState<Dict | null>(null);
   const [prefs, setPrefs] = useState<Dict | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -88,6 +90,9 @@ export default function NewsPage() {
         </nav>
         {err && <ErrorBox error={err} />}
         {ov && <SourceBanner ov={ov} now={now} />}
+        {tab === "intel" && <NewsIntelPanel />}
+        {tab === "perf" && <NewsPerfPanel />}
+        {tab === "overview" && <NewsIntelPanel compact />}
         {tab === "overview" && <Overview ov={ov} tz={tz} now={now} onOpen={setOpen} />}
         {tab === "calendar" && <Calendar tz={tz} now={now} onOpen={setOpen} />}
         {tab === "gold" && <Gold tz={tz} now={now} onOpen={setOpen} />}

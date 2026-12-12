@@ -26,6 +26,8 @@ data/scalper.tmp
 data/auth_secret
 data/settings_overrides.json
 data/symbol_specs.json
+data/news_intel/
+data/news_perf/
 data/settings_overrides.tmp
 data/live_switch.json
 data/scalper_*.json
