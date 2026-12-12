@@ -99,6 +99,10 @@ def analyse(figures: dict[str, dict], components: dict | None = None, revision: 
         en, fd = components.get("energy_mm"), components.get("food_mm")
         if en is not None:
             notes.append(f"energy {en:+.1f}% m/m (explains headline vs core gaps)")
+        gs = components.get("gasoline_mm")
+        if gs is not None:
+            notes.append(f"gasoline {gs:+.1f}% m/m (the main swing in energy: a big fall pulls headline below core "
+                         "without saying anything about underlying inflation)")
         if fd is not None:
             notes.append(f"food {fd:+.1f}% m/m")
     if revision and revision.get("changed"):

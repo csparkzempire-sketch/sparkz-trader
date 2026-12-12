@@ -206,3 +206,8 @@ All on real history (Dukascopy and Yahoo data), after spread costs:
   - `backend/app/approvals`: multi-market robot;
   - `backend/app/scalper`.
 - **Pages:** `frontend/src/pages` (dashboard) and `frontend/src/mobile` (phone app).
+
+### AI news performance (December 2026) - built, awaiting data
+- Immutable event records with provenance; gold reaction measures; BUY / SELL / WAIT / NO_TRADE assessment (direction kept apart from after-cost results); look-ahead-free replay with a development / evaluation split; statistics with sample sizes.
+- US November 2026 CPI (10 Dec): official figures equal the owner's pre-release reference estimates (IN LINE); no live record (PR #74 was not merged that day), no gold history for the day on the development machine, no recorded market consensus -> evaluation INCOMPLETE. By the engine's rules the decision would have been WAIT.
+- Needed: gold MT5 history for 10 Dec (export script), historical events with pre-release consensus (CSV import), live records from future releases.

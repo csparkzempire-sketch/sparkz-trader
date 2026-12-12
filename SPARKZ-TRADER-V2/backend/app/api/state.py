@@ -118,6 +118,8 @@ class AppState:
         if self.news_intel is None:                       # one engine per server run (its own 5 s loop)
             from app.news.intel.engine import Engine
             self.news_intel = Engine(self.news_centre, guard_fn=self._intel_guard, stopped_fn=self._intel_stopped)
+            from app.news.perf.records import RecordStore
+            self.news_intel.records = RecordStore()
         else:
             self.news_intel.centre = self.news_centre
         from app.settings_store import SettingsStore

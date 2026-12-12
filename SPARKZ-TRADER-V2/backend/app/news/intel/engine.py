@@ -337,6 +337,7 @@ class Engine:
         self.guard_fn, self.stopped_fn, self.demo_fn = guard_fn, stopped_fn, demo_fn
         self.lock = threading.RLock()
         self.sessions: dict[str, dict] = {}
+        self.records = None                      # app.news.perf.records.RecordStore (set by the server)
         self.schedule_fn = None                  # (ref_month, release) -> {"verified", "detail"}; None = bls.gov
         self._stop = threading.Event()
         self._thread = None
@@ -679,6 +680,9 @@ class Engine:
             with open(self.folder / "history.jsonl", "a") as f:
                 f.write(json.dumps(rec, default=str) + "\n")
             sess["recorded"] = True
+            if self.records is not None:                      # immutable LIVE_CAPTURE for the performance review
+                from app.news.perf.records import from_engine_session
+                self.records.append(from_engine_session(sess))
         except OSError:
             pass
 
