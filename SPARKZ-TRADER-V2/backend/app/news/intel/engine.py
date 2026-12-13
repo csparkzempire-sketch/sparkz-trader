@@ -128,102 +128,102 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
            "notes": list(data_notes or []),
            "evidence": evidence(analysis, react, quote, dxy, yields_available, s)}
 
-    def done(decision, conf=None, ttl=s.decision_ttl):
+    def done(decision, conf=None, ttl=s.decision_ttl, code=None):
         end = release + timedelta(minutes=s.window)
         exp = min(now + timedelta(minutes=ttl), end) if decision in ("BUY", "SELL", "WAIT") else end
         out.update(decision=decision, confidence=conf, reasons=reasons, against=against, invalidation=invalid,
-                   expires_at=exp.isoformat(timespec="seconds"))
+                   expires_at=exp.isoformat(timespec="seconds"), reason_code=code)
         return out
 
     if ph == "EVENT_EXPIRED":
         reasons.append(f"the trading window ({s.window:g} minutes after the release) is over")
-        return done("NO_TRADE")
+        return done("NO_TRADE", code="EVENT_EXPIRED")
     if stopped:
         reasons.append(f"trading is stopped: {stopped}")
-        return done("NO_TRADE")
+        return done("NO_TRADE", code="EMERGENCY_STOP")
     if guard_problem:
         reasons.append(f"account protection: {guard_problem}")
-        return done("NO_TRADE")
+        return done("NO_TRADE", code="ACCOUNT_GUARD_BLOCK")
     if ph == "PRE_EVENT":
         reasons.append("before the release: no actual data; a pre-release hypothesis is never traded")
-        return done("WAIT")
+        return done("WAIT", code="WAITING_FOR_RELEASE")
     if ph == "RELEASE_PENDING":
         if minutes >= s.no_actual_after:
             reasons.append(f"DATA UNAVAILABLE: no actual figures {minutes:.0f} minutes after the release time; "
                            "forecasts are never used in their place, so no signal")
-            return done("WAIT")
+            return done("WAIT", code="NEWS_DATA_UNAVAILABLE")
         reasons.append("waiting for the actual figures (never replaced by forecasts)")
-        return done("WAIT")
+        return done("WAIT", code="NEWS_DATA_UNAVAILABLE")
     if discrepancy and not analysis.get("official"):
         reasons.append(f"data sources disagree: {discrepancy}")
-        return done("WAIT")
+        return done("WAIT", code="DATA_DISCREPANCY")
     if analysis.get("scenario") == "INCOMPLETE":
         reasons.append(analysis.get("summary") or "release incomplete")
-        return done("WAIT")
+        return done("WAIT", code="NEWS_INCOMPLETE")
     if not hyp:
         reasons.append(f"{analysis.get('scenario')}: no directional hypothesis from the release - "
                        "price alone is never a reason here")
         if react.get("direction") in ("UP", "DOWN"):
             against.append(f"gold is moving {react['direction']} ({react.get('move_atr')} ATR) without a clear news reason")
-        return done("WAIT")
+        return done("WAIT", code="MIXED_NEWS" if analysis.get("scenario") == "MIXED" else "IN_LINE_NO_MACRO_BIAS")
     reasons.append(f"CPI {analysis['scenario']} ({analysis.get('strength')}): hypothesis gold {hyp}")
     # market evidence
     if "unavailable" in quote or not react.get("available"):
         reasons.append("live market confirmation unavailable: "
                        f"{quote.get('unavailable') or react.get('why')} - no BUY or SELL without it")
-        return done("WAIT")
+        return done("WAIT", code="DATA_STALE")
     if quote.get("age_s") is None or quote["age_s"] > mk.TICK_MAX_AGE:
         reasons.append("live market confirmation unavailable: the MT5 gold price is "
                        + ("of unknown age" if quote.get("age_s") is None else f"{quote['age_s']:.0f} s old")
                        + f" (stale above {mk.TICK_MAX_AGE:g} s) - no BUY or SELL")
-        return done("WAIT")
+        return done("WAIT", code="DATA_STALE")
     tta = quote.get("tick_time_age_s")
     if "tick_time_age_s" in quote and (tta is None or tta > mk.TICK_TIME_MAX_AGE or tta < -120):
         reasons.append("live market confirmation unavailable: the broker's last gold tick time is "
                        + ("unknown" if tta is None else f"{tta:.0f} s old") + " (frozen quote, closed market or wrong "
                        "--utc-offset) - no BUY or SELL")
-        return done("WAIT")
+        return done("WAIT", code="DATA_STALE")
     if react.get("last_bar_age_s") is None or react["last_bar_age_s"] > mk.BAR_MAX_AGE:
         reasons.append("live market confirmation unavailable: the latest MT5 1-minute candle is "
                        + ("missing" if react.get("last_bar_age_s") is None else f"{react['last_bar_age_s']:.0f} s old")
                        + " - no BUY or SELL")
-        return done("WAIT")
+        return done("WAIT", code="DATA_STALE")
     if ph in ("ACTUAL_DATA_RECEIVED", "INITIAL_REACTION"):
         reasons.append(f"initial reaction ({minutes:.1f} min): the first spike is not a confirmed direction; "
                        f"confirmation is checked from {s.confirm_after:g} minutes")
-        return done("WAIT")
+        return done("WAIT", code="WAITING_FOR_CONFIRMATION")
     want = 1 if hyp == "UP" else -1
     ratio = react.get("spread_ratio")
     if ratio is not None and ratio > s.max_spread_ratio:
         reasons.append(f"spread {react.get('spread')} is {ratio:.1f}x its pre-release normal (limit {s.max_spread_ratio:g}x)")
-        return done("WAIT")
+        return done("WAIT", code="SPREAD_TOO_HIGH")
     if react.get("volatility") is not None and react["volatility"] > s.spike_atr and (react.get("retracement") or 0) > s.max_retrace:
         reasons.append("volatility spike that has already reversed: whipsaw conditions")
-        return done("WAIT")
+        return done("WAIT", code="VOLATILITY_WHIPSAW")
     mv = react.get("move_atr")
     moved = react.get("direction")
     if mv is None:
         reasons.append("no ATR measure before the release")
-        return done("WAIT")
+        return done("WAIT", code="DATA_STALE")
     if moved in ("UP", "DOWN") and (1 if moved == "UP" else -1) != want and abs(mv) >= s.min_move_atr:
         against.append(f"gold moved {moved} {abs(mv):.2f} ATR: the market contradicts the hypothesis")
         reasons.append("contradictory price action: the reaction rejects the news hypothesis")
-        return done("WAIT")
+        return done("WAIT", code="PRICE_CONTRADICTS_NEWS")
     if abs(mv) < s.min_move_atr or (1 if moved == "UP" else -1) != want:
         reasons.append(f"reaction too small so far ({mv:+.2f} ATR, need {s.min_move_atr:g} in the hypothesis direction)")
-        return done("WAIT")
+        return done("WAIT", code="INSUFFICIENT_PRICE_MOVEMENT")
     reasons.append(f"gold {moved} {abs(mv):.2f} x M5 ATR from the pre-release price {react.get('reference_price')}")
     if react.get("broke_range") != hyp:
         against.append("price is still inside (or back inside) the 30-minute pre-release range")
-        return done("WAIT")
+        return done("WAIT", code="RANGE_NOT_BROKEN")
     reasons.append(f"broke the pre-release range ({react.get('pre_range_low')} - {react.get('pre_range_high')})")
     if (react.get("retracement") or 0) > s.max_retrace:
         against.append(f"{react['retracement']:.0%} of the move already given back (limit {s.max_retrace:.0%})")
-        return done("WAIT")
+        return done("WAIT", code="RETRACEMENT_TOO_LARGE")
     agree = sum(1 for c in react.get("last_closes") or [] if c == hyp)
     if agree < 2:
         against.append("the last closed 1-minute candles do not confirm the direction")
-        return done("WAIT")
+        return done("WAIT", code="MOMENTUM_NOT_CONFIRMED")
     reasons.append(f"{agree} of the last 3 closed 1-minute candles agree")
     conf = "HIGH" if analysis.get("strength") == "STRONG" else "MODERATE"
     d = (dxy or {}).get("direction")
@@ -231,7 +231,7 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
         if (d == "UP") == (want == 1):                    # dollar moving the same way as gold: contradiction
             against.append(f"the dollar (DXY) moved {d} with gold: the dollar does not confirm")
             reasons.append("contradictory evidence: gold and the dollar disagree")
-            return done("WAIT")
+            return done("WAIT", code="DXY_CONTRADICTION")
         else:
             reasons.append(f"the dollar (DXY) moved {d}: confirms")
     else:
@@ -248,7 +248,7 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
         conf = _lower(conf)
     if conf == "LOW":
         reasons.append("evidence too weak or contradictory for a trade")
-        return done("WAIT")
+        return done("WAIT", code="LOW_CONFIDENCE")
     ref, a5 = react.get("reference_price"), react.get("atr_m5") or 0
     ext = react.get("post_low") if want == 1 else react.get("post_high")
     stop = ext - want * 0.25 * a5 if ext is not None else (react.get("last_price") or 0) - want * 1.5 * a5
@@ -259,7 +259,7 @@ def decide(*, ph: str, analysis: dict, react: dict, quote: dict, dxy: dict | Non
                 f"price back inside the pre-release range ({react.get('pre_range_low')} - {react.get('pre_range_high')})",
                 "the dollar reverses against the move", f"spread above {s.max_spread_ratio:g}x normal",
                 f"the decision expires after {s.decision_ttl:g} minutes and is re-checked"]
-    return done("BUY" if want == 1 else "SELL", conf)
+    return done("BUY" if want == 1 else "SELL", conf, code="MACRO_NEWS_CONFIRMED")
 
 
 def evidence(analysis: dict, react: dict, quote: dict, dxy: dict | None, yields_available: bool, s: Settings) -> dict:
@@ -548,7 +548,7 @@ class Engine:
             self.log_event(sess, now, "bls_poll", rec["result"])
 
     # ---------------------------------------------------------------- market
-    def _market(self, sess: dict, now: datetime) -> tuple[dict, dict, dict | None]:
+    def _market(self, sess: dict, now: datetime) -> tuple[dict, dict, dict | None, object]:
         feed = self.feed or mk.Feed()
         rel = datetime.fromisoformat(sess["release"])
         q = feed.quote("XAUUSD")
@@ -567,7 +567,7 @@ class Engine:
                 mv = dq["mid"] - base
                 dxy = {"status": "AVAILABLE", "symbol": sym, "move": round(mv, 4),
                        "direction": "UP" if mv > 0 else "DOWN" if mv < 0 else "FLAT", "source": dq["source"]}
-        return q, react, dxy
+        return q, react, dxy, df1
 
     def capture(self, sess: dict, now: datetime) -> None:
         feed = self.feed or mk.Feed()
@@ -605,24 +605,31 @@ class Engine:
             analysis["official"] = meta["official"]
             has_actual = any(figs[k]["actual"] is not None for k in cpi_mod.FIGURES)
             ph = phase(rel, now, has_actual, self.settings)
-            q, react, dxy = self._market(sess, now)
+            q, react, dxy, df1 = self._market(sess, now)
             yields = bool((self.feed or mk.Feed()).symbol_for("US10Y"))
-            d = decide(ph=ph, analysis=analysis, react=react, quote=q, dxy=dxy, yields_available=yields, now=now,
-                       release=rel, s=self.settings, guard_problem=self._safe(self.guard_fn),
+            from app.news.intel.pathways import PathSettings, select
+            d = select(ph=ph, analysis=analysis, react=react, quote=q, dxy=dxy, yields_available=yields, now=now,
+                       release=rel, s=self.settings, df1=df1, guard_problem=self._safe(self.guard_fn),
                        stopped=self._safe(self.stopped_fn), data_notes=notes, consensus_verified=verified,
-                       discrepancy=discrepancy)
+                       discrepancy=discrepancy, ps=PathSettings.from_env(self.env))
             d["strategy_status"] = ("NEWS_REACTION is unvalidated (DEMO_ONLY: no historical validation yet). The gold "
                                     "daily robot stays PROVISIONALLY_VALIDATED; nothing here is live-eligible.")
             last = sess["history"][-1] if sess["history"] else None
-            key = (ph, d["decision"], d.get("confidence"), analysis.get("scenario"))
-            if last is None or (last["phase"], last["decision"], last.get("confidence"), last.get("scenario")) != key:
+            key = (ph, d["decision"], d.get("confidence"), analysis.get("scenario"), d.get("reason_code"), d.get("pathway"))
+            if last is None or (last["phase"], last["decision"], last.get("confidence"), last.get("scenario"),
+                                last.get("reason_code"), last.get("pathway")) != key:
                 why = d["reasons"][-1] if d["reasons"] else ""
                 if d.get("against"):
                     why += ("; against: " + d["against"][-1]) if d["decision"] in ("WAIT",) else ""
+                prev = last["decision"] if last else None
                 sess["history"].append({"time": now.isoformat(timespec="seconds"), "phase": ph, "decision": d["decision"],
                                         "confidence": d.get("confidence"), "scenario": analysis.get("scenario"),
                                         "why": why, "price": react.get("last_price"), "reasons": d["reasons"],
-                                        "against": d.get("against"), "evidence": d.get("evidence")})
+                                        "against": d.get("against"), "evidence": d.get("evidence"),
+                                        "reason_code": d.get("reason_code"), "pathway": d.get("pathway"),
+                                        "signal_type": d.get("signal_type"), "macro_bias": d.get("macro_bias"),
+                                        "transition": f"{prev} -> {d['decision']}" if prev and prev != d["decision"] else None,
+                                        "supporting": d.get("supporting"), "conflicting": d.get("conflicting")})
                 if last is None or last["phase"] != ph:
                     self.log_event(sess, now, "phase", f"phase {ph.replace('_', ' ')}")
                 self.log_event(sess, now, "decision", f"{d['decision']}" + (f" ({d['confidence']})" if d.get("confidence") else "")
@@ -632,6 +639,7 @@ class Engine:
                 if f["actual"] is not None and seen.get(k) != f["actual"]:
                     seen[k] = f["actual"]
                     self.log_event(sess, now, "actual", f"{k} actual {f['actual']} ({f['actual_kind']}: {f['actual_source']})")
+            self.track_shadow(sess, d, react, now)
             feed = self.feed or mk.Feed()
             status = feed.status("XAUUSD") if hasattr(feed, "status") else None
             sess.update(phase=ph, figures=figs, analysis=analysis, decision=d, quote=q, reaction=react, dxy=dxy,
@@ -643,6 +651,34 @@ class Engine:
             if self.mode == "DEMO_AUTO" and d["decision"] in ("BUY", "SELL") and self.demo_fn is not None:
                 d["demo_auto"] = self._safe(lambda: self.demo_fn(sess, d)) or "submitted for the approval checks"
             return self.view(sess)
+
+    @staticmethod
+    def track_shadow(sess: dict, d: dict, react: dict, now: datetime) -> None:
+        """Hypothetical signals: every BUY / SELL the engine shows is recorded with its entry reference and
+        invalidation level, then followed (best and worst move, invalidated or expired). No order is ever sent."""
+        sh = sess.setdefault("shadow", [])
+        px = react.get("last_price")
+        last = sh[-1] if sh else None
+        if d["decision"] in ("BUY", "SELL") and (last is None or last["status"] != "OPEN" or last["decision"] != d["decision"]
+                                                  or last["pathway"] != d.get("pathway")):
+            if last is not None and last["status"] == "OPEN":
+                last.update(status="SUPERSEDED", closed_at=now.isoformat(timespec="seconds"))
+            plan = d.get("plan") or {}
+            sh.append({"time": now.isoformat(timespec="seconds"), "decision": d["decision"], "pathway": d.get("pathway"),
+                       "signal_type": d.get("signal_type"), "reason_code": d.get("reason_code"),
+                       "entry_reference": px, "invalidation": plan.get("stop"), "expires_at": d.get("expires_at"),
+                       "status": "OPEN", "best": 0.0, "worst": 0.0, "last_price": px,
+                       "note": "hypothetical: recorded only, no order was sent"})
+        for x in sh:
+            if x["status"] != "OPEN" or px is None or x["entry_reference"] is None:
+                continue
+            sgn = 1 if x["decision"] == "BUY" else -1
+            mv = (px - x["entry_reference"]) * sgn
+            x["best"], x["worst"], x["last_price"] = round(max(x["best"], mv), 3), round(min(x["worst"], mv), 3), px
+            if x["invalidation"] is not None and (px - x["invalidation"]) * sgn <= 0:
+                x.update(status="INVALIDATED", closed_at=now.isoformat(timespec="seconds"))
+            elif d["decision"] in ("WAIT", "NO_TRADE") and d.get("reason_code") == "EVENT_EXPIRED":
+                x.update(status="WINDOW_ENDED", closed_at=now.isoformat(timespec="seconds"))
 
     @staticmethod
     def _safe(fn):

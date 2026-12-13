@@ -31,7 +31,7 @@ import pandas as pd
 from app.config import DATA_DIR
 from app.news.intel import cpi as cpi_mod
 from app.news.intel import market as mk
-from app.news.intel.engine import Settings, decide, phase
+from app.news.intel.engine import Settings, phase
 from app.news.perf.records import RecordStore, event_header
 
 DEV_SHARE = 0.6
@@ -116,13 +116,16 @@ def replay(record: dict, df: pd.DataFrame | None, info: dict, s: Settings | None
             react = mk.reaction(ohlc(seen), rel, t, q, spreads_pre, ref)
         else:
             q, react = {"unavailable": "no candle yet"}, {"available": False, "why": "no candle yet"}
-        d = decide(ph=ph, analysis=analysis, react=react, quote=q, dxy=None, yields_available=False, now=t,
-                   release=rel, s=s, consensus_verified=verified)
-        key = (d["decision"], d.get("confidence"), ph)
+        from app.news.intel.pathways import select
+        d = select(ph=ph, analysis=analysis, react=react, quote=q, dxy=None, yields_available=False, now=t,
+                   release=rel, s=s, df1=ohlc(seen) if len(seen) else None, consensus_verified=verified)
+        key = (d["decision"], d.get("confidence"), ph, d.get("reason_code"), d.get("pathway"))
         if key != last:
             out["timeline"].append({"time": t.isoformat(), "phase": ph, "decision": d["decision"],
                                     "confidence": d.get("confidence"), "scenario": analysis.get("scenario"),
-                                    "reasons": d["reasons"], "against": d.get("against")})
+                                    "reasons": d["reasons"], "against": d.get("against"),
+                                    "reason_code": d.get("reason_code"), "pathway": d.get("pathway"),
+                                    "signal_type": d.get("signal_type")})
             last = key
         t += timedelta(minutes=step_min)
     trades = [x for x in out["timeline"] if x["decision"] in ("BUY", "SELL")]

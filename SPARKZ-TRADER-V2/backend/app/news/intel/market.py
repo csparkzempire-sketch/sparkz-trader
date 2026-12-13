@@ -192,7 +192,7 @@ def reaction(df1: pd.DataFrame | None, release: datetime, now: datetime, quote: 
     a5 = atr(m5, 14) or atr(pre, 14)
     ref = ref_price if ref_price is not None else float(pre["close"].iloc[-1])
     last = quote.get("mid") if "mid" in quote else (float(closed["close"].iloc[-1]) if len(closed) else None)
-    hi, lo = (float(pre30["high"].max()), float(pre30["low"].min())) if len(pre30) else (None, None)
+    hi, lo = (round(float(pre30["high"].max()), 3), round(float(pre30["low"].min()), 3)) if len(pre30) else (None, None)
     last_end = ts.iloc[-1] + pd.Timedelta(minutes=1)
     out["last_bar_time"] = ts.iloc[-1].isoformat()
     out["last_bar_age_s"] = round(max(0.0, (pd.Timestamp(now) - last_end).total_seconds()), 1)
@@ -208,7 +208,7 @@ def reaction(df1: pd.DataFrame | None, release: datetime, now: datetime, quote: 
             buf = 0.25 * (a5 or 0)
             out["broke_range"] = "UP" if last > hi + buf else "DOWN" if last < lo - buf else None
     if len(post):
-        ph, pl = float(post["high"].max()), float(post["low"].min())
+        ph, pl = round(float(post["high"].max()), 3), round(float(post["low"].min()), 3)
         out["post_high"], out["post_low"] = ph, pl
         if last is not None and out.get("direction") in ("UP", "DOWN"):
             ext = ph if out["direction"] == "UP" else pl

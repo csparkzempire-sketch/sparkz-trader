@@ -310,7 +310,11 @@ created at start and kept for later study.
 `backend/app/news/intel/` reads a release with its economic meaning (CPI: headline and core together), takes official
 figures from the BLS API (or labelled figures you type in), and checks the gold reaction on the live MT5 feed before
 saying BUY, SELL, WAIT or NO TRADE (MANUAL signals only; DEMO AUTO not enabled; LIVE refused). Missing or stale data
-always gives WAIT. Gold feed check, read-only: double-click `CHECK_MT5_FEED.bat` (or `CHECK_MT5_FEED.bat XAUUSD`) -
+always gives WAIT. Three pathways (`pathways.py`): MACRO_NEWS_REACTION (the release's meaning, confirmed by the
+market), POST_NEWS_MOMENTUM and REVERSAL (price-action signals that can act on an IN LINE or MIXED release only when
+the market's own structure confirms them under stricter rules - labelled as price action, never as a news surprise).
+Every WAIT / NO_TRADE carries a reason code; each BUY / SELL is also recorded as a hypothetical signal (no order).
+See `docs/INCIDENT_2026-12-10_CPI.md`. Gold feed check, read-only: double-click `CHECK_MT5_FEED.bat` (or `CHECK_MT5_FEED.bat XAUUSD`) -
 it lists the gold symbols your MT5 really has, reads the live tick and 1-minute candles, and confirms the SPARKZ
 server receives the same symbol. The price bridge must run with `BRIDGE_SYMBOL` set to the exact Market Watch name.
 

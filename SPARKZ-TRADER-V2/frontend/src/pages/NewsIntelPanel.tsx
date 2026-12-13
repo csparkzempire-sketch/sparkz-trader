@@ -53,6 +53,8 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
           <div className={`text-4xl font-bold tracking-wide ${(DEC_CLS[d.decision] ?? "").split(" ")[0]}`}>{(d.decision ?? "—").replace("_", " ")}</div>
           <div className="text-sm mt-1">{d.confidence ? `${d.confidence} CONFIDENCE` : "no confidence level (no trade signal)"}</div>
           <div className="text-[11px] text-base-muted mt-1">analysed {local(d.analysis_time, tz)} · valid until {local(d.expires_at, tz)}</div>
+          {d.pathway && <div className="text-xs mt-1">pathway <b>{d.pathway.replace(/_/g, " ")}</b>{d.signal_type === "PRICE_ACTION" ? " · price-action signal, not a news surprise" : ""}</div>}
+          {d.reason_code && <div className="text-[11px] mt-1">signal reason <b>{d.reason_code}</b>: {d.reason_text}</div>}
         </div>
         <div>
           <div className="stat-label">Live market (MT5)</div>
@@ -111,6 +113,8 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
         </div>
       </div>
 
+      {d.paths && <Pathways d={d} />}
+
       {d.evidence && <div className="mt-4">
         <div className="stat-label mb-1">Evidence, judged separately</div>
         <table className="w-full text-xs"><tbody>{Object.entries(d.evidence).map(([k, v]: [string, any]) => (
@@ -121,18 +125,28 @@ export default function NewsIntelPanel({ compact = false }: { compact?: boolean 
 
       {!compact && <>
         <div className="mt-4">
-          <div className="stat-label mb-1">Reaction history (when and why the conclusion changed)</div>
+          <div className="stat-label mb-1">Signal history (when and why the conclusion changed)</div>
           <table className="w-full text-xs">
             <tbody>{(s.history ?? []).slice().reverse().map((h: Dict, i: number) => (
               <tr key={i} className="border-t border-base-border/50 align-top">
                 <td className="py-1 pr-2 whitespace-nowrap font-mono-nums">{local(h.time, tz)}</td>
                 <td className="pr-2">{(h.phase ?? "").replace(/_/g, " ")}</td>
                 <td className={`pr-2 font-semibold ${(DEC_CLS[h.decision] ?? "").split(" ")[0]}`}>{h.decision}{h.confidence ? ` (${h.confidence})` : ""}</td>
-                <td className="pr-2">{h.scenario ?? ""}</td>
+                <td className="pr-2">{h.transition ? <b>{h.transition.replace("->", "→")}</b> : ""}</td>
+                <td className="pr-2">{h.pathway ? h.pathway.replace(/_/g, " ") : h.scenario ?? ""}</td>
+                <td className="pr-2 font-mono-nums text-[10px]">{h.reason_code ?? ""}</td>
                 <td>{h.why}</td>
               </tr>))}</tbody>
           </table>
         </div>
+        {(s.shadow ?? []).length > 0 && <div className="mt-4">
+          <div className="stat-label mb-1">Hypothetical signals (recorded only, no order sent)</div>
+          <table className="w-full text-xs"><thead><tr className="text-left text-base-muted"><th className="py-1">Time</th><th>Signal</th><th>Pathway</th><th>Entry ref</th><th>Invalidation</th><th>Best</th><th>Worst</th><th>Status</th></tr></thead>
+            <tbody>{s.shadow.slice().reverse().map((x: Dict, i: number) => (
+              <tr key={i} className="border-t border-base-border/50"><td className="py-1 font-mono-nums">{local(x.time, tz)}</td>
+                <td className={(DEC_CLS[x.decision] ?? "").split(" ")[0]}>{x.decision}</td><td>{(x.pathway ?? "").replace(/_/g, " ")}</td>
+                <td>{x.entry_reference}</td><td>{x.invalidation ?? "—"}</td><td>{x.best}</td><td>{x.worst}</td><td>{x.status}</td></tr>))}</tbody></table>
+        </div>}
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div>
             <div className="stat-label mb-1">Market snapshots</div>
@@ -184,6 +198,58 @@ function ManualActuals({ sid, onDone }: { sid: string; onDone: () => void }) {
       <label className="text-xs block mt-1">Source<input value={v.source} onChange={(e) => setV({ ...v, source: e.target.value })} className="w-full bg-base-bg border border-base-border px-1 py-0.5" /></label>
       <button onClick={send} className="mt-1 text-xs px-2.5 py-1 border border-base-border hover:bg-base-tint">Save official figures</button>
       {msg && <span className="text-xs ml-2">{msg}</span>}
+    </div>
+  );
+}
+
+function PathBox({ title, p, extra }: { title: string; p: Dict; extra?: React.ReactNode }) {
+  const ok = p.status === "CONFIRMED" || p.decision === "BUY" || p.decision === "SELL";
+  return (
+    <div className={`border px-2 py-1.5 ${ok ? "border-accent-up/60" : "border-base-border/70"}`}>
+      <div className="stat-label">{title}</div>
+      <div className="text-sm font-semibold">{p.bias ?? (p.status === "CONFIRMED" ? `${p.direction} confirmed` : p.direction ? `${p.direction}: not confirmed` : "not confirmed")}</div>
+      {p.code && <div className="text-[10px] font-mono-nums">{p.code}</div>}
+      {extra}
+      {(p.supporting ?? []).length > 0 && <ul className="text-[11px] list-disc pl-4 text-accent-up/90">{p.supporting.map((x: string) => <li key={x}>{x}</li>)}</ul>}
+      {(p.conflicting ?? []).length > 0 && <ul className="text-[11px] list-disc pl-4 text-accent-warn">{p.conflicting.map((x: string) => <li key={x}>{x}</li>)}</ul>}
+    </div>
+  );
+}
+
+function Pathways({ d }: { d: Dict }) {
+  const st: Dict = d.structure ?? {};
+  const q: Dict = d.data_quality ?? {};
+  return (
+    <div className="mt-4">
+      <div className="grid gap-2 lg:grid-cols-3">
+        <PathBox title="Macro news bias" p={d.paths.macro} extra={<div className="text-[11px]">macro path: {d.paths.macro.decision}</div>} />
+        <PathBox title="Post-news momentum" p={d.paths.momentum} />
+        <PathBox title="Reversal analysis" p={d.paths.reversal} extra={d.paths.reversal.checks && <div className="text-[11px]">{Object.entries(d.paths.reversal.checks).map(([k, v]: [string, any]) => `${v.ok ? "✓" : "✗"} ${k.replace(/_/g, " ")}`).join(" · ")}</div>} />
+      </div>
+      <div className="grid gap-2 lg:grid-cols-3 mt-2 text-xs">
+        <div className="border border-base-border/70 px-2 py-1.5">
+          <div className="stat-label">Market structure</div>
+          {st.available ? <>
+            <div>phase <b>{(st.phase ?? "").replace(/_/g, " ")}</b> · swings {st.swings?.sequence} · trend {st.trend}</div>
+            <div>initial impulse {st.impulse?.direction} {st.impulse?.size_atr} ATR · max up {st.max_up} · max down {st.max_down}</div>
+            <div>break of structure {st.bos ?? "none"} · change of character {st.choch ?? "none"} · sweep {st.liquidity_sweep ? "yes" : "no"} · failed breakout {st.failed_breakout ? "yes" : "no"}</div>
+            <div>retest held {st.retest_held ? "yes" : "no"} · impulse retraced {Math.round((st.impulse_retraced ?? 0) * 100)}% · M5 {st.m5_last ?? "—"} · M1 {(st.m1_last3 ?? []).join("/")}</div>
+            {st.divergence && <div>RSI divergence {st.divergence}</div>}
+          </> : <div className="text-base-muted">{st.why ?? "not available"}</div>}
+        </div>
+        <div className="border border-base-border/70 px-2 py-1.5">
+          <div className="stat-label">Current market regime</div>
+          <div className="text-sm font-semibold">{(d.regime ?? "UNKNOWN").replace(/_/g, " ")}</div>
+          <div>volatility {st.volatility_state ?? "—"}</div>
+        </div>
+        <div className="border border-base-border/70 px-2 py-1.5">
+          <div className="stat-label">Data freshness</div>
+          <div>gold feed <b>{q.gold_feed}</b> · DXY {q.dxy} · yields {q.yields}</div>
+          <div>forecasts: {q.forecasts}</div>
+        </div>
+      </div>
+      {(d.conflicting ?? []).length > 0 && <div className="mt-2 text-xs"><span className="stat-label">Conflicting evidence: </span>{d.conflicting.join(" · ")}</div>}
+      {(d.entry_conditions ?? []).length > 0 && <div className="mt-1 text-xs"><span className="stat-label">Entry conditions: </span>{d.entry_conditions.join(" · ")}</div>}
     </div>
   );
 }
