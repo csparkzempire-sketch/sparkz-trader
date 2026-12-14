@@ -255,6 +255,10 @@ def registry(symbol: str = "XAUUSD", timeframe: str = "1d") -> list[dict]:
          "status": "SHADOW", "evidence": {"trades": 0, "passed": False, "failed": [
              "no stand-alone validation; fading 20-candle range edges lost on gold, BTC, ETH and EURUSD at 1h/4h/1d "
              "(chart scan replay)"]}},
+        {"strategy": "CANDLESTICK", "engine": "candlestick intelligence (patterns + price action, 15m setup)",
+         "status": "SHADOW", "evidence": {"trades": 0, "passed": False, "failed": [
+             "SHADOW_MODE by design: decisions are shown and recorded only; the local gold history scan "
+             "(reports/studies/candlestick_patterns.json) shows no pattern with a reliably positive result after costs"]}},
         {"strategy": "POSITION_INCREASING", "engine": "press / ladder / grid / video-style lot escalation",
          "status": "RESEARCH_ONLY", "evidence": {"passed": False, "failed": [
              "lost in every test and blew small accounts (report sections 20 and 26); never on a real account"]}},

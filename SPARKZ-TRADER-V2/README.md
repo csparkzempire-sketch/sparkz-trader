@@ -305,6 +305,15 @@ currencies, optional geopolitical and central-bank headlines. Each alert is rais
 `financial_news`, `news_sources`, `news_analysis`, `news_alerts`, `news_user_preferences` in the same SQLite file,
 created at start and kept for later study.
 
+### Candlestick intelligence (SHADOW mode)
+The "Candlestick intelligence" page recognises 55 candlestick patterns and 34 price-action events on CLOSED candles
+(H4 direction, H1 structure, M15 setup, M5 confirmation), scores them (WEAK / MODERATE / STRONG / VERY_STRONG, with the
+breakdown) and gives one BUY / SELL / WAIT / NO_TRADE with a structural entry zone, stop, targets, R:R and an expiry.
+WAIT always says what must happen; NO_TRADE says exactly why. It is registered as SHADOW: nothing is executed, the hybrid
+selector and the risk manager are unchanged. The gold history backtest found no pattern reliably profitable on its own
+after costs. Details: `docs/CANDLESTICK_INTELLIGENCE.md`. Rebuild the pattern memory with
+`python -m app.market.candlestick_intelligence.memory` (from `backend/`).
+
 ### AI news intelligence (Economic news page)
 
 `backend/app/news/intel/` reads a release with its economic meaning (CPI: headline and core together), takes official

@@ -33,3 +33,5 @@ data/live_switch.json
 data/scalper_*.json
 data/scalper_markets.json
 backend/.sparkz-requirements
+data/candlestick/
+backend/data/candlestick/
