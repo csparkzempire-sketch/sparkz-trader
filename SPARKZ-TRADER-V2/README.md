@@ -305,6 +305,68 @@ currencies, optional geopolitical and central-bank headlines. Each alert is rais
 `financial_news`, `news_sources`, `news_analysis`, `news_alerts`, `news_user_preferences` in the same SQLite file,
 created at start and kept for later study.
 
+### Candlestick intelligence (SHADOW mode)
+The "Candlestick intelligence" page recognises 55 candlestick patterns and 34 price-action events on CLOSED candles
+(H4 direction, H1 structure, M15 setup, M5 confirmation), scores them (WEAK / MODERATE / STRONG / VERY_STRONG, with the
+breakdown) and gives one BUY / SELL / WAIT / NO_TRADE with a structural entry zone, stop, targets, R:R and an expiry.
+WAIT always says what must happen; NO_TRADE says exactly why. It is registered as SHADOW: nothing is executed, the hybrid
+selector and the risk manager are unchanged. The gold history backtest found no pattern reliably profitable on its own
+after costs. Details: `docs/CANDLESTICK_INTELLIGENCE.md`. Rebuild the pattern memory with
+`python -m app.market.candlestick_intelligence.memory` (from `backend/`).
+
+### SPARKZ Unified Market Intelligence (SUMI)
+The "Unified intelligence" page runs every engine (validated daily strategy, quantitative, candlestick, momentum, chart
+pattern, market structure, economic news, cross-market, historical) on ONE market snapshot, groups their evidence so the
+same price move is counted once, and gives one deterministic BUY / SELL / WAIT / NO_TRADE. Only an eligible (validated)
+strategy can produce BUY / SELL; unvalidated engines' setups are recorded as shadow signals. The orchestrator never
+places orders; proposed plans go through a common dry-run risk authorisation. Decisions and snapshots are stored and can
+be replayed. Architecture, results and deployment: `docs/SUMI.md`.
+
+### SPARKZ QUANT - quantitative market intelligence (SHADOW mode)
+The "SPARKZ Quant" page analyses markets from numbers only (no chart): data validation, volatility (ATR, realised,
+EWMA, Parkinson / Garman-Klass / Rogers-Satchell, instrument-relative percentiles), swings with left/right
+confirmation, regression slopes, z-scores, autocorrelation, regimes, historical analogues and a BUY / SELL / WAIT /
+NO_TRADE assessment with a structural plan and broker-spec position sizing, plus a consolidated view of all engines.
+Probabilities are shown only for models that passed out-of-sample validation AND were approved by the owner;
+otherwise "PROBABILITY NOT YET VALIDATED". Research: `python -m app.quant.research` (7 min). Results and the
+comparison with the technical engines: `docs/SPARKZ_QUANT.md`.
+
+### Chart pattern intelligence (SHADOW mode)
+The "Chart patterns" page finds 18 chart formations (double top / bottom, head and shoulders and inverse, rising /
+falling wedges, bullish / bearish flags, pennants and rectangles, ascending / descending / symmetrical triangles,
+ascending / descending / horizontal channels) from confirmed swings only, tracks each one as PROVISIONAL, DEVELOPING,
+BREAKOUT_PENDING, CONFIRMED, FAILED or EXPIRED, draws its boundaries on the chart and combines it with the candlestick
+engine, market structure and H4 / H1 / M5 into one BUY / SELL / WAIT / NO_TRADE with entry, structural stop, measured
+targets and expiry. Entry style: `CHART_ENTRY_STYLE=CONSERVATIVE` (breakout + retest, default) or `AGGRESSIVE`.
+Registered as SHADOW: nothing is executed. Details and the gold backtest: `docs/CHART_PATTERNS.md`.
+
+### AI news intelligence (Economic news page)
+
+`backend/app/news/intel/` reads a release with its economic meaning (CPI: headline and core together), takes official
+figures from the BLS API (or labelled figures you type in), and checks the gold reaction on the live MT5 feed before
+saying BUY, SELL, WAIT or NO TRADE (MANUAL signals only; DEMO AUTO not enabled; LIVE refused). Missing or stale data
+always gives WAIT. Three pathways (`pathways.py`): MACRO_NEWS_REACTION (the release's meaning, confirmed by the
+market), POST_NEWS_MOMENTUM and REVERSAL (price-action signals that can act on an IN LINE or MIXED release only when
+the market's own structure confirms them under stricter rules - labelled as price action, never as a news surprise).
+Every WAIT / NO_TRADE carries a reason code; each BUY / SELL is also recorded as a hypothetical signal (no order).
+See `docs/INCIDENT_2026-12-10_CPI.md`. Gold feed check, read-only: double-click `CHECK_MT5_FEED.bat` (or `CHECK_MT5_FEED.bat XAUUSD`) -
+it lists the gold symbols your MT5 really has, reads the live tick and 1-minute candles, and confirms the SPARKZ
+server receives the same symbol. The price bridge must run with `BRIDGE_SYMBOL` set to the exact Market Watch name.
+
+### AI news performance (Economic news page)
+
+`backend/app/news/perf/` makes every news decision checkable. Each economic event is an immutable, hash-checked
+record (`reports/news_perf/records.jsonl` shipped, `data/news_perf/records.jsonl` on the PC) whose every figure
+says what it is (official actual, recorded consensus, reference estimate, previous, revised previous), where it
+came from and when, and whether it was captured LIVE, existed BEFORE the release, or was retrieved AFTER it. The
+tab shows the event history, actual vs forecast, gold's reaction at 1 / 3 / 5 / 15 / 30 / 60 minutes and 4 hours
+(change, %, direction, excursions, reversal, persistence), the original decision and its assessment, and the
+statistics with sample sizes and 95 % intervals. LIVE decisions and research REPLAYS are never mixed; replays use
+only candles closed at each minute. Missing records or prices are shown as INCOMPLETE, never filled in.
+On the PC: `python bridge/export_mt5_history.py --date 2026-12-10` (read-only) saves gold's MT5 history for a
+release day; `python -m app.news.perf.cli import-sessions` (from backend/) turns the engine's own session files
+into LIVE records. No automatic calibration: see the policy on the tab.
+
 ### Hybrid strategy selector (INTELLIGENT HYBRID mode)
 
 `backend/app/hybrid/` decides, for a market at a moment, which strategy may act - TREND_FOLLOWING (the validated

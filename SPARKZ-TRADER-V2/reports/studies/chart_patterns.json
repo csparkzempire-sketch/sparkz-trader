@@ -1,0 +1,5059 @@
+{
+ "symbol": "XAUUSD",
+ "method": "Scan: at every candle where a swing is confirmed, formations.detect(ctx, i) sees only pivots known at i. Each NEW,\nnon-provisional formation is recorded once, at that row (its detection time). Its outcome is then LABELLED from later\ncandles with the same breakout.walk the live decision uses:\n  AGGRESSIVE     entry at the close of the qualifying breakout candle\n  CONSERVATIVE   entry at the close of the held retest (within 10 candles of the breakout)\n  plan           plan.build with only the candles up to the entry (structural stop, TP1 = measured move)\n  outcome        WIN = TP1 before the stop within HORIZON candles; LOSS = stop first (a candle touching both = LOSS);\n                 TIMEOUT = the close after HORIZON candles. In R from the fill; minus the assumed cost.\n  not traded     no breakout (EXPIRED), invalidated / failed before entry, no retest, or R:R below the minimum.\nComparable look-ups only use cases whose outcome was known by the decision time (`resolved` <= now). Fewer than 30\ncases = not reliable (shown for information only). Nothing here changes a live parameter.",
+ "timeframes": {
+  "15m": {
+   "candles": 16318,
+   "first": "2025-01-01 23:00:00+00:00",
+   "last": "2025-09-09 23:45:00+00:00",
+   "formations": 1311,
+   "split_at": "2025-06-05T05:00:00+00:00",
+   "patterns": {
+    "ascending_channel": {
+     "formations": 86,
+     "final_states": {
+      "FAILED": 39,
+      "CONFIRMED": 45,
+      "EXPIRED": 2
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 4,
+       "wins": 1,
+       "losses": 0,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.25,
+        "ci95": [
+         0.046,
+         0.699
+        ]
+       },
+       "avg_favourable_r": 1.054,
+       "avg_adverse_r": 0.708,
+       "expectancy_r": {
+        "n": 4,
+        "mean": 0.058,
+        "ci95": [
+         -1.153,
+         1.269
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 1,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.793
+        ]
+       },
+       "avg_favourable_r": 1.227,
+       "avg_adverse_r": 0.931,
+       "expectancy_r": {
+        "n": 1,
+        "mean": -0.351,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 3,
+       "wins": 1,
+       "losses": 0,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.061,
+         0.792
+        ]
+       },
+       "avg_favourable_r": 0.996,
+       "avg_adverse_r": 0.633,
+       "expectancy_r": {
+        "n": 3,
+        "mean": 0.194,
+        "ci95": [
+         -1.967,
+         2.356
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 11,
+       "wins": 4,
+       "losses": 6,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.364,
+        "ci95": [
+         0.152,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 0.984,
+       "avg_adverse_r": 0.812,
+       "expectancy_r": {
+        "n": 11,
+        "mean": -0.037,
+        "ci95": [
+         -0.884,
+         0.81
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 6,
+       "wins": 2,
+       "losses": 4,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.097,
+         0.7
+        ]
+       },
+       "avg_favourable_r": 0.796,
+       "avg_adverse_r": 0.88,
+       "expectancy_r": {
+        "n": 6,
+        "mean": -0.175,
+        "ci95": [
+         -1.564,
+         1.213
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 5,
+       "wins": 2,
+       "losses": 2,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.4,
+        "ci95": [
+         0.118,
+         0.769
+        ]
+       },
+       "avg_favourable_r": 1.209,
+       "avg_adverse_r": 0.731,
+       "expectancy_r": {
+        "n": 5,
+        "mean": 0.129,
+        "ci95": [
+         -1.5,
+         1.757
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "ascending_triangle": {
+     "formations": 83,
+     "final_states": {
+      "FAILED": 56,
+      "EXPIRED": 22,
+      "CONFIRMED": 5
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 10,
+       "wins": 6,
+       "losses": 4,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.6,
+        "ci95": [
+         0.313,
+         0.832
+        ]
+       },
+       "avg_favourable_r": 1.556,
+       "avg_adverse_r": 0.649,
+       "expectancy_r": {
+        "n": 10,
+        "mean": 0.821,
+        "ci95": [
+         -0.342,
+         1.985
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 5,
+       "wins": 3,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.6,
+        "ci95": [
+         0.231,
+         0.882
+        ]
+       },
+       "avg_favourable_r": 1.352,
+       "avg_adverse_r": 0.778,
+       "expectancy_r": {
+        "n": 5,
+        "mean": 0.804,
+        "ci95": [
+         -1.321,
+         2.929
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 5,
+       "wins": 3,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.6,
+        "ci95": [
+         0.231,
+         0.882
+        ]
+       },
+       "avg_favourable_r": 1.76,
+       "avg_adverse_r": 0.519,
+       "expectancy_r": {
+        "n": 5,
+        "mean": 0.839,
+        "ci95": [
+         -1.32,
+         2.997
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 5,
+       "wins": 1,
+       "losses": 4,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.2,
+        "ci95": [
+         0.036,
+         0.624
+        ]
+       },
+       "avg_favourable_r": 1.122,
+       "avg_adverse_r": 0.951,
+       "expectancy_r": {
+        "n": 5,
+        "mean": -0.466,
+        "ci95": [
+         -2.056,
+         1.125
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 1.306,
+       "avg_adverse_r": 0.618,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.385,
+        "ci95": [
+         -17.925,
+         18.695
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 3,
+       "wins": 0,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.562
+        ]
+       },
+       "avg_favourable_r": 1.0,
+       "avg_adverse_r": 1.173,
+       "expectancy_r": {
+        "n": 3,
+        "mean": -1.033,
+        "ci95": [
+         -1.044,
+         -1.021
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bearish_flag": {
+     "formations": 58,
+     "final_states": {
+      "FAILED": 36,
+      "CONFIRMED": 18,
+      "EXPIRED": 4
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 13,
+       "wins": 6,
+       "losses": 7,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.462,
+        "ci95": [
+         0.232,
+         0.709
+        ]
+       },
+       "avg_favourable_r": 0.989,
+       "avg_adverse_r": 0.84,
+       "expectancy_r": {
+        "n": 13,
+        "mean": 0.162,
+        "ci95": [
+         -0.665,
+         0.99
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 11,
+       "wins": 5,
+       "losses": 6,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.455,
+        "ci95": [
+         0.213,
+         0.72
+        ]
+       },
+       "avg_favourable_r": 0.993,
+       "avg_adverse_r": 0.884,
+       "expectancy_r": {
+        "n": 11,
+        "mean": 0.155,
+        "ci95": [
+         -0.778,
+         1.088
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 0.968,
+       "avg_adverse_r": 0.599,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.202,
+        "ci95": [
+         -15.871,
+         16.275
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 5,
+       "wins": 2,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.4,
+        "ci95": [
+         0.118,
+         0.769
+        ]
+       },
+       "avg_favourable_r": 1.014,
+       "avg_adverse_r": 0.829,
+       "expectancy_r": {
+        "n": 5,
+        "mean": -0.002,
+        "ci95": [
+         -1.771,
+         1.768
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 3,
+       "wins": 0,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.562
+        ]
+       },
+       "avg_favourable_r": 0.487,
+       "avg_adverse_r": 1.217,
+       "expectancy_r": {
+        "n": 3,
+        "mean": -1.027,
+        "ci95": [
+         -1.041,
+         -1.014
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 2,
+       "wins": 2,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 1.0,
+        "ci95": [
+         0.342,
+         1.0
+        ]
+       },
+       "avg_favourable_r": 1.806,
+       "avg_adverse_r": 0.248,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 1.536,
+        "ci95": [
+         -2.841,
+         5.914
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bearish_pennant": {
+     "formations": 56,
+     "final_states": {
+      "FAILED": 39,
+      "CONFIRMED": 7,
+      "EXPIRED": 10
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 18,
+       "wins": 7,
+       "losses": 10,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.389,
+        "ci95": [
+         0.203,
+         0.614
+        ]
+       },
+       "avg_favourable_r": 1.523,
+       "avg_adverse_r": 0.905,
+       "expectancy_r": {
+        "n": 18,
+        "mean": 0.024,
+        "ci95": [
+         -0.603,
+         0.65
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 12,
+       "wins": 4,
+       "losses": 7,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.138,
+         0.609
+        ]
+       },
+       "avg_favourable_r": 1.535,
+       "avg_adverse_r": 0.883,
+       "expectancy_r": {
+        "n": 12,
+        "mean": -0.056,
+        "ci95": [
+         -0.832,
+         0.721
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 6,
+       "wins": 3,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.188,
+         0.812
+        ]
+       },
+       "avg_favourable_r": 1.498,
+       "avg_adverse_r": 0.949,
+       "expectancy_r": {
+        "n": 6,
+        "mean": 0.182,
+        "ci95": [
+         -1.327,
+         1.692
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 9,
+       "wins": 3,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.121,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 1.815,
+       "avg_adverse_r": 0.846,
+       "expectancy_r": {
+        "n": 9,
+        "mean": 0.118,
+        "ci95": [
+         -0.969,
+         1.205
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 7,
+       "wins": 2,
+       "losses": 4,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.286,
+        "ci95": [
+         0.082,
+         0.641
+        ]
+       },
+       "avg_favourable_r": 1.745,
+       "avg_adverse_r": 0.869,
+       "expectancy_r": {
+        "n": 7,
+        "mean": -0.004,
+        "ci95": [
+         -1.223,
+         1.216
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 2.061,
+       "avg_adverse_r": 0.765,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.544,
+        "ci95": [
+         -19.735,
+         20.823
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bullish_flag": {
+     "formations": 77,
+     "final_states": {
+      "CONFIRMED": 26,
+      "EXPIRED": 5,
+      "FAILED": 46
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 24,
+       "wins": 13,
+       "losses": 9,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.542,
+        "ci95": [
+         0.351,
+         0.721
+        ]
+       },
+       "avg_favourable_r": 1.132,
+       "avg_adverse_r": 0.674,
+       "expectancy_r": {
+        "n": 24,
+        "mean": 0.472,
+        "ci95": [
+         -0.083,
+         1.027
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 15,
+       "wins": 10,
+       "losses": 4,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.667,
+        "ci95": [
+         0.417,
+         0.848
+        ]
+       },
+       "avg_favourable_r": 1.342,
+       "avg_adverse_r": 0.598,
+       "expectancy_r": {
+        "n": 15,
+        "mean": 0.792,
+        "ci95": [
+         0.084,
+         1.5
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 9,
+       "wins": 3,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.121,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 0.782,
+       "avg_adverse_r": 0.8,
+       "expectancy_r": {
+        "n": 9,
+        "mean": -0.061,
+        "ci95": [
+         -1.032,
+         0.91
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 19,
+       "wins": 10,
+       "losses": 8,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.526,
+        "ci95": [
+         0.317,
+         0.727
+        ]
+       },
+       "avg_favourable_r": 1.215,
+       "avg_adverse_r": 0.674,
+       "expectancy_r": {
+        "n": 19,
+        "mean": 0.412,
+        "ci95": [
+         -0.231,
+         1.055
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 12,
+       "wins": 9,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.75,
+        "ci95": [
+         0.468,
+         0.911
+        ]
+       },
+       "avg_favourable_r": 1.492,
+       "avg_adverse_r": 0.484,
+       "expectancy_r": {
+        "n": 12,
+        "mean": 0.954,
+        "ci95": [
+         0.176,
+         1.733
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 7,
+       "wins": 1,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.143,
+        "ci95": [
+         0.026,
+         0.513
+        ]
+       },
+       "avg_favourable_r": 0.741,
+       "avg_adverse_r": 1.0,
+       "expectancy_r": {
+        "n": 7,
+        "mean": -0.518,
+        "ci95": [
+         -1.44,
+         0.404
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bullish_pennant": {
+     "formations": 85,
+     "final_states": {
+      "EXPIRED": 7,
+      "FAILED": 65,
+      "CONFIRMED": 13
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 30,
+       "wins": 11,
+       "losses": 16,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.367,
+        "ci95": [
+         0.219,
+         0.545
+        ]
+       },
+       "avg_favourable_r": 1.12,
+       "avg_adverse_r": 0.983,
+       "expectancy_r": {
+        "n": 30,
+        "mean": 0.158,
+        "ci95": [
+         -0.359,
+         0.675
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 16,
+       "wins": 6,
+       "losses": 8,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.375,
+        "ci95": [
+         0.185,
+         0.614
+        ]
+       },
+       "avg_favourable_r": 1.228,
+       "avg_adverse_r": 1.035,
+       "expectancy_r": {
+        "n": 16,
+        "mean": 0.171,
+        "ci95": [
+         -0.541,
+         0.883
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 14,
+       "wins": 5,
+       "losses": 8,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.357,
+        "ci95": [
+         0.163,
+         0.612
+        ]
+       },
+       "avg_favourable_r": 0.996,
+       "avg_adverse_r": 0.923,
+       "expectancy_r": {
+        "n": 14,
+        "mean": 0.143,
+        "ci95": [
+         -0.717,
+         1.004
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 22,
+       "wins": 6,
+       "losses": 15,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.273,
+        "ci95": [
+         0.132,
+         0.482
+        ]
+       },
+       "avg_favourable_r": 1.073,
+       "avg_adverse_r": 1.185,
+       "expectancy_r": {
+        "n": 22,
+        "mean": -0.143,
+        "ci95": [
+         -0.85,
+         0.563
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 10,
+       "wins": 4,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.4,
+        "ci95": [
+         0.168,
+         0.687
+        ]
+       },
+       "avg_favourable_r": 1.363,
+       "avg_adverse_r": 1.216,
+       "expectancy_r": {
+        "n": 10,
+        "mean": 0.187,
+        "ci95": [
+         -0.849,
+         1.224
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 12,
+       "wins": 2,
+       "losses": 10,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.167,
+        "ci95": [
+         0.047,
+         0.448
+        ]
+       },
+       "avg_favourable_r": 0.832,
+       "avg_adverse_r": 1.16,
+       "expectancy_r": {
+        "n": 12,
+        "mean": -0.419,
+        "ci95": [
+         -1.51,
+         0.673
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bullish_rectangle": {
+     "formations": 2,
+     "final_states": {
+      "FAILED": 2
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     }
+    },
+    "descending_channel": {
+     "formations": 85,
+     "final_states": {
+      "FAILED": 41,
+      "CONFIRMED": 43,
+      "EXPIRED": 1
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 11,
+       "wins": 5,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.455,
+        "ci95": [
+         0.213,
+         0.72
+        ]
+       },
+       "avg_favourable_r": 1.016,
+       "avg_adverse_r": 0.943,
+       "expectancy_r": {
+        "n": 11,
+        "mean": 0.263,
+        "ci95": [
+         -0.579,
+         1.105
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 9,
+       "wins": 3,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.121,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 0.927,
+       "avg_adverse_r": 1.04,
+       "expectancy_r": {
+        "n": 9,
+        "mean": 0.038,
+        "ci95": [
+         -0.949,
+         1.025
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 2,
+       "wins": 2,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 1.0,
+        "ci95": [
+         0.342,
+         1.0
+        ]
+       },
+       "avg_favourable_r": 1.413,
+       "avg_adverse_r": 0.508,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 1.276,
+        "ci95": [
+         1.206,
+         1.345
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 5,
+       "wins": 3,
+       "losses": 1,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.6,
+        "ci95": [
+         0.231,
+         0.882
+        ]
+       },
+       "avg_favourable_r": 1.285,
+       "avg_adverse_r": 0.416,
+       "expectancy_r": {
+        "n": 5,
+        "mean": 0.624,
+        "ci95": [
+         -0.843,
+         2.092
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 4,
+       "wins": 3,
+       "losses": 0,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.75,
+        "ci95": [
+         0.301,
+         0.954
+        ]
+       },
+       "avg_favourable_r": 1.477,
+       "avg_adverse_r": 0.252,
+       "expectancy_r": {
+        "n": 4,
+        "mean": 1.062,
+        "ci95": [
+         -0.151,
+         2.276
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 1,
+       "wins": 0,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.793
+        ]
+       },
+       "avg_favourable_r": 0.52,
+       "avg_adverse_r": 1.069,
+       "expectancy_r": {
+        "n": 1,
+        "mean": -1.129,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     }
+    },
+    "descending_triangle": {
+     "formations": 56,
+     "final_states": {
+      "FAILED": 43,
+      "EXPIRED": 12,
+      "CONFIRMED": 1
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 3,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.562
+        ]
+       },
+       "avg_favourable_r": 1.142,
+       "avg_adverse_r": 0.635,
+       "expectancy_r": {
+        "n": 3,
+        "mean": -0.09,
+        "ci95": [
+         -1.686,
+         1.505
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 3,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.562
+        ]
+       },
+       "avg_favourable_r": 1.142,
+       "avg_adverse_r": 0.635,
+       "expectancy_r": {
+        "n": 3,
+        "mean": -0.09,
+        "ci95": [
+         -1.686,
+         1.505
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 4,
+       "wins": 0,
+       "losses": 2,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.49
+        ]
+       },
+       "avg_favourable_r": 1.316,
+       "avg_adverse_r": 0.876,
+       "expectancy_r": {
+        "n": 4,
+        "mean": -0.392,
+        "ci95": [
+         -1.753,
+         0.969
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 4,
+       "wins": 0,
+       "losses": 2,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.49
+        ]
+       },
+       "avg_favourable_r": 1.316,
+       "avg_adverse_r": 0.876,
+       "expectancy_r": {
+        "n": 4,
+        "mean": -0.392,
+        "ci95": [
+         -1.753,
+         0.969
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     }
+    },
+    "double_bottom": {
+     "formations": 51,
+     "final_states": {
+      "FAILED": 33,
+      "CONFIRMED": 15,
+      "EXPIRED": 3
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 0.887,
+       "avg_adverse_r": 0.678,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.155,
+        "ci95": [
+         -15.131,
+         15.441
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 0.887,
+       "avg_adverse_r": 0.678,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.155,
+        "ci95": [
+         -15.131,
+         15.441
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 4,
+       "wins": 1,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.25,
+        "ci95": [
+         0.046,
+         0.699
+        ]
+       },
+       "avg_favourable_r": 0.577,
+       "avg_adverse_r": 1.039,
+       "expectancy_r": {
+        "n": 4,
+        "mean": -0.399,
+        "ci95": [
+         -2.486,
+         1.688
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 1.028,
+       "avg_adverse_r": 0.973,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.273,
+        "ci95": [
+         -16.188,
+         16.733
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 2,
+       "wins": 0,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.658
+        ]
+       },
+       "avg_favourable_r": 0.126,
+       "avg_adverse_r": 1.105,
+       "expectancy_r": {
+        "n": 2,
+        "mean": -1.071,
+        "ci95": [
+         -1.293,
+         -0.848
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "double_top": {
+     "formations": 85,
+     "final_states": {
+      "FAILED": 64,
+      "CONFIRMED": 18,
+      "EXPIRED": 3
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 1.112,
+       "avg_adverse_r": 0.637,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.233,
+        "ci95": [
+         -16.171,
+         16.637
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 2,
+       "wins": 1,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.095,
+         0.905
+        ]
+       },
+       "avg_favourable_r": 1.112,
+       "avg_adverse_r": 0.637,
+       "expectancy_r": {
+        "n": 2,
+        "mean": 0.233,
+        "ci95": [
+         -16.171,
+         16.637
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 9,
+       "wins": 3,
+       "losses": 6,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.121,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 1.365,
+       "avg_adverse_r": 1.462,
+       "expectancy_r": {
+        "n": 9,
+        "mean": -0.223,
+        "ci95": [
+         -1.179,
+         0.732
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 4,
+       "wins": 2,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.15,
+         0.85
+        ]
+       },
+       "avg_favourable_r": 1.882,
+       "avg_adverse_r": 1.943,
+       "expectancy_r": {
+        "n": 4,
+        "mean": 0.19,
+        "ci95": [
+         -2.068,
+         2.448
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 5,
+       "wins": 1,
+       "losses": 4,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.2,
+        "ci95": [
+         0.036,
+         0.624
+        ]
+       },
+       "avg_favourable_r": 0.951,
+       "avg_adverse_r": 1.077,
+       "expectancy_r": {
+        "n": 5,
+        "mean": -0.554,
+        "ci95": [
+         -1.955,
+         0.847
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "falling_wedge": {
+     "formations": 110,
+     "final_states": {
+      "CONFIRMED": 50,
+      "FAILED": 51,
+      "EXPIRED": 9
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 52,
+       "wins": 20,
+       "losses": 24,
+       "timeouts": 8,
+       "win_rate": {
+        "value": 0.385,
+        "ci95": [
+         0.265,
+         0.52
+        ]
+       },
+       "avg_favourable_r": 1.18,
+       "avg_adverse_r": 0.868,
+       "expectancy_r": {
+        "n": 52,
+        "mean": 0.065,
+        "ci95": [
+         -0.262,
+         0.392
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 27,
+       "wins": 6,
+       "losses": 17,
+       "timeouts": 4,
+       "win_rate": {
+        "value": 0.222,
+        "ci95": [
+         0.106,
+         0.408
+        ]
+       },
+       "avg_favourable_r": 0.79,
+       "avg_adverse_r": 1.006,
+       "expectancy_r": {
+        "n": 27,
+        "mean": -0.332,
+        "ci95": [
+         -0.731,
+         0.066
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 25,
+       "wins": 14,
+       "losses": 7,
+       "timeouts": 4,
+       "win_rate": {
+        "value": 0.56,
+        "ci95": [
+         0.371,
+         0.733
+        ]
+       },
+       "avg_favourable_r": 1.601,
+       "avg_adverse_r": 0.718,
+       "expectancy_r": {
+        "n": 25,
+        "mean": 0.494,
+        "ci95": [
+         -0.005,
+         0.993
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 16,
+       "wins": 5,
+       "losses": 10,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.312,
+        "ci95": [
+         0.142,
+         0.556
+        ]
+       },
+       "avg_favourable_r": 1.03,
+       "avg_adverse_r": 1.547,
+       "expectancy_r": {
+        "n": 16,
+        "mean": -0.251,
+        "ci95": [
+         -0.932,
+         0.43
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 6,
+       "wins": 0,
+       "losses": 6,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.39
+        ]
+       },
+       "avg_favourable_r": 0.819,
+       "avg_adverse_r": 2.626,
+       "expectancy_r": {
+        "n": 6,
+        "mean": -1.165,
+        "ci95": [
+         -1.376,
+         -0.955
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 10,
+       "wins": 5,
+       "losses": 4,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.237,
+         0.763
+        ]
+       },
+       "avg_favourable_r": 1.156,
+       "avg_adverse_r": 0.9,
+       "expectancy_r": {
+        "n": 10,
+        "mean": 0.298,
+        "ci95": [
+         -0.664,
+         1.26
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "head_and_shoulders": {
+     "formations": 66,
+     "final_states": {
+      "EXPIRED": 11,
+      "FAILED": 38,
+      "CONFIRMED": 17
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 22,
+       "wins": 10,
+       "losses": 12,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.455,
+        "ci95": [
+         0.269,
+         0.653
+        ]
+       },
+       "avg_favourable_r": 1.052,
+       "avg_adverse_r": 0.761,
+       "expectancy_r": {
+        "n": 22,
+        "mean": 0.11,
+        "ci95": [
+         -0.491,
+         0.712
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 11,
+       "wins": 6,
+       "losses": 5,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.545,
+        "ci95": [
+         0.28,
+         0.787
+        ]
+       },
+       "avg_favourable_r": 1.316,
+       "avg_adverse_r": 0.655,
+       "expectancy_r": {
+        "n": 11,
+        "mean": 0.474,
+        "ci95": [
+         -0.554,
+         1.501
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 11,
+       "wins": 4,
+       "losses": 7,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.364,
+        "ci95": [
+         0.152,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 0.788,
+       "avg_adverse_r": 0.866,
+       "expectancy_r": {
+        "n": 11,
+        "mean": -0.253,
+        "ci95": [
+         -0.999,
+         0.493
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 10,
+       "wins": 4,
+       "losses": 6,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.4,
+        "ci95": [
+         0.168,
+         0.687
+        ]
+       },
+       "avg_favourable_r": 1.235,
+       "avg_adverse_r": 0.855,
+       "expectancy_r": {
+        "n": 10,
+        "mean": 0.175,
+        "ci95": [
+         -0.956,
+         1.306
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 4,
+       "wins": 2,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.15,
+         0.85
+        ]
+       },
+       "avg_favourable_r": 1.322,
+       "avg_adverse_r": 0.887,
+       "expectancy_r": {
+        "n": 4,
+        "mean": 0.328,
+        "ci95": [
+         -2.162,
+         2.817
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 6,
+       "wins": 2,
+       "losses": 4,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.097,
+         0.7
+        ]
+       },
+       "avg_favourable_r": 1.176,
+       "avg_adverse_r": 0.834,
+       "expectancy_r": {
+        "n": 6,
+        "mean": 0.074,
+        "ci95": [
+         -1.744,
+         1.891
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "horizontal_channel": {
+     "formations": 9,
+     "final_states": {
+      "CONFIRMED": 4,
+      "FAILED": 3,
+      "EXPIRED": 2
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 1,
+       "wins": 0,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.793
+        ]
+       },
+       "avg_favourable_r": 0.313,
+       "avg_adverse_r": 1.003,
+       "expectancy_r": {
+        "n": 1,
+        "mean": -1.022,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 1,
+       "wins": 0,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.793
+        ]
+       },
+       "avg_favourable_r": 0.313,
+       "avg_adverse_r": 1.003,
+       "expectancy_r": {
+        "n": 1,
+        "mean": -1.022,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     }
+    },
+    "inverse_head_and_shoulders": {
+     "formations": 87,
+     "final_states": {
+      "CONFIRMED": 20,
+      "FAILED": 48,
+      "EXPIRED": 19
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 27,
+       "wins": 9,
+       "losses": 16,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.186,
+         0.522
+        ]
+       },
+       "avg_favourable_r": 1.183,
+       "avg_adverse_r": 1.037,
+       "expectancy_r": {
+        "n": 27,
+        "mean": -0.026,
+        "ci95": [
+         -0.581,
+         0.528
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 17,
+       "wins": 6,
+       "losses": 9,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.353,
+        "ci95": [
+         0.173,
+         0.587
+        ]
+       },
+       "avg_favourable_r": 1.27,
+       "avg_adverse_r": 1.169,
+       "expectancy_r": {
+        "n": 17,
+        "mean": 0.232,
+        "ci95": [
+         -0.568,
+         1.033
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 10,
+       "wins": 3,
+       "losses": 7,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.3,
+        "ci95": [
+         0.108,
+         0.603
+        ]
+       },
+       "avg_favourable_r": 1.036,
+       "avg_adverse_r": 0.812,
+       "expectancy_r": {
+        "n": 10,
+        "mean": -0.466,
+        "ci95": [
+         -1.192,
+         0.261
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 12,
+       "wins": 4,
+       "losses": 8,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.138,
+         0.609
+        ]
+       },
+       "avg_favourable_r": 1.21,
+       "avg_adverse_r": 1.396,
+       "expectancy_r": {
+        "n": 12,
+        "mean": -0.162,
+        "ci95": [
+         -1.01,
+         0.686
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 9,
+       "wins": 3,
+       "losses": 6,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.121,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 1.306,
+       "avg_adverse_r": 1.616,
+       "expectancy_r": {
+        "n": 9,
+        "mean": -0.146,
+        "ci95": [
+         -1.205,
+         0.913
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 3,
+       "wins": 1,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.061,
+         0.792
+        ]
+       },
+       "avg_favourable_r": 0.919,
+       "avg_adverse_r": 0.736,
+       "expectancy_r": {
+        "n": 3,
+        "mean": -0.21,
+        "ci95": [
+         -3.89,
+         3.471
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "rising_wedge": {
+     "formations": 167,
+     "final_states": {
+      "CONFIRMED": 66,
+      "FAILED": 89,
+      "EXPIRED": 12
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 88,
+       "wins": 37,
+       "losses": 49,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.42,
+        "ci95": [
+         0.323,
+         0.525
+        ]
+       },
+       "avg_favourable_r": 1.541,
+       "avg_adverse_r": 0.877,
+       "expectancy_r": {
+        "n": 88,
+        "mean": 0.268,
+        "ci95": [
+         -0.083,
+         0.619
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 47,
+       "wins": 18,
+       "losses": 28,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.383,
+        "ci95": [
+         0.258,
+         0.526
+        ]
+       },
+       "avg_favourable_r": 1.401,
+       "avg_adverse_r": 0.926,
+       "expectancy_r": {
+        "n": 47,
+        "mean": 0.179,
+        "ci95": [
+         -0.316,
+         0.674
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 41,
+       "wins": 19,
+       "losses": 21,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.463,
+        "ci95": [
+         0.321,
+         0.613
+        ]
+       },
+       "avg_favourable_r": 1.701,
+       "avg_adverse_r": 0.821,
+       "expectancy_r": {
+        "n": 41,
+        "mean": 0.371,
+        "ci95": [
+         -0.146,
+         0.888
+        ]
+       },
+       "reliable": true
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 33,
+       "wins": 10,
+       "losses": 23,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.303,
+        "ci95": [
+         0.174,
+         0.473
+        ]
+       },
+       "avg_favourable_r": 1.582,
+       "avg_adverse_r": 1.15,
+       "expectancy_r": {
+        "n": 33,
+        "mean": -0.168,
+        "ci95": [
+         -0.703,
+         0.367
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 19,
+       "wins": 3,
+       "losses": 16,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.158,
+        "ci95": [
+         0.055,
+         0.376
+        ]
+       },
+       "avg_favourable_r": 0.812,
+       "avg_adverse_r": 1.309,
+       "expectancy_r": {
+        "n": 19,
+        "mean": -0.632,
+        "ci95": [
+         -1.159,
+         -0.105
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 14,
+       "wins": 7,
+       "losses": 7,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.268,
+         0.732
+        ]
+       },
+       "avg_favourable_r": 2.626,
+       "avg_adverse_r": 0.935,
+       "expectancy_r": {
+        "n": 14,
+        "mean": 0.462,
+        "ci95": [
+         -0.571,
+         1.496
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "symmetrical_triangle": {
+     "formations": 148,
+     "final_states": {
+      "FAILED": 60,
+      "EXPIRED": 45,
+      "CONFIRMED": 43
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 94,
+       "wins": 25,
+       "losses": 54,
+       "timeouts": 15,
+       "win_rate": {
+        "value": 0.266,
+        "ci95": [
+         0.187,
+         0.363
+        ]
+       },
+       "avg_favourable_r": 1.628,
+       "avg_adverse_r": 0.914,
+       "expectancy_r": {
+        "n": 94,
+        "mean": 0.309,
+        "ci95": [
+         -0.071,
+         0.689
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 56,
+       "wins": 17,
+       "losses": 27,
+       "timeouts": 12,
+       "win_rate": {
+        "value": 0.304,
+        "ci95": [
+         0.199,
+         0.433
+        ]
+       },
+       "avg_favourable_r": 1.983,
+       "avg_adverse_r": 0.84,
+       "expectancy_r": {
+        "n": 56,
+        "mean": 0.628,
+        "ci95": [
+         0.098,
+         1.158
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 38,
+       "wins": 8,
+       "losses": 27,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.211,
+        "ci95": [
+         0.111,
+         0.363
+        ]
+       },
+       "avg_favourable_r": 1.104,
+       "avg_adverse_r": 1.023,
+       "expectancy_r": {
+        "n": 38,
+        "mean": -0.161,
+        "ci95": [
+         -0.674,
+         0.353
+        ]
+       },
+       "reliable": true
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 50,
+       "wins": 13,
+       "losses": 32,
+       "timeouts": 5,
+       "win_rate": {
+        "value": 0.26,
+        "ci95": [
+         0.159,
+         0.396
+        ]
+       },
+       "avg_favourable_r": 2.411,
+       "avg_adverse_r": 0.976,
+       "expectancy_r": {
+        "n": 50,
+        "mean": 0.648,
+        "ci95": [
+         -0.255,
+         1.551
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 31,
+       "wins": 10,
+       "losses": 16,
+       "timeouts": 5,
+       "win_rate": {
+        "value": 0.323,
+        "ci95": [
+         0.186,
+         0.499
+        ]
+       },
+       "avg_favourable_r": 2.746,
+       "avg_adverse_r": 0.832,
+       "expectancy_r": {
+        "n": 31,
+        "mean": 0.934,
+        "ci95": [
+         -0.092,
+         1.961
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 19,
+       "wins": 3,
+       "losses": 16,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.158,
+        "ci95": [
+         0.055,
+         0.376
+        ]
+       },
+       "avg_favourable_r": 1.863,
+       "avg_adverse_r": 1.212,
+       "expectancy_r": {
+        "n": 19,
+        "mean": 0.182,
+        "ci95": [
+         -1.625,
+         1.988
+        ]
+       },
+       "reliable": false
+      }
+     }
+    }
+   }
+  },
+  "1h": {
+   "candles": 60000,
+   "first": "2016-09-08 16:00:00+00:00",
+   "last": "2026-10-30 20:00:00+00:00",
+   "formations": 4344,
+   "split_at": "2022-10-04T02:00:00+00:00",
+   "patterns": {
+    "ascending_channel": {
+     "formations": 342,
+     "final_states": {
+      "CONFIRMED": 166,
+      "FAILED": 169,
+      "EXPIRED": 7
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 50,
+       "wins": 15,
+       "losses": 31,
+       "timeouts": 4,
+       "win_rate": {
+        "value": 0.3,
+        "ci95": [
+         0.191,
+         0.438
+        ]
+       },
+       "avg_favourable_r": 0.906,
+       "avg_adverse_r": 0.98,
+       "expectancy_r": {
+        "n": 50,
+        "mean": -0.186,
+        "ci95": [
+         -0.505,
+         0.133
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 33,
+       "wins": 7,
+       "losses": 22,
+       "timeouts": 4,
+       "win_rate": {
+        "value": 0.212,
+        "ci95": [
+         0.107,
+         0.378
+        ]
+       },
+       "avg_favourable_r": 0.862,
+       "avg_adverse_r": 1.056,
+       "expectancy_r": {
+        "n": 33,
+        "mean": -0.339,
+        "ci95": [
+         -0.71,
+         0.033
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 17,
+       "wins": 8,
+       "losses": 9,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.471,
+        "ci95": [
+         0.262,
+         0.69
+        ]
+       },
+       "avg_favourable_r": 0.992,
+       "avg_adverse_r": 0.831,
+       "expectancy_r": {
+        "n": 17,
+        "mean": 0.111,
+        "ci95": [
+         -0.523,
+         0.746
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 56,
+       "wins": 14,
+       "losses": 40,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.25,
+        "ci95": [
+         0.155,
+         0.377
+        ]
+       },
+       "avg_favourable_r": 0.837,
+       "avg_adverse_r": 1.067,
+       "expectancy_r": {
+        "n": 56,
+        "mean": -0.387,
+        "ci95": [
+         -0.678,
+         -0.095
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 36,
+       "wins": 8,
+       "losses": 26,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.222,
+        "ci95": [
+         0.117,
+         0.381
+        ]
+       },
+       "avg_favourable_r": 0.825,
+       "avg_adverse_r": 1.088,
+       "expectancy_r": {
+        "n": 36,
+        "mean": -0.441,
+        "ci95": [
+         -0.801,
+         -0.081
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 20,
+       "wins": 6,
+       "losses": 14,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.3,
+        "ci95": [
+         0.145,
+         0.519
+        ]
+       },
+       "avg_favourable_r": 0.859,
+       "avg_adverse_r": 1.029,
+       "expectancy_r": {
+        "n": 20,
+        "mean": -0.289,
+        "ci95": [
+         -0.827,
+         0.25
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "ascending_triangle": {
+     "formations": 232,
+     "final_states": {
+      "FAILED": 164,
+      "EXPIRED": 51,
+      "CONFIRMED": 17
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 31,
+       "wins": 12,
+       "losses": 17,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.387,
+        "ci95": [
+         0.237,
+         0.562
+        ]
+       },
+       "avg_favourable_r": 1.336,
+       "avg_adverse_r": 0.879,
+       "expectancy_r": {
+        "n": 31,
+        "mean": 0.293,
+        "ci95": [
+         -0.312,
+         0.898
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 14,
+       "wins": 4,
+       "losses": 10,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.286,
+        "ci95": [
+         0.117,
+         0.546
+        ]
+       },
+       "avg_favourable_r": 1.332,
+       "avg_adverse_r": 1.017,
+       "expectancy_r": {
+        "n": 14,
+        "mean": 0.075,
+        "ci95": [
+         -1.077,
+         1.226
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 17,
+       "wins": 8,
+       "losses": 7,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.471,
+        "ci95": [
+         0.262,
+         0.69
+        ]
+       },
+       "avg_favourable_r": 1.339,
+       "avg_adverse_r": 0.766,
+       "expectancy_r": {
+        "n": 17,
+        "mean": 0.473,
+        "ci95": [
+         -0.215,
+         1.16
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 23,
+       "wins": 6,
+       "losses": 15,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.261,
+        "ci95": [
+         0.125,
+         0.465
+        ]
+       },
+       "avg_favourable_r": 1.282,
+       "avg_adverse_r": 1.053,
+       "expectancy_r": {
+        "n": 23,
+        "mean": 0.05,
+        "ci95": [
+         -0.671,
+         0.771
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 11,
+       "wins": 4,
+       "losses": 7,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.364,
+        "ci95": [
+         0.152,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 1.545,
+       "avg_adverse_r": 1.016,
+       "expectancy_r": {
+        "n": 11,
+        "mean": 0.256,
+        "ci95": [
+         -1.076,
+         1.587
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 12,
+       "wins": 2,
+       "losses": 8,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.167,
+        "ci95": [
+         0.047,
+         0.448
+        ]
+       },
+       "avg_favourable_r": 1.041,
+       "avg_adverse_r": 1.086,
+       "expectancy_r": {
+        "n": 12,
+        "mean": -0.138,
+        "ci95": [
+         -1.017,
+         0.74
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bearish_flag": {
+     "formations": 222,
+     "final_states": {
+      "FAILED": 127,
+      "CONFIRMED": 89,
+      "EXPIRED": 6
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 61,
+       "wins": 22,
+       "losses": 39,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.361,
+        "ci95": [
+         0.252,
+         0.486
+        ]
+       },
+       "avg_favourable_r": 1.157,
+       "avg_adverse_r": 1.001,
+       "expectancy_r": {
+        "n": 61,
+        "mean": -0.074,
+        "ci95": [
+         -0.422,
+         0.275
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 41,
+       "wins": 18,
+       "losses": 23,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.439,
+        "ci95": [
+         0.299,
+         0.59
+        ]
+       },
+       "avg_favourable_r": 1.426,
+       "avg_adverse_r": 0.998,
+       "expectancy_r": {
+        "n": 41,
+        "mean": 0.165,
+        "ci95": [
+         -0.296,
+         0.626
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 20,
+       "wins": 4,
+       "losses": 16,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.2,
+        "ci95": [
+         0.081,
+         0.416
+        ]
+       },
+       "avg_favourable_r": 0.608,
+       "avg_adverse_r": 1.006,
+       "expectancy_r": {
+        "n": 20,
+        "mean": -0.563,
+        "ci95": [
+         -1.027,
+         -0.1
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 32,
+       "wins": 9,
+       "losses": 23,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.281,
+        "ci95": [
+         0.156,
+         0.454
+        ]
+       },
+       "avg_favourable_r": 1.069,
+       "avg_adverse_r": 1.042,
+       "expectancy_r": {
+        "n": 32,
+        "mean": -0.251,
+        "ci95": [
+         -0.731,
+         0.23
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 22,
+       "wins": 7,
+       "losses": 15,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.318,
+        "ci95": [
+         0.164,
+         0.527
+        ]
+       },
+       "avg_favourable_r": 1.073,
+       "avg_adverse_r": 1.054,
+       "expectancy_r": {
+        "n": 22,
+        "mean": -0.153,
+        "ci95": [
+         -0.78,
+         0.473
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 10,
+       "wins": 2,
+       "losses": 8,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.2,
+        "ci95": [
+         0.057,
+         0.51
+        ]
+       },
+       "avg_favourable_r": 1.058,
+       "avg_adverse_r": 1.016,
+       "expectancy_r": {
+        "n": 10,
+        "mean": -0.465,
+        "ci95": [
+         -1.307,
+         0.378
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bearish_pennant": {
+     "formations": 204,
+     "final_states": {
+      "FAILED": 142,
+      "CONFIRMED": 37,
+      "EXPIRED": 25
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 72,
+       "wins": 29,
+       "losses": 40,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.403,
+        "ci95": [
+         0.297,
+         0.518
+        ]
+       },
+       "avg_favourable_r": 1.355,
+       "avg_adverse_r": 0.889,
+       "expectancy_r": {
+        "n": 72,
+        "mean": 0.157,
+        "ci95": [
+         -0.196,
+         0.509
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 44,
+       "wins": 20,
+       "losses": 22,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.455,
+        "ci95": [
+         0.317,
+         0.599
+        ]
+       },
+       "avg_favourable_r": 1.445,
+       "avg_adverse_r": 0.817,
+       "expectancy_r": {
+        "n": 44,
+        "mean": 0.183,
+        "ci95": [
+         -0.239,
+         0.605
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 28,
+       "wins": 9,
+       "losses": 18,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.321,
+        "ci95": [
+         0.179,
+         0.507
+        ]
+       },
+       "avg_favourable_r": 1.214,
+       "avg_adverse_r": 1.002,
+       "expectancy_r": {
+        "n": 28,
+        "mean": 0.115,
+        "ci95": [
+         -0.539,
+         0.77
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 37,
+       "wins": 9,
+       "losses": 26,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.243,
+        "ci95": [
+         0.134,
+         0.401
+        ]
+       },
+       "avg_favourable_r": 1.428,
+       "avg_adverse_r": 1.101,
+       "expectancy_r": {
+        "n": 37,
+        "mean": -0.041,
+        "ci95": [
+         -0.662,
+         0.581
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 23,
+       "wins": 6,
+       "losses": 15,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.261,
+        "ci95": [
+         0.125,
+         0.465
+        ]
+       },
+       "avg_favourable_r": 1.493,
+       "avg_adverse_r": 1.011,
+       "expectancy_r": {
+        "n": 23,
+        "mean": 0.064,
+        "ci95": [
+         -0.771,
+         0.899
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 14,
+       "wins": 3,
+       "losses": 11,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.214,
+        "ci95": [
+         0.076,
+         0.476
+        ]
+       },
+       "avg_favourable_r": 1.321,
+       "avg_adverse_r": 1.249,
+       "expectancy_r": {
+        "n": 14,
+        "mean": -0.213,
+        "ci95": [
+         -1.257,
+         0.831
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bullish_flag": {
+     "formations": 248,
+     "final_states": {
+      "FAILED": 151,
+      "CONFIRMED": 92,
+      "EXPIRED": 5
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 79,
+       "wins": 31,
+       "losses": 45,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.392,
+        "ci95": [
+         0.292,
+         0.503
+        ]
+       },
+       "avg_favourable_r": 1.396,
+       "avg_adverse_r": 0.962,
+       "expectancy_r": {
+        "n": 79,
+        "mean": 0.155,
+        "ci95": [
+         -0.217,
+         0.527
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 54,
+       "wins": 22,
+       "losses": 32,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.407,
+        "ci95": [
+         0.287,
+         0.54
+        ]
+       },
+       "avg_favourable_r": 1.456,
+       "avg_adverse_r": 0.991,
+       "expectancy_r": {
+        "n": 54,
+        "mean": 0.127,
+        "ci95": [
+         -0.352,
+         0.607
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 25,
+       "wins": 9,
+       "losses": 13,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.36,
+        "ci95": [
+         0.202,
+         0.555
+        ]
+       },
+       "avg_favourable_r": 1.266,
+       "avg_adverse_r": 0.901,
+       "expectancy_r": {
+        "n": 25,
+        "mean": 0.214,
+        "ci95": [
+         -0.389,
+         0.818
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 40,
+       "wins": 10,
+       "losses": 29,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.25,
+        "ci95": [
+         0.142,
+         0.402
+        ]
+       },
+       "avg_favourable_r": 1.156,
+       "avg_adverse_r": 1.212,
+       "expectancy_r": {
+        "n": 40,
+        "mean": -0.304,
+        "ci95": [
+         -0.731,
+         0.123
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 24,
+       "wins": 5,
+       "losses": 19,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.208,
+        "ci95": [
+         0.092,
+         0.405
+        ]
+       },
+       "avg_favourable_r": 0.962,
+       "avg_adverse_r": 1.364,
+       "expectancy_r": {
+        "n": 24,
+        "mean": -0.498,
+        "ci95": [
+         -1.005,
+         0.01
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 16,
+       "wins": 5,
+       "losses": 10,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.312,
+        "ci95": [
+         0.142,
+         0.556
+        ]
+       },
+       "avg_favourable_r": 1.447,
+       "avg_adverse_r": 0.983,
+       "expectancy_r": {
+        "n": 16,
+        "mean": -0.014,
+        "ci95": [
+         -0.817,
+         0.79
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "bullish_pennant": {
+     "formations": 165,
+     "final_states": {
+      "FAILED": 108,
+      "CONFIRMED": 27,
+      "EXPIRED": 30
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 50,
+       "wins": 22,
+       "losses": 28,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.44,
+        "ci95": [
+         0.312,
+         0.577
+        ]
+       },
+       "avg_favourable_r": 1.577,
+       "avg_adverse_r": 0.995,
+       "expectancy_r": {
+        "n": 50,
+        "mean": 0.43,
+        "ci95": [
+         -0.104,
+         0.963
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 26,
+       "wins": 10,
+       "losses": 16,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.385,
+        "ci95": [
+         0.224,
+         0.575
+        ]
+       },
+       "avg_favourable_r": 1.365,
+       "avg_adverse_r": 1.042,
+       "expectancy_r": {
+        "n": 26,
+        "mean": 0.119,
+        "ci95": [
+         -0.542,
+         0.779
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 24,
+       "wins": 12,
+       "losses": 12,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.314,
+         0.686
+        ]
+       },
+       "avg_favourable_r": 1.806,
+       "avg_adverse_r": 0.943,
+       "expectancy_r": {
+        "n": 24,
+        "mean": 0.767,
+        "ci95": [
+         -0.115,
+         1.649
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 31,
+       "wins": 13,
+       "losses": 18,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.419,
+        "ci95": [
+         0.264,
+         0.592
+        ]
+       },
+       "avg_favourable_r": 1.544,
+       "avg_adverse_r": 1.075,
+       "expectancy_r": {
+        "n": 31,
+        "mean": 0.373,
+        "ci95": [
+         -0.443,
+         1.189
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 21,
+       "wins": 8,
+       "losses": 13,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.381,
+        "ci95": [
+         0.208,
+         0.591
+        ]
+       },
+       "avg_favourable_r": 1.534,
+       "avg_adverse_r": 1.091,
+       "expectancy_r": {
+        "n": 21,
+        "mean": 0.344,
+        "ci95": [
+         -0.798,
+         1.487
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 10,
+       "wins": 5,
+       "losses": 5,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.237,
+         0.763
+        ]
+       },
+       "avg_favourable_r": 1.565,
+       "avg_adverse_r": 1.042,
+       "expectancy_r": {
+        "n": 10,
+        "mean": 0.433,
+        "ci95": [
+         -0.695,
+         1.561
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "descending_channel": {
+     "formations": 247,
+     "final_states": {
+      "FAILED": 87,
+      "CONFIRMED": 152,
+      "EXPIRED": 8
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 33,
+       "wins": 12,
+       "losses": 17,
+       "timeouts": 4,
+       "win_rate": {
+        "value": 0.364,
+        "ci95": [
+         0.222,
+         0.534
+        ]
+       },
+       "avg_favourable_r": 0.942,
+       "avg_adverse_r": 0.829,
+       "expectancy_r": {
+        "n": 33,
+        "mean": 0.041,
+        "ci95": [
+         -0.375,
+         0.458
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 22,
+       "wins": 8,
+       "losses": 12,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.364,
+        "ci95": [
+         0.197,
+         0.57
+        ]
+       },
+       "avg_favourable_r": 0.949,
+       "avg_adverse_r": 0.846,
+       "expectancy_r": {
+        "n": 22,
+        "mean": -0.047,
+        "ci95": [
+         -0.574,
+         0.48
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 11,
+       "wins": 4,
+       "losses": 5,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.364,
+        "ci95": [
+         0.152,
+         0.646
+        ]
+       },
+       "avg_favourable_r": 0.928,
+       "avg_adverse_r": 0.795,
+       "expectancy_r": {
+        "n": 11,
+        "mean": 0.218,
+        "ci95": [
+         -0.576,
+         1.011
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 29,
+       "wins": 10,
+       "losses": 15,
+       "timeouts": 4,
+       "win_rate": {
+        "value": 0.345,
+        "ci95": [
+         0.199,
+         0.527
+        ]
+       },
+       "avg_favourable_r": 0.882,
+       "avg_adverse_r": 0.932,
+       "expectancy_r": {
+        "n": 29,
+        "mean": -0.036,
+        "ci95": [
+         -0.463,
+         0.391
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 21,
+       "wins": 8,
+       "losses": 10,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.381,
+        "ci95": [
+         0.208,
+         0.591
+        ]
+       },
+       "avg_favourable_r": 0.894,
+       "avg_adverse_r": 0.852,
+       "expectancy_r": {
+        "n": 21,
+        "mean": 0.058,
+        "ci95": [
+         -0.463,
+         0.578
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 8,
+       "wins": 2,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.25,
+        "ci95": [
+         0.071,
+         0.591
+        ]
+       },
+       "avg_favourable_r": 0.85,
+       "avg_adverse_r": 1.142,
+       "expectancy_r": {
+        "n": 8,
+        "mean": -0.28,
+        "ci95": [
+         -1.201,
+         0.641
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "descending_triangle": {
+     "formations": 218,
+     "final_states": {
+      "EXPIRED": 57,
+      "FAILED": 143,
+      "CONFIRMED": 18
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 26,
+       "wins": 7,
+       "losses": 13,
+       "timeouts": 6,
+       "win_rate": {
+        "value": 0.269,
+        "ci95": [
+         0.137,
+         0.461
+        ]
+       },
+       "avg_favourable_r": 1.111,
+       "avg_adverse_r": 0.743,
+       "expectancy_r": {
+        "n": 26,
+        "mean": 0.075,
+        "ci95": [
+         -0.438,
+         0.589
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 20,
+       "wins": 4,
+       "losses": 10,
+       "timeouts": 6,
+       "win_rate": {
+        "value": 0.2,
+        "ci95": [
+         0.081,
+         0.416
+        ]
+       },
+       "avg_favourable_r": 1.071,
+       "avg_adverse_r": 0.782,
+       "expectancy_r": {
+        "n": 20,
+        "mean": -0.051,
+        "ci95": [
+         -0.582,
+         0.48
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 6,
+       "wins": 3,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.188,
+         0.812
+        ]
+       },
+       "avg_favourable_r": 1.243,
+       "avg_adverse_r": 0.615,
+       "expectancy_r": {
+        "n": 6,
+        "mean": 0.496,
+        "ci95": [
+         -1.296,
+         2.287
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 16,
+       "wins": 3,
+       "losses": 8,
+       "timeouts": 5,
+       "win_rate": {
+        "value": 0.188,
+        "ci95": [
+         0.066,
+         0.43
+        ]
+       },
+       "avg_favourable_r": 1.386,
+       "avg_adverse_r": 0.732,
+       "expectancy_r": {
+        "n": 16,
+        "mean": 0.131,
+        "ci95": [
+         -0.594,
+         0.856
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 12,
+       "wins": 1,
+       "losses": 6,
+       "timeouts": 5,
+       "win_rate": {
+        "value": 0.083,
+        "ci95": [
+         0.015,
+         0.354
+        ]
+       },
+       "avg_favourable_r": 1.342,
+       "avg_adverse_r": 0.743,
+       "expectancy_r": {
+        "n": 12,
+        "mean": -0.048,
+        "ci95": [
+         -0.775,
+         0.678
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 4,
+       "wins": 2,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.15,
+         0.85
+        ]
+       },
+       "avg_favourable_r": 1.518,
+       "avg_adverse_r": 0.7,
+       "expectancy_r": {
+        "n": 4,
+        "mean": 0.668,
+        "ci95": [
+         -2.495,
+         3.83
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "double_bottom": {
+     "formations": 249,
+     "final_states": {
+      "FAILED": 174,
+      "CONFIRMED": 60,
+      "EXPIRED": 15
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 16,
+       "wins": 10,
+       "losses": 5,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.625,
+        "ci95": [
+         0.386,
+         0.815
+        ]
+       },
+       "avg_favourable_r": 1.077,
+       "avg_adverse_r": 0.581,
+       "expectancy_r": {
+        "n": 16,
+        "mean": 0.541,
+        "ci95": [
+         -0.062,
+         1.144
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 9,
+       "wins": 5,
+       "losses": 3,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.556,
+        "ci95": [
+         0.267,
+         0.811
+        ]
+       },
+       "avg_favourable_r": 0.981,
+       "avg_adverse_r": 0.703,
+       "expectancy_r": {
+        "n": 9,
+        "mean": 0.427,
+        "ci95": [
+         -0.465,
+         1.319
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 7,
+       "wins": 5,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.714,
+        "ci95": [
+         0.359,
+         0.918
+        ]
+       },
+       "avg_favourable_r": 1.202,
+       "avg_adverse_r": 0.423,
+       "expectancy_r": {
+        "n": 7,
+        "mean": 0.688,
+        "ci95": [
+         -0.39,
+         1.766
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 19,
+       "wins": 8,
+       "losses": 11,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.421,
+        "ci95": [
+         0.231,
+         0.637
+        ]
+       },
+       "avg_favourable_r": 1.089,
+       "avg_adverse_r": 0.912,
+       "expectancy_r": {
+        "n": 19,
+        "mean": -0.024,
+        "ci95": [
+         -0.626,
+         0.578
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 11,
+       "wins": 3,
+       "losses": 8,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.273,
+        "ci95": [
+         0.097,
+         0.566
+        ]
+       },
+       "avg_favourable_r": 0.816,
+       "avg_adverse_r": 0.928,
+       "expectancy_r": {
+        "n": 11,
+        "mean": -0.414,
+        "ci95": [
+         -1.166,
+         0.337
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 8,
+       "wins": 5,
+       "losses": 3,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.625,
+        "ci95": [
+         0.306,
+         0.863
+        ]
+       },
+       "avg_favourable_r": 1.466,
+       "avg_adverse_r": 0.889,
+       "expectancy_r": {
+        "n": 8,
+        "mean": 0.512,
+        "ci95": [
+         -0.565,
+         1.589
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "double_top": {
+     "formations": 267,
+     "final_states": {
+      "FAILED": 209,
+      "CONFIRMED": 46,
+      "EXPIRED": 12
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 10,
+       "wins": 4,
+       "losses": 6,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.4,
+        "ci95": [
+         0.168,
+         0.687
+        ]
+       },
+       "avg_favourable_r": 0.909,
+       "avg_adverse_r": 0.853,
+       "expectancy_r": {
+        "n": 10,
+        "mean": -0.062,
+        "ci95": [
+         -0.972,
+         0.849
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 6,
+       "wins": 1,
+       "losses": 5,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.167,
+        "ci95": [
+         0.03,
+         0.564
+        ]
+       },
+       "avg_favourable_r": 0.64,
+       "avg_adverse_r": 1.154,
+       "expectancy_r": {
+        "n": 6,
+        "mean": -0.659,
+        "ci95": [
+         -1.677,
+         0.359
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 4,
+       "wins": 3,
+       "losses": 1,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.75,
+        "ci95": [
+         0.301,
+         0.954
+        ]
+       },
+       "avg_favourable_r": 1.313,
+       "avg_adverse_r": 0.402,
+       "expectancy_r": {
+        "n": 4,
+        "mean": 0.834,
+        "ci95": [
+         -1.121,
+         2.788
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 24,
+       "wins": 8,
+       "losses": 15,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.333,
+        "ci95": [
+         0.18,
+         0.533
+        ]
+       },
+       "avg_favourable_r": 0.852,
+       "avg_adverse_r": 0.87,
+       "expectancy_r": {
+        "n": 24,
+        "mean": -0.222,
+        "ci95": [
+         -0.713,
+         0.269
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 16,
+       "wins": 6,
+       "losses": 9,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.375,
+        "ci95": [
+         0.185,
+         0.614
+        ]
+       },
+       "avg_favourable_r": 0.888,
+       "avg_adverse_r": 0.829,
+       "expectancy_r": {
+        "n": 16,
+        "mean": -0.115,
+        "ci95": [
+         -0.761,
+         0.531
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 8,
+       "wins": 2,
+       "losses": 6,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.25,
+        "ci95": [
+         0.071,
+         0.591
+        ]
+       },
+       "avg_favourable_r": 0.78,
+       "avg_adverse_r": 0.954,
+       "expectancy_r": {
+        "n": 8,
+        "mean": -0.437,
+        "ci95": [
+         -1.357,
+         0.482
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "falling_wedge": {
+     "formations": 352,
+     "final_states": {
+      "FAILED": 149,
+      "CONFIRMED": 185,
+      "EXPIRED": 18
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 190,
+       "wins": 57,
+       "losses": 108,
+       "timeouts": 25,
+       "win_rate": {
+        "value": 0.3,
+        "ci95": [
+         0.239,
+         0.369
+        ]
+       },
+       "avg_favourable_r": 1.295,
+       "avg_adverse_r": 1.034,
+       "expectancy_r": {
+        "n": 190,
+        "mean": -0.024,
+        "ci95": [
+         -0.216,
+         0.168
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 116,
+       "wins": 33,
+       "losses": 70,
+       "timeouts": 13,
+       "win_rate": {
+        "value": 0.284,
+        "ci95": [
+         0.21,
+         0.372
+        ]
+       },
+       "avg_favourable_r": 1.312,
+       "avg_adverse_r": 1.132,
+       "expectancy_r": {
+        "n": 116,
+        "mean": -0.116,
+        "ci95": [
+         -0.362,
+         0.129
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 74,
+       "wins": 24,
+       "losses": 38,
+       "timeouts": 12,
+       "win_rate": {
+        "value": 0.324,
+        "ci95": [
+         0.229,
+         0.437
+        ]
+       },
+       "avg_favourable_r": 1.269,
+       "avg_adverse_r": 0.881,
+       "expectancy_r": {
+        "n": 74,
+        "mean": 0.12,
+        "ci95": [
+         -0.191,
+         0.432
+        ]
+       },
+       "reliable": true
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 61,
+       "wins": 15,
+       "losses": 40,
+       "timeouts": 6,
+       "win_rate": {
+        "value": 0.246,
+        "ci95": [
+         0.155,
+         0.367
+        ]
+       },
+       "avg_favourable_r": 2.344,
+       "avg_adverse_r": 1.201,
+       "expectancy_r": {
+        "n": 61,
+        "mean": 0.163,
+        "ci95": [
+         -0.595,
+         0.92
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 37,
+       "wins": 10,
+       "losses": 24,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.27,
+        "ci95": [
+         0.154,
+         0.43
+        ]
+       },
+       "avg_favourable_r": 2.983,
+       "avg_adverse_r": 1.255,
+       "expectancy_r": {
+        "n": 37,
+        "mean": 0.304,
+        "ci95": [
+         -0.9,
+         1.508
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 24,
+       "wins": 5,
+       "losses": 16,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.208,
+        "ci95": [
+         0.092,
+         0.405
+        ]
+       },
+       "avg_favourable_r": 1.359,
+       "avg_adverse_r": 1.117,
+       "expectancy_r": {
+        "n": 24,
+        "mean": -0.055,
+        "ci95": [
+         -0.7,
+         0.591
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "head_and_shoulders": {
+     "formations": 273,
+     "final_states": {
+      "FAILED": 174,
+      "CONFIRMED": 62,
+      "EXPIRED": 37
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 91,
+       "wins": 23,
+       "losses": 62,
+       "timeouts": 6,
+       "win_rate": {
+        "value": 0.253,
+        "ci95": [
+         0.175,
+         0.351
+        ]
+       },
+       "avg_favourable_r": 1.032,
+       "avg_adverse_r": 1.029,
+       "expectancy_r": {
+        "n": 91,
+        "mean": -0.294,
+        "ci95": [
+         -0.539,
+         -0.049
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 64,
+       "wins": 17,
+       "losses": 43,
+       "timeouts": 4,
+       "win_rate": {
+        "value": 0.266,
+        "ci95": [
+         0.173,
+         0.385
+        ]
+       },
+       "avg_favourable_r": 1.092,
+       "avg_adverse_r": 0.99,
+       "expectancy_r": {
+        "n": 64,
+        "mean": -0.226,
+        "ci95": [
+         -0.54,
+         0.088
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 27,
+       "wins": 6,
+       "losses": 19,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.222,
+        "ci95": [
+         0.106,
+         0.408
+        ]
+       },
+       "avg_favourable_r": 0.891,
+       "avg_adverse_r": 1.123,
+       "expectancy_r": {
+        "n": 27,
+        "mean": -0.455,
+        "ci95": [
+         -0.838,
+         -0.073
+        ]
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 52,
+       "wins": 9,
+       "losses": 41,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.173,
+        "ci95": [
+         0.094,
+         0.297
+        ]
+       },
+       "avg_favourable_r": 0.983,
+       "avg_adverse_r": 1.083,
+       "expectancy_r": {
+        "n": 52,
+        "mean": -0.469,
+        "ci95": [
+         -0.815,
+         -0.124
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 32,
+       "wins": 6,
+       "losses": 25,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.188,
+        "ci95": [
+         0.089,
+         0.353
+        ]
+       },
+       "avg_favourable_r": 0.829,
+       "avg_adverse_r": 1.059,
+       "expectancy_r": {
+        "n": 32,
+        "mean": -0.438,
+        "ci95": [
+         -0.905,
+         0.029
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 20,
+       "wins": 3,
+       "losses": 16,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.15,
+        "ci95": [
+         0.052,
+         0.36
+        ]
+       },
+       "avg_favourable_r": 1.23,
+       "avg_adverse_r": 1.12,
+       "expectancy_r": {
+        "n": 20,
+        "mean": -0.52,
+        "ci95": [
+         -1.071,
+         0.032
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "horizontal_channel": {
+     "formations": 13,
+     "final_states": {
+      "CONFIRMED": 6,
+      "FAILED": 6,
+      "EXPIRED": 1
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 1,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.793
+        ]
+       },
+       "avg_favourable_r": 0.595,
+       "avg_adverse_r": 0.824,
+       "expectancy_r": {
+        "n": 1,
+        "mean": 0.259,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 0,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 0,
+       "win_rate": {
+        "value": null,
+        "ci95": null
+       },
+       "avg_favourable_r": null,
+       "avg_adverse_r": null,
+       "expectancy_r": {
+        "n": 0,
+        "mean": null,
+        "ci95": null
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 1,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.793
+        ]
+       },
+       "avg_favourable_r": 0.595,
+       "avg_adverse_r": 0.824,
+       "expectancy_r": {
+        "n": 1,
+        "mean": 0.259,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 3,
+       "wins": 0,
+       "losses": 2,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.562
+        ]
+       },
+       "avg_favourable_r": 0.617,
+       "avg_adverse_r": 1.303,
+       "expectancy_r": {
+        "n": 3,
+        "mean": -0.689,
+        "ci95": [
+         -2.171,
+         0.793
+        ]
+       },
+       "reliable": false
+      },
+      "development": {
+       "n": 2,
+       "wins": 0,
+       "losses": 2,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.658
+        ]
+       },
+       "avg_favourable_r": 0.679,
+       "avg_adverse_r": 1.535,
+       "expectancy_r": {
+        "n": 2,
+        "mean": -1.034,
+        "ci95": [
+         -1.053,
+         -1.014
+        ]
+       },
+       "reliable": false
+      },
+      "evaluation": {
+       "n": 1,
+       "wins": 0,
+       "losses": 0,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.0,
+        "ci95": [
+         0.0,
+         0.793
+        ]
+       },
+       "avg_favourable_r": 0.491,
+       "avg_adverse_r": 0.838,
+       "expectancy_r": {
+        "n": 1,
+        "mean": 0.0,
+        "ci95": null
+       },
+       "reliable": false
+      }
+     }
+    },
+    "inverse_head_and_shoulders": {
+     "formations": 271,
+     "final_states": {
+      "EXPIRED": 35,
+      "FAILED": 161,
+      "CONFIRMED": 75
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 105,
+       "wins": 37,
+       "losses": 67,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.352,
+        "ci95": [
+         0.268,
+         0.447
+        ]
+       },
+       "avg_favourable_r": 1.042,
+       "avg_adverse_r": 0.983,
+       "expectancy_r": {
+        "n": 105,
+        "mean": -0.115,
+        "ci95": [
+         -0.375,
+         0.146
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 70,
+       "wins": 26,
+       "losses": 43,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.371,
+        "ci95": [
+         0.268,
+         0.489
+        ]
+       },
+       "avg_favourable_r": 1.049,
+       "avg_adverse_r": 1.004,
+       "expectancy_r": {
+        "n": 70,
+        "mean": -0.136,
+        "ci95": [
+         -0.428,
+         0.156
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 35,
+       "wins": 11,
+       "losses": 24,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.314,
+        "ci95": [
+         0.186,
+         0.48
+        ]
+       },
+       "avg_favourable_r": 1.026,
+       "avg_adverse_r": 0.941,
+       "expectancy_r": {
+        "n": 35,
+        "mean": -0.072,
+        "ci95": [
+         -0.614,
+         0.47
+        ]
+       },
+       "reliable": true
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 58,
+       "wins": 29,
+       "losses": 27,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.5,
+        "ci95": [
+         0.375,
+         0.625
+        ]
+       },
+       "avg_favourable_r": 1.47,
+       "avg_adverse_r": 1.098,
+       "expectancy_r": {
+        "n": 58,
+        "mean": 0.327,
+        "ci95": [
+         -0.035,
+         0.689
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 37,
+       "wins": 20,
+       "losses": 17,
+       "timeouts": 0,
+       "win_rate": {
+        "value": 0.541,
+        "ci95": [
+         0.384,
+         0.69
+        ]
+       },
+       "avg_favourable_r": 1.412,
+       "avg_adverse_r": 0.964,
+       "expectancy_r": {
+        "n": 37,
+        "mean": 0.344,
+        "ci95": [
+         -0.105,
+         0.793
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 21,
+       "wins": 9,
+       "losses": 10,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.429,
+        "ci95": [
+         0.245,
+         0.635
+        ]
+       },
+       "avg_favourable_r": 1.572,
+       "avg_adverse_r": 1.333,
+       "expectancy_r": {
+        "n": 21,
+        "mean": 0.298,
+        "ci95": [
+         -0.366,
+         0.961
+        ]
+       },
+       "reliable": false
+      }
+     }
+    },
+    "rising_wedge": {
+     "formations": 481,
+     "final_states": {
+      "CONFIRMED": 225,
+      "EXPIRED": 42,
+      "FAILED": 214
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 262,
+       "wins": 84,
+       "losses": 164,
+       "timeouts": 14,
+       "win_rate": {
+        "value": 0.321,
+        "ci95": [
+         0.267,
+         0.379
+        ]
+       },
+       "avg_favourable_r": 1.226,
+       "avg_adverse_r": 1.001,
+       "expectancy_r": {
+        "n": 262,
+        "mean": -0.135,
+        "ci95": [
+         -0.294,
+         0.025
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 170,
+       "wins": 53,
+       "losses": 106,
+       "timeouts": 11,
+       "win_rate": {
+        "value": 0.312,
+        "ci95": [
+         0.247,
+         0.385
+        ]
+       },
+       "avg_favourable_r": 1.287,
+       "avg_adverse_r": 1.003,
+       "expectancy_r": {
+        "n": 170,
+        "mean": -0.143,
+        "ci95": [
+         -0.341,
+         0.055
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 92,
+       "wins": 31,
+       "losses": 58,
+       "timeouts": 3,
+       "win_rate": {
+        "value": 0.337,
+        "ci95": [
+         0.249,
+         0.438
+        ]
+       },
+       "avg_favourable_r": 1.115,
+       "avg_adverse_r": 0.998,
+       "expectancy_r": {
+        "n": 92,
+        "mean": -0.119,
+        "ci95": [
+         -0.395,
+         0.156
+        ]
+       },
+       "reliable": true
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 83,
+       "wins": 19,
+       "losses": 62,
+       "timeouts": 2,
+       "win_rate": {
+        "value": 0.229,
+        "ci95": [
+         0.152,
+         0.33
+        ]
+       },
+       "avg_favourable_r": 1.499,
+       "avg_adverse_r": 1.377,
+       "expectancy_r": {
+        "n": 83,
+        "mean": -0.298,
+        "ci95": [
+         -0.701,
+         0.106
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 52,
+       "wins": 12,
+       "losses": 39,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.231,
+        "ci95": [
+         0.137,
+         0.361
+        ]
+       },
+       "avg_favourable_r": 1.5,
+       "avg_adverse_r": 1.419,
+       "expectancy_r": {
+        "n": 52,
+        "mean": -0.295,
+        "ci95": [
+         -0.875,
+         0.286
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 31,
+       "wins": 7,
+       "losses": 23,
+       "timeouts": 1,
+       "win_rate": {
+        "value": 0.226,
+        "ci95": [
+         0.114,
+         0.398
+        ]
+       },
+       "avg_favourable_r": 1.497,
+       "avg_adverse_r": 1.305,
+       "expectancy_r": {
+        "n": 31,
+        "mean": -0.303,
+        "ci95": [
+         -0.815,
+         0.209
+        ]
+       },
+       "reliable": true
+      }
+     }
+    },
+    "symmetrical_triangle": {
+     "formations": 560,
+     "final_states": {
+      "EXPIRED": 179,
+      "FAILED": 243,
+      "CONFIRMED": 138
+     },
+     "AGGRESSIVE": {
+      "all": {
+       "n": 355,
+       "wins": 98,
+       "losses": 196,
+       "timeouts": 61,
+       "win_rate": {
+        "value": 0.276,
+        "ci95": [
+         0.232,
+         0.325
+        ]
+       },
+       "avg_favourable_r": 1.68,
+       "avg_adverse_r": 0.952,
+       "expectancy_r": {
+        "n": 355,
+        "mean": 0.325,
+        "ci95": [
+         0.138,
+         0.513
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 217,
+       "wins": 62,
+       "losses": 121,
+       "timeouts": 34,
+       "win_rate": {
+        "value": 0.286,
+        "ci95": [
+         0.23,
+         0.349
+        ]
+       },
+       "avg_favourable_r": 1.633,
+       "avg_adverse_r": 0.972,
+       "expectancy_r": {
+        "n": 217,
+        "mean": 0.212,
+        "ci95": [
+         -0.012,
+         0.437
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 138,
+       "wins": 36,
+       "losses": 75,
+       "timeouts": 27,
+       "win_rate": {
+        "value": 0.261,
+        "ci95": [
+         0.195,
+         0.34
+        ]
+       },
+       "avg_favourable_r": 1.755,
+       "avg_adverse_r": 0.921,
+       "expectancy_r": {
+        "n": 138,
+        "mean": 0.503,
+        "ci95": [
+         0.174,
+         0.832
+        ]
+       },
+       "reliable": true
+      }
+     },
+     "CONSERVATIVE": {
+      "all": {
+       "n": 200,
+       "wins": 37,
+       "losses": 133,
+       "timeouts": 30,
+       "win_rate": {
+        "value": 0.185,
+        "ci95": [
+         0.137,
+         0.245
+        ]
+       },
+       "avg_favourable_r": 1.776,
+       "avg_adverse_r": 1.124,
+       "expectancy_r": {
+        "n": 200,
+        "mean": 0.182,
+        "ci95": [
+         -0.118,
+         0.481
+        ]
+       },
+       "reliable": true
+      },
+      "development": {
+       "n": 122,
+       "wins": 24,
+       "losses": 83,
+       "timeouts": 15,
+       "win_rate": {
+        "value": 0.197,
+        "ci95": [
+         0.136,
+         0.276
+        ]
+       },
+       "avg_favourable_r": 1.731,
+       "avg_adverse_r": 1.135,
+       "expectancy_r": {
+        "n": 122,
+        "mean": 0.08,
+        "ci95": [
+         -0.304,
+         0.463
+        ]
+       },
+       "reliable": true
+      },
+      "evaluation": {
+       "n": 78,
+       "wins": 13,
+       "losses": 50,
+       "timeouts": 15,
+       "win_rate": {
+        "value": 0.167,
+        "ci95": [
+         0.1,
+         0.265
+        ]
+       },
+       "avg_favourable_r": 1.846,
+       "avg_adverse_r": 1.108,
+       "expectancy_r": {
+        "n": 78,
+        "mean": 0.342,
+        "ci95": [
+         -0.147,
+         0.831
+        ]
+       },
+       "reliable": true
+      }
+     }
+    }
+   }
+  }
+ }
+}

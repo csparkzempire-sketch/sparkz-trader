@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { ErrorBox } from "./components/ui";
 import AssistantPage from "./pages/AssistantPage";
 import ChartPage from "./pages/ChartPage";
+import CandlesPage from "./pages/CandlesPage";
+import ChartPatternsPage from "./pages/ChartPatternsPage";
+import QuantPage from "./pages/QuantPage";
+import SumiPage from "./pages/SumiPage";
 import NewsPage from "./pages/NewsPage";
 import TradesPage from "./pages/TradesPage";
 import ApprovalsPage from "./pages/ApprovalsPage";
@@ -14,7 +18,7 @@ import SystemPage from "./pages/SystemPage";
 import { useLive } from "./hooks/useLive";
 import { get, post } from "./services/api";
 
-const NAV: [string, string][] = [["live", "Live"], ["chart", "Chart"], ["news", "Economic news"], ["approvals", "Multi-market robot"], ["scalper", "Scalper (demo)"], ["trades", "Trade history"], ["assistant", "Assistant"], ["events", "Event log"],
+const NAV: [string, string][] = [["live", "Live"], ["sumi", "Unified intelligence"], ["chart", "Chart"], ["candles", "Candlestick intelligence"], ["patterns", "Chart patterns"], ["quant", "SPARKZ Quant"], ["news", "Economic news"], ["approvals", "Multi-market robot"], ["scalper", "Scalper (demo)"], ["trades", "Trade history"], ["assistant", "Assistant"], ["events", "Event log"],
   ["assistant-backtest", "Assistant backtest"], ["run", "Backtest"], ["stress", "Stress tests"],
   ["walk-forward", "Walk-forward"], ["lab", "Parameter lab"], ["system", "System"]];
 
@@ -88,6 +92,10 @@ export default function App() {
         {err && <div className="px-4 md:px-6 pt-3"><ErrorBox error={err} /></div>}
         {page === "live" && <LivePage d={data} />}
         {page === "chart" && <ChartPage />}
+        {page === "candles" && <CandlesPage />}
+        {page === "patterns" && <ChartPatternsPage />}
+        {page === "quant" && <QuantPage />}
+        {page === "sumi" && <SumiPage />}
         {page === "news" && <NewsPage />}
         {page === "trades" && <TradesPage />}
         {page === "approvals" && <ApprovalsPage />}

@@ -30,6 +30,7 @@ class AppState:
         self.weekly = None             # app.weekly_report.WeeklyReport
         self.news = None               # app.news.risk.NewsRiskMonitor (NORMAL / CAUTION / RESTRICTED for new trades)
         self.news_centre = None        # app.news.centre.NewsCentre (calendar, actuals, headlines, AI, alerts)
+        self.news_intel = None         # app.news.intel.engine.Engine (release interpretation + market reaction)
         self.control = None            # app.control.TradingPause (one pause switch for both robots)
         self.scalper = None            # app.scalper.robot.ScalpManager (demo only)
         self.settings_store = None     # app.settings_store.SettingsStore (changes from the phone)
@@ -114,6 +115,13 @@ class AppState:
         self.control = TradingPause(lambda: self.runner.robot if self.runner else None, lambda: self.approvals,
                                     lock_fn=lambda: self.runner.lock, scalper_fn=lambda: self.scalper)
         self.control.apply_saved()
+        if self.news_intel is None:                       # one engine per server run (its own 5 s loop)
+            from app.news.intel.engine import Engine
+            self.news_intel = Engine(self.news_centre, guard_fn=self._intel_guard, stopped_fn=self._intel_stopped)
+            from app.news.perf.records import RecordStore
+            self.news_intel.records = RecordStore()
+        else:
+            self.news_intel.centre = self.news_centre
         from app.settings_store import SettingsStore
         self.settings_store = SettingsStore(self)
         self.settings_store.apply_saved()
@@ -127,6 +135,19 @@ class AppState:
             self.approval_bot.live_off = lambda: self.live_switch.turn_off("Telegram /live_off")
             self.guard.notify = self.approval_bot.message
             self.news_centre.notify = self.approval_bot.message
+
+    def _intel_guard(self) -> str | None:
+        g = self.guard
+        return g.account.problem() if g is not None and getattr(g, "account", None) is not None else None
+
+    def _intel_stopped(self) -> str | None:
+        c = self.control
+        if c is not None and c.paused:
+            return f"{(c.state.get('kind') or 'pause').upper()} by {c.state.get('by') or 'the owner'}"
+        r = self.runner
+        if r is not None and getattr(r.robot, "emergency", None):
+            return f"emergency stop: {r.robot.emergency}"
+        return None
 
     def robot_selector_gate(self, intent) -> str | None:
         """The gold robot's opening order, through the hybrid selector (its own timeframe's closed candles)."""
@@ -265,6 +286,9 @@ class AppState:
         if self.news_centre is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1" \
                 and os.getenv("NEWS_CENTRE", "on").strip().lower() not in ("off", "0", "false"):
             self.news_centre.start()
+        if self.news_intel is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1" \
+                and os.getenv("NEWS_INTEL", "on").strip().lower() not in ("off", "0", "false"):
+            self.news_intel.start()
         if self.guard is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             from app.execution.mt5_executor import ORDERS
             from app.positions import collect_results
@@ -273,6 +297,8 @@ class AppState:
     async def stop_loop(self) -> None:
         if self.news_centre is not None:
             self.news_centre.stop()
+        if self.news_intel is not None:
+            self.news_intel.stop()
         if self.guard is not None:
             self.guard.stop()
         if self.approvals is not None:

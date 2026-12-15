@@ -1,0 +1,1712 @@
+{
+ "generated": "2026-12-15T07:43:59.798967+00:00",
+ "doc": "SUMI - research (python -m app.sumi.research). Reads local candles and stored results only; writes\nreports/sumi/comparison.json. Never changes a live setting.\n\nPart 1 - comparison on XAUUSD, Sep 2016 - Oct 2026, the same costs (spread + 2 x slippage):\n  A  existing validated strategy: the daily assistant robot's stored trades (reports/studies/portfolio_trades_XAUUSD\n     .json, net of its costs), restricted to the same period\n  B  quantitative engine alone (out-of-sample model, and the deterministic trend rule)      - 1h simulator\n  C  candlestick + chart-pattern engines                                                     - 1h simulator\n  D  economic-news engine: the recorded news-performance events (too few to trade-test: reported as such)\n  E  the unified system: final BUY / SELL only from the eligible strategy (so its trades are A's trades, minus safety /\n     risk refusals), plus two ablations that the unified layer could have used but does NOT adopt unless they help:\n       E_consensus_filter   A's trades kept only when no more evidence groups oppose than support at entry\n       E_shadow_composite   1h trades when at least two of groups A / B / C agree and none opposes (a combination\n                            of weak engines - tested to make sure it is not promoted on hope)\nPart 2 - shadow replay: the full orchestrator run on historical snapshots (Jan - Sep 2025, twice a day), decisions\nrecorded and the shadow signals' outcomes measured from the following candles.",
+ "comparison": {
+  "period": [
+   "2016-09-08 00:00:00+00:00",
+   "2026-10-30 20:00:00+00:00"
+  ],
+  "years": 10.14,
+  "cost_per_trade_price": 0.4,
+  "execution": "next-candle open fill; stop first when a candle touches both; one position at a time; time exit",
+  "A_validated_daily_strategy": {
+   "trades": 276,
+   "per_year": 27.2,
+   "win_rate": 0.446,
+   "expectancy_r": {
+    "n": 276,
+    "mean": 0.14,
+    "ci95": [
+     -0.004,
+     0.284
+    ]
+   },
+   "profit_factor": 1.302,
+   "total_r": 38.6,
+   "max_drawdown_r": 10.6,
+   "sharpe_annualised_from_trades": 0.6,
+   "false_signal_share": 0.42,
+   "source": "stored trades of the daily robot (its own cost model)",
+   "by_regime": {
+    "RANGING": {
+     "n": 58,
+     "mean": 0.067,
+     "ci95": [
+      -0.271,
+      0.406
+     ]
+    },
+    "TRENDING": {
+     "n": 46,
+     "mean": 0.082,
+     "ci95": [
+      -0.291,
+      0.455
+     ]
+    },
+    "UNCERTAIN": {
+     "n": 86,
+     "mean": 0.254,
+     "ci95": [
+      -0.02,
+      0.528
+     ]
+    },
+    "VOLATILE": {
+     "n": 86,
+     "mean": 0.105,
+     "ci95": [
+      -0.129,
+      0.338
+     ]
+    }
+   }
+  },
+  "B_quant_model": {
+   "trades": 2708,
+   "per_year": 267.0,
+   "win_rate": 0.444,
+   "expectancy_r": {
+    "n": 2708,
+    "mean": -0.029,
+    "ci95": [
+     -0.07,
+     0.012
+    ]
+   },
+   "profit_factor": 0.945,
+   "total_r": -78.3,
+   "max_drawdown_r": 181.5,
+   "sharpe_annualised_from_trades": -0.43,
+   "false_signal_share": 0.463,
+   "directional_accuracy": 0.45,
+   "cost_r_total": 170.5,
+   "by_regime": {
+    "RANGING": {
+     "n": 846,
+     "mean": -0.025,
+     "ci95": [
+      -0.1,
+      0.051
+     ]
+    },
+    "TRENDING": {
+     "n": 256,
+     "mean": -0.141,
+     "ci95": [
+      -0.279,
+      -0.003
+     ]
+    },
+    "UNCERTAIN": {
+     "n": 932,
+     "mean": -0.027,
+     "ci95": [
+      -0.099,
+      0.044
+     ]
+    },
+    "VOLATILE": {
+     "n": 674,
+     "mean": 0.006,
+     "ci95": [
+      -0.072,
+      0.084
+     ]
+    }
+   }
+  },
+  "B_quant_rule": {
+   "trades": 397,
+   "per_year": 39.1,
+   "win_rate": 0.441,
+   "expectancy_r": {
+    "n": 397,
+    "mean": 0.005,
+    "ci95": [
+     -0.099,
+     0.109
+    ]
+   },
+   "profit_factor": 1.01,
+   "total_r": 2.0,
+   "max_drawdown_r": 23.2,
+   "sharpe_annualised_from_trades": 0.03,
+   "false_signal_share": 0.408,
+   "directional_accuracy": 0.451,
+   "cost_r_total": 17.6,
+   "by_regime": {
+    "TRENDING": {
+     "n": 336,
+     "mean": 0.005,
+     "ci95": [
+      -0.108,
+      0.119
+     ]
+    },
+    "VOLATILE": {
+     "n": 61,
+     "mean": 0.004,
+     "ci95": [
+      -0.261,
+      0.269
+     ]
+    }
+   }
+  },
+  "C_candles_and_chart_patterns": {
+   "trades": 2074,
+   "per_year": 204.5,
+   "win_rate": 0.397,
+   "expectancy_r": {
+    "n": 2074,
+    "mean": -0.059,
+    "ci95": [
+     -0.115,
+     -0.002
+    ]
+   },
+   "profit_factor": 0.909,
+   "total_r": -121.5,
+   "max_drawdown_r": 177.8,
+   "sharpe_annualised_from_trades": -0.63,
+   "false_signal_share": 0.586,
+   "directional_accuracy": 0.398,
+   "cost_r_total": 180.4,
+   "by_regime": {
+    "RANGING": {
+     "n": 564,
+     "mean": -0.145,
+     "ci95": [
+      -0.252,
+      -0.039
+     ]
+    },
+    "TRENDING": {
+     "n": 244,
+     "mean": -0.04,
+     "ci95": [
+      -0.207,
+      0.128
+     ]
+    },
+    "UNCERTAIN": {
+     "n": 785,
+     "mean": -0.024,
+     "ci95": [
+      -0.12,
+      0.071
+     ]
+    },
+    "VOLATILE": {
+     "n": 481,
+     "mean": -0.022,
+     "ci95": [
+      -0.137,
+      0.093
+     ]
+    }
+   }
+  },
+  "D_economic_news": {
+   "events_recorded": 2,
+   "trades": 0,
+   "verdict": "2 recorded event(s): far below the 30 needed for a performance test - not comparable yet"
+  },
+  "E_unified_final_decisions": {
+   "trades": 276,
+   "per_year": 27.2,
+   "win_rate": 0.446,
+   "expectancy_r": {
+    "n": 276,
+    "mean": 0.14,
+    "ci95": [
+     -0.004,
+     0.284
+    ]
+   },
+   "profit_factor": 1.302,
+   "total_r": 38.6,
+   "max_drawdown_r": 10.6,
+   "sharpe_annualised_from_trades": 0.6,
+   "false_signal_share": 0.42,
+   "source": "stored trades of the daily robot (its own cost model)",
+   "by_regime": {
+    "RANGING": {
+     "n": 58,
+     "mean": 0.067,
+     "ci95": [
+      -0.271,
+      0.406
+     ]
+    },
+    "TRENDING": {
+     "n": 46,
+     "mean": 0.082,
+     "ci95": [
+      -0.291,
+      0.455
+     ]
+    },
+    "UNCERTAIN": {
+     "n": 86,
+     "mean": 0.254,
+     "ci95": [
+      -0.02,
+      0.528
+     ]
+    },
+    "VOLATILE": {
+     "n": 86,
+     "mean": 0.105,
+     "ci95": [
+      -0.129,
+      0.338
+     ]
+    }
+   },
+   "note": "the unified layer passes the eligible strategy's signals through (evidence is shown, not a veto), so its trades are A's trades; safety and risk refusals are live-only checks with no historical record"
+  },
+  "E_ablation_consensus_filter": {
+   "trades": 253,
+   "per_year": 24.9,
+   "win_rate": 0.423,
+   "expectancy_r": {
+    "n": 253,
+    "mean": 0.09,
+    "ci95": [
+     -0.06,
+     0.24
+    ]
+   },
+   "profit_factor": 1.186,
+   "total_r": 22.8,
+   "max_drawdown_r": 11.9,
+   "sharpe_annualised_from_trades": 0.37,
+   "removed_trades": 23,
+   "removed_trades_expectancy": {
+    "n": 23,
+    "mean": 0.686,
+    "ci95": [
+     0.171,
+     1.202
+    ]
+   },
+   "adopted": false,
+   "verdict": "filtered expectancy 0.09 vs 0.14 unfiltered on the same period - not adopted: a filter fitted and judged on the same history is not out-of-sample evidence; it needs forward (shadow) confirmation first"
+  },
+  "E_ablation_shadow_composite_2_of_3_groups": {
+   "trades": 2172,
+   "per_year": 214.2,
+   "win_rate": 0.443,
+   "expectancy_r": {
+    "n": 2172,
+    "mean": -0.027,
+    "ci95": [
+     -0.071,
+     0.017
+    ]
+   },
+   "profit_factor": 0.945,
+   "total_r": -58.4,
+   "max_drawdown_r": 97.8,
+   "sharpe_annualised_from_trades": -0.38,
+   "false_signal_share": 0.42,
+   "directional_accuracy": 0.453,
+   "cost_r_total": 100.6,
+   "by_regime": {
+    "RANGING": {
+     "n": 268,
+     "mean": 0.004,
+     "ci95": [
+      -0.122,
+      0.13
+     ]
+    },
+    "TRENDING": {
+     "n": 235,
+     "mean": 0.021,
+     "ci95": [
+      -0.112,
+      0.155
+     ]
+    },
+    "UNCERTAIN": {
+     "n": 1205,
+     "mean": -0.045,
+     "ci95": [
+      -0.106,
+      0.015
+     ]
+    },
+    "VOLATILE": {
+     "n": 464,
+     "mean": -0.022,
+     "ci95": [
+      -0.112,
+      0.069
+     ]
+    }
+   }
+  },
+  "seconds": 127
+ },
+ "shadow_replay": {
+  "runs": 309,
+  "seconds": 264,
+  "decisions": {
+   "BUY": 95,
+   "WAIT": 105,
+   "NO_TRADE": 87,
+   "SELL": 22
+  },
+  "reasons": {
+   "VALIDATED_STRATEGY_SIGNAL": 117,
+   "NO_SETUP": 48,
+   "DATA_QUALITY": 87,
+   "DEVELOPING_SETUP": 54,
+   "SHADOW_SIGNAL_ONLY": 3
+  },
+  "shadow_outcomes_8h": {
+   "chart_pattern": {
+    "TARGET": 1,
+    "STOP": 2,
+    "OPEN": 0
+   },
+   "quant": {
+    "TARGET": 0,
+    "STOP": 0,
+    "OPEN": 2
+   }
+  },
+  "news_note": "the economic calendar was not replayed (no historical calendar store): news windows not applied",
+  "records": [
+   {
+    "time": "2025-08-08 20:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "NO_SETUP",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "NEUTRAL",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-11 08:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BEARISH",
+    "groups": {
+     "A": "BEARISH",
+     "B": "BEARISH",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3360.115,
+     "ask": 3360.3549999999996,
+     "entry_zone": [
+      3391.58,
+      3391.58
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3419.881637,
+     "take_profit_1": 3334.976725,
+     "take_profit_2": 3306.675089,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-12T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "4 strategies agree: market_structure, sr_flip, support_resistance, trendline_break",
+      "candlestick: bearish",
+      "momentum: bearish",
+      "chart_pattern: bearish",
+      "market_structure: bearish"
+     ],
+     "conflicting": [],
+     "invalidation": [
+      "stop 3419.881637"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-11 20:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "NO_SETUP",
+    "lean": "BEARISH",
+    "groups": {
+     "A": "BEARISH",
+     "B": "MIXED",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BEARISH"
+   },
+   {
+    "time": "2025-08-12 08:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "BULLISH",
+     "B": "BEARISH",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BULLISH"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3355.5600000000004,
+     "ask": 3355.8,
+     "entry_zone": [
+      3349.1415,
+      3349.1415
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3420.318967,
+     "take_profit_1": 3206.786566,
+     "take_profit_2": 3135.6090990000002,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-13T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "3 strategies agree: liquidity_sweep, sr_flip, support_resistance",
+      "quant: bearish",
+      "market_structure: bearish"
+     ],
+     "conflicting": [
+      "candlestick: bullish",
+      "historical: bullish"
+     ],
+     "invalidation": [
+      "stop 3420.318967"
+     ]
+    },
+    "condition": "WEAK_BEARISH"
+   },
+   {
+    "time": "2025-08-12 20:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BEARISH"
+   },
+   {
+    "time": "2025-08-13 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "NO_SETUP",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "BEARISH",
+     "B": "BULLISH",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-13 20:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BULLISH"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3357.815,
+     "ask": 3358.055,
+     "entry_zone": [
+      3350.6435,
+      3350.6435
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3420.318967,
+     "take_profit_1": 3206.786566,
+     "take_profit_2": 3141.617099,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.06,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-14T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "5 strategies agree: liquidity_sweep, market_structure, sr_flip, support_resistance, trendline_break",
+      "market_structure: bearish"
+     ],
+     "conflicting": [
+      "candlestick: bullish",
+      "chart_pattern: bullish",
+      "historical: bullish"
+     ],
+     "invalidation": [
+      "stop 3420.318967"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-14 08:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BEARISH",
+    "groups": {
+     "A": "BEARISH",
+     "B": "BEARISH",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3346.0335,
+     "ask": 3346.2735,
+     "entry_zone": [
+      3362.8335,
+      3362.8335
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3420.318967,
+     "take_profit_1": 3206.786566,
+     "take_profit_2": 3190.3770990000003,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.71,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-15T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "5 strategies agree: liquidity_sweep, market_structure, sr_flip, support_resistance, trendline_break",
+      "candlestick: bearish",
+      "market_structure: bearish"
+     ],
+     "conflicting": [],
+     "invalidation": [
+      "stop 3420.318967"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-14 20:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BEARISH",
+    "groups": {
+     "A": "NEUTRAL",
+     "B": "MIXED",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3337.9300000000003,
+     "ask": 3338.17,
+     "entry_zone": [
+      3362.8335,
+      3362.8335
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3420.318967,
+     "take_profit_1": 3206.786566,
+     "take_profit_2": 3190.3770990000003,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.71,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-15T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "3 strategies agree: sr_flip, support_resistance, trend_following",
+      "quant: bearish"
+     ],
+     "conflicting": [
+      "chart_pattern: bullish"
+     ],
+     "invalidation": [
+      "stop 3420.318967"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-15 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "NO_SETUP",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BEARISH"
+   },
+   {
+    "time": "2025-08-15 20:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "NO_SETUP",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BEARISH"
+   },
+   {
+    "time": "2025-08-18 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "NO_SETUP",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "BEARISH",
+     "B": "BULLISH",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-18 20:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-19 08:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "NEUTRAL",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3340.6915,
+     "ask": 3340.9314999999997,
+     "entry_zone": [
+      3331.03,
+      3331.03
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3385.867042,
+     "take_profit_1": 3221.355915,
+     "take_profit_2": 3166.5188740000012,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-20T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "3 strategies agree: liquidity_sweep, sr_flip, support_resistance"
+     ],
+     "conflicting": [
+      "chart_pattern: bullish"
+     ],
+     "invalidation": [
+      "stop 3385.867042"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-19 20:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "MIXED",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3315.8485,
+     "ask": 3316.0885,
+     "entry_zone": [
+      3331.03,
+      3331.03
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3385.867042,
+     "take_profit_1": 3221.355915,
+     "take_profit_2": 3166.5188740000012,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-20T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "5 strategies agree: market_structure, sr_flip, support_resistance, trend_following, trendline_break",
+      "momentum: bearish",
+      "market_structure: bearish"
+     ],
+     "conflicting": [
+      "candlestick: bullish",
+      "chart_pattern: bullish"
+     ],
+     "invalidation": [
+      "stop 3385.867042"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-20 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "BEARISH",
+    "groups": {
+     "A": "BEARISH",
+     "B": "MIXED",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BEARISH"
+   },
+   {
+    "time": "2025-08-20 20:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "NEUTRAL",
+     "B": "BULLISH",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BEARISH"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3348.7015,
+     "ask": 3348.9415,
+     "entry_zone": [
+      3314.3685,
+      3314.3685
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3272.429529,
+     "take_profit_1": 3398.246442,
+     "take_profit_2": 3440.185413,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-21T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / supply_demand",
+     "supporting": [
+      "4 strategies agree: market_structure, supply_demand, support_resistance, trendline_break",
+      "chart_pattern: bullish",
+      "market_structure: bullish"
+     ],
+     "conflicting": [
+      "historical: bearish"
+     ],
+     "invalidation": [
+      "stop 3272.429529"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-21 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-21 20:00:00+00:00",
+    "decision": "SELL",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BEARISH",
+    "groups": {
+     "A": "BEARISH",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BEARISH"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "SELL",
+     "bid": 3338.7349999999997,
+     "ask": 3338.9749999999995,
+     "entry_zone": [
+      3347.055,
+      3347.055
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3385.867042,
+     "take_profit_1": 3221.355915,
+     "take_profit_2": 3230.618874,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 3.24,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-22T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "2 strategies agree: sr_flip, support_resistance",
+      "candlestick: bearish",
+      "market_structure: bearish",
+      "historical: bearish"
+     ],
+     "conflicting": [
+      "chart_pattern: bullish"
+     ],
+     "invalidation": [
+      "stop 3385.867042"
+     ]
+    },
+    "condition": "MEAN_REVERTING"
+   },
+   {
+    "time": "2025-08-22 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "BEARISH",
+     "B": "MIXED",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BULLISH"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-22 20:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "BULLISH",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3373.1715000000004,
+     "ask": 3373.4115,
+     "entry_zone": [
+      3338.4935,
+      3338.4935
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3272.429529,
+     "take_profit_1": 3398.246442,
+     "take_profit_2": 3536.685413,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 0.9,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-23T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / supply_demand",
+     "supporting": [
+      "5 strategies agree: liquidity_sweep, market_structure, supply_demand, support_resistance, trendline_break",
+      "candlestick: bullish",
+      "chart_pattern: bullish",
+      "market_structure: bullish"
+     ],
+     "conflicting": [
+      "quant: bearish"
+     ],
+     "invalidation": [
+      "stop 3272.429529"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-25 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "BULLISH",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BULLISH"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-25 20:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BEARISH",
+     "B": "MIXED",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BULLISH"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3365.36,
+     "ask": 3365.6,
+     "entry_zone": [
+      3369.125,
+      3369.125
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3345.12971,
+     "take_profit_1": 3417.11558,
+     "take_profit_2": 3441.1108699999995,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-26T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "4 strategies agree: market_structure, sr_flip, support_resistance, trendline_break",
+      "quant: bullish",
+      "historical: bullish"
+     ],
+     "conflicting": [
+      "momentum: bearish"
+     ],
+     "invalidation": [
+      "stop 3345.12971"
+     ]
+    },
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-08-26 08:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "BEARISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3376.745,
+     "ask": 3376.9849999999997,
+     "entry_zone": [
+      3354.9115,
+      3354.9115
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3304.365206,
+     "take_profit_1": 3507.599588,
+     "take_profit_2": 3506.550382000001,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 3.02,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-27T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / market_structure",
+     "supporting": [
+      "5 strategies agree: liquidity_sweep, market_structure, sr_flip, support_resistance, trendline_break",
+      "candlestick: bullish"
+     ],
+     "conflicting": [
+      "quant: bearish",
+      "chart_pattern: bearish"
+     ],
+     "invalidation": [
+      "stop 3304.365206"
+     ]
+    },
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-08-26 20:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "BULLISH",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-27 08:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BULLISH"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3381.4785,
+     "ask": 3381.7185,
+     "entry_zone": [
+      3390.9415,
+      3390.9415
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3345.104253,
+     "take_profit_1": 3482.615995,
+     "take_profit_2": 3528.4532409999997,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-28T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "4 strategies agree: market_structure, sr_flip, support_resistance, trend_following",
+      "quant: bullish",
+      "candlestick: bullish",
+      "historical: bullish"
+     ],
+     "conflicting": [],
+     "invalidation": [
+      "stop 3345.104253"
+     ]
+    },
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-08-27 20:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "NEUTRAL",
+     "B": "MIXED",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3396.08,
+     "ask": 3396.3199999999997,
+     "entry_zone": [
+      3390.9415,
+      3390.9415
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3345.104253,
+     "take_profit_1": 3482.615995,
+     "take_profit_2": 3528.4532409999997,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 2.0,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-28T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "4 strategies agree: market_structure, sr_flip, support_resistance, trend_following",
+      "quant: bullish",
+      "market_structure: bullish"
+     ],
+     "conflicting": [
+      "chart_pattern: bearish"
+     ],
+     "invalidation": [
+      "stop 3345.104253"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-28 08:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BEARISH",
+     "B": "BULLISH",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BULLISH"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3395.78,
+     "ask": 3396.02,
+     "entry_zone": [
+      3395.74,
+      3395.74
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3345.104253,
+     "take_profit_1": 3482.615995,
+     "take_profit_2": 3547.647240999999,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 1.72,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-29T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "3 strategies agree: market_structure, support_resistance, trend_following",
+      "quant: bullish",
+      "market_structure: bullish",
+      "historical: bullish"
+     ],
+     "conflicting": [
+      "candlestick: bearish"
+     ],
+     "invalidation": [
+      "stop 3345.104253"
+     ]
+    },
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-08-28 20:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3422.0299999999997,
+     "ask": 3422.2699999999995,
+     "entry_zone": [
+      3395.74,
+      3395.74
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3345.104253,
+     "take_profit_1": 3482.615995,
+     "take_profit_2": 3547.647240999999,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 1.72,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-29T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "3 strategies agree: market_structure, support_resistance, trend_following",
+      "quant: bullish",
+      "candlestick: bullish",
+      "market_structure: bullish"
+     ],
+     "conflicting": [
+      "chart_pattern: bearish"
+     ],
+     "invalidation": [
+      "stop 3345.104253"
+     ]
+    },
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-08-29 08:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3412.2585,
+     "ask": 3412.4984999999997,
+     "entry_zone": [
+      3414.8265,
+      3414.8265
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3345.104253,
+     "take_profit_1": 3482.615995,
+     "take_profit_2": 3623.9932410000006,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 0.97,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-30T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "3 strategies agree: market_structure, support_resistance, trend_following",
+      "quant: bullish",
+      "candlestick: bullish",
+      "chart_pattern: bullish"
+     ],
+     "conflicting": [],
+     "invalidation": [
+      "stop 3345.104253"
+     ]
+    },
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-08-29 20:00:00+00:00",
+    "decision": "BUY",
+    "reason": "VALIDATED_STRATEGY_SIGNAL",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "NEUTRAL",
+     "B": "BULLISH",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": {
+     "instrument": "XAUUSD",
+     "direction": "BUY",
+     "bid": 3452.6665000000003,
+     "ask": 3452.9065,
+     "entry_zone": [
+      3414.8265,
+      3414.8265
+     ],
+     "entry_trigger": "the next daily session after the daily close that formed the setup, at or better than the planned entry (the daily robot's tested rule)",
+     "stop_loss": 3345.104253,
+     "take_profit_1": 3482.615995,
+     "take_profit_2": 3623.9932410000006,
+     "take_profit_2_basis": "3R extension (TP1 is the strategy's own tested target)",
+     "risk_reward": 0.97,
+     "position_size": null,
+     "sizing": {
+      "status": "NOT_AVAILABLE",
+      "ok": null,
+      "detail": "no MT5 specification reported for this exact symbol"
+     },
+     "holding_horizon": "days (daily strategy)",
+     "validity": "until the next daily close",
+     "expiry": "2025-08-30T00:00:00+00:00",
+     "strategy": "TREND_FOLLOWING / support_resistance",
+     "supporting": [
+      "3 strategies agree: market_structure, support_resistance, trend_following",
+      "quant: bullish",
+      "market_structure: bullish"
+     ],
+     "conflicting": [],
+     "invalidation": [
+      "stop 3345.104253"
+     ]
+    },
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-09-01 08:00:00+00:00",
+    "decision": "WAIT",
+    "reason": "DEVELOPING_SETUP",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "BULLISH",
+     "B": "MIXED",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-09-01 20:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-09-02 08:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "STRONG_BULLISH"
+   },
+   {
+    "time": "2025-09-02 20:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-09-03 08:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "BULLISH",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "WEAK_BULLISH"
+   },
+   {
+    "time": "2025-09-03 20:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "BULLISH",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "BEARISH"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "STRONG_BULLISH"
+   },
+   {
+    "time": "2025-09-04 08:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "TRANSITIONING"
+   },
+   {
+    "time": "2025-09-04 20:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   },
+   {
+    "time": "2025-09-05 08:00:00+00:00",
+    "decision": "NO_TRADE",
+    "reason": "DATA_QUALITY",
+    "lean": "NEUTRAL",
+    "groups": {
+     "A": "UNAVAILABLE",
+     "B": "UNAVAILABLE",
+     "C": "NEUTRAL",
+     "D": "NEUTRAL",
+     "E": "UNAVAILABLE",
+     "F": "NEUTRAL"
+    },
+    "shadow": [],
+    "plan": null,
+    "condition": "RANGING"
+   }
+  ]
+ }
+}

@@ -313,3 +313,19 @@ def test_the_collector_reaches_the_real_application_over_its_own_http_client(mon
     assert code == 0 and "Server stored: XAUUSDm, ETHUSDm" in lines[-1] and set(store.all()) == {"XAUUSDM", "ETHUSDM"}
     code, lines, _ = run(["--symbols", "XAUUSDm"], post=post, env={"SPARKZ_BRIDGE_TOKEN": "wrong"})
     assert code == 4 and "HTTP 401" in lines[-1]
+
+
+@pytest.mark.parametrize("argv", [
+    ["--symbols", "XAUUSDm,BTCUSDm,ETHUSDm"],              # one word (what Python gets from %* on Windows)
+    ["--symbols", "XAUUSDm", "BTCUSDm", "ETHUSDm"],        # separate words (cmd's own comma splitting)
+    ["--symbols", "XAUUSDm,", "BTCUSDm", "ETHUSDm"],       # mixed
+    ["--symbols", "XAUUSDm;BTCUSDm,ETHUSDm"],
+])
+def test_every_symbol_is_collected_however_windows_splits_the_list(argv):
+    code, lines, sent = run(argv)
+    assert code == 0 and [s["symbol"] for s in sent[0][2]["specs"]] == ["XAUUSDm", "BTCUSDm", "ETHUSDm"]
+
+
+def test_the_batch_file_passes_all_symbols():
+    bat = (BRIDGE.parent / "COLLECT_MT5_SPECS.bat").read_text()
+    assert "--symbols %*" in bat and "--symbols %1" not in bat

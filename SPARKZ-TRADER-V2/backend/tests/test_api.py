@@ -209,6 +209,7 @@ def test_hybrid_selector_endpoints(client):
     st = client.get("/api/hybrid/status?symbol=XAUUSD&tf=1d").json()
     s = {x["strategy"]: x["status"] for x in st["strategies"]}
     assert s == {"TREND_FOLLOWING": "PROVISIONALLY_VALIDATED", "SCALPING": "DEMO_ONLY", "RANGE_STRATEGY": "SHADOW",
+                 "CANDLESTICK": "SHADOW", "CHART_PATTERN": "SHADOW", "QUANT": "SHADOW",
                  "POSITION_INCREASING": "RESEARCH_ONLY"}
     assert not any(x["live_eligible"] for x in st["strategies"])
     assert st["regime_filter_test"]["verdict"]["with_regime"] == "NOT ADOPTED"
@@ -217,3 +218,61 @@ def test_hybrid_selector_endpoints(client):
     assert d["selected"] == "NO_TRADE" and d["regime"] in ("STRONG_BULLISH", "WEAK_BULLISH", "STRONG_BEARISH",
                                                            "WEAK_BEARISH", "RANGING", "HIGH_VOLATILITY", "UNCERTAIN")
     assert client.get("/api/hybrid/decisions?limit=5").json()["decisions"][0]["source"].startswith("dashboard")
+
+
+def test_candlestick_intelligence_endpoints(client, tmp_path, monkeypatch):
+    from app.api import candles
+    from app.market.candlestick_intelligence.signals import Register
+    monkeypatch.setattr(candles, "REGISTER", Register(tmp_path / "signals.json"))
+    r = client.get("/api/candles/intelligence?symbol=XAUUSD")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "SHADOW_MODE" and d["decision"] in ("BUY", "SELL", "WAIT", "NO_TRADE")
+    assert d["explanation"] and d["signal"]["mode"] == "SHADOW_MODE"
+    assert d["governance"]["risk_manager"].startswith("unchanged")
+    cat = client.get("/api/candles/patterns").json()
+    assert len(cat["patterns"]) >= 44 and len(cat["price_action"]) >= 20
+    assert client.get("/api/candles/signals").status_code == 200
+
+
+def test_chart_pattern_intelligence_endpoints(client, tmp_path, monkeypatch):
+    from app.api import chart_patterns
+    from app.market.candlestick_intelligence.signals import Register
+    monkeypatch.setattr(chart_patterns, "REGISTER", Register(tmp_path / "cp_signals.json"))
+    r = client.get("/api/chart-patterns/intelligence?symbol=XAUUSD")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "SHADOW_MODE" and d["decision"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and d["explanation"]
+    assert d["signal"]["mode"] == "SHADOW_MODE" and "data_freshness" in d["signal"]
+    cat = client.get("/api/chart-patterns/catalogue").json()
+    assert len(cat["patterns"]) == 18 and "BREAKOUT_PENDING" in cat["states"]
+
+
+def test_quant_endpoints(client, tmp_path, monkeypatch):
+    from app.quant import store
+    monkeypatch.setattr(store, "PATH", tmp_path / "obs.jsonl")
+    r = client.get("/api/quant/intelligence?symbol=XAUUSD")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "SHADOW_MODE" and d["decision"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and d["explanation"]
+    assert d["chart_required"] is False and d["governance"]["live"] == "locked"
+    c = client.get("/api/quant/consolidated?symbol=XAUUSD").json()
+    assert c["final"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and len(c["engines"]) == 5
+    assert client.get("/api/quant/models").status_code == 200
+
+
+def test_sumi_endpoints(client, tmp_path, monkeypatch):
+    from app.api import sumi
+    from app.sumi.memory import Memory
+    monkeypatch.setattr(sumi, "MEMORY", Memory(tmp_path))
+    r = client.get("/api/sumi/assessment?symbol=XAUUSD")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["decision"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and d["explanation"]
+    assert d["governance"]["orchestrator"] == "never places orders" and d["governance"]["live"] == "locked"
+    assert len(d["engines"]) == 9 and set(d["groups"]) == {"A", "B", "C", "D", "E", "F"}
+    h = client.get("/api/sumi/decisions").json()
+    if h["decisions"]:
+        rep = client.get(f"/api/sumi/replay/{h['decisions'][0]['id']}").json()
+        assert rep["found"]
+    assert "sumi_decisions" in client.get("/api/sumi/catalogue").json()

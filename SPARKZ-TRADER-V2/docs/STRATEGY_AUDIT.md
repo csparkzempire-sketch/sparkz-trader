@@ -101,6 +101,20 @@ them at `/api/costs/swaps`. MT5's Python API gives **no trading-session table an
 assumed at 21:00 UTC (00:00 UTC run as a check: same conclusions). The broker's own numbers from the Exness account
 have **not** been received in this environment (no MT5 here): they arrive when the owner runs the updated bridge.
 
+**Measured (Exness demo, Exness-MT5Trial10, 10 December 2026, read-only collector):** XAUUSDm swap long −627.4
+points, short 0.0 (mode POINTS, triple day Wednesday, contract 100, spread 200 points). With the usual 0.001 price step
+that is ≈ $62.7 per lot per night on longs, **≈ 5.7 % a year** at a gold price near $4,000 (5.2–6.0 % between $4,400 and
+$3,800); shorts pay nothing. Re-scored with these rates, gold's history falls from +0.130R to **≈ +0.091R per trade,
+t ≈ 1.67** (2× the swap: +0.052R). The average stays positive but the t-statistic is below 2: **gold fails the swap
+check** and stays PROVISIONALLY_VALIDATED (it also fails the multiple-testing bar).
+BTCUSDm swap long −1176.9 points, short 0.0; ETHUSDm long −34.9, short 0.0 (mode POINTS, triple day Friday, contract 1,
+spreads 640 / 100 points; 0.01 price step assumed). That is ≈ $11.77 (BTC) and ≈ $0.35 (ETH) per 1-coin lot per night
+on longs: **≈ 5.4 %/yr for BTC near $80,000** (7.2 % at $60,000, 3.6 % at $120,000) and **≈ 5.1 %/yr for ETH near
+$2,500** (6.4 % at $2,000, 2.8 % at $4,500); shorts free. Re-scored: BTC +0.254R → **+0.243R, t 2.95** (2×: +0.232R);
+ETH +0.267R → **+0.259R, t 3.06** (2×: +0.251R). **Both pass the swap check** at every price in those ranges: their
+stops are wide compared with the price, so financing costs little per R. BTC stays PROVISIONALLY_VALIDATED on the
+multiple-testing bar (2.95 vs 2.96). ETH now passes every automatic check; it lacks only the independent verification.
+
 **Historical swaps are not available** (MT5 keeps no history; brokers change rates often). So instead of guessing,
 every trade was charged assumed annual financing rates (`app/research/swap_sensitivity.py`), positive credits never
 counted, on longs only, shorts only and both:
