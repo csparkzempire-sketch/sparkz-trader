@@ -374,7 +374,7 @@ def _stops(f: pd.DataFrame, i: int, d: int) -> tuple[float, float]:
     return float(s), float(1.5 * s)
 
 
-def comparison(f1h: pd.DataFrame, oos: dict, start_ts: str = "2016-09-08") -> dict:
+def comparison(f1h: pd.DataFrame, oos: dict, start_ts: str = "2016-09-08", return_sets: bool = False):
     from app.assistant.context import build
     from app.assistant.detectors import STRATEGIES
     cost = cost_of("XAUUSD")
@@ -475,6 +475,8 @@ def comparison(f1h: pd.DataFrame, oos: dict, start_ts: str = "2016-09-08") -> di
         a_, b_ = np.array(both).T
         out["engine_agreement"] = {"pairs": len(both), "same_direction_share": round(float((a_ == b_).mean()), 3),
                                    "correlation": round(float(np.corrcoef(a_, b_)[0, 1]), 3)}
+    if return_sets:
+        return out, sets, start, end, years
     return out
 
 

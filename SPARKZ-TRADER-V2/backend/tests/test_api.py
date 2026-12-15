@@ -259,3 +259,20 @@ def test_quant_endpoints(client, tmp_path, monkeypatch):
     c = client.get("/api/quant/consolidated?symbol=XAUUSD").json()
     assert c["final"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and len(c["engines"]) == 5
     assert client.get("/api/quant/models").status_code == 200
+
+
+def test_sumi_endpoints(client, tmp_path, monkeypatch):
+    from app.api import sumi
+    from app.sumi.memory import Memory
+    monkeypatch.setattr(sumi, "MEMORY", Memory(tmp_path))
+    r = client.get("/api/sumi/assessment?symbol=XAUUSD")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["decision"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and d["explanation"]
+    assert d["governance"]["orchestrator"] == "never places orders" and d["governance"]["live"] == "locked"
+    assert len(d["engines"]) == 9 and set(d["groups"]) == {"A", "B", "C", "D", "E", "F"}
+    h = client.get("/api/sumi/decisions").json()
+    if h["decisions"]:
+        rep = client.get(f"/api/sumi/replay/{h['decisions'][0]['id']}").json()
+        assert rep["found"]
+    assert "sumi_decisions" in client.get("/api/sumi/catalogue").json()

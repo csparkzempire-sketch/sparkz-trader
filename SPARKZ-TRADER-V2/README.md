@@ -314,6 +314,14 @@ selector and the risk manager are unchanged. The gold history backtest found no 
 after costs. Details: `docs/CANDLESTICK_INTELLIGENCE.md`. Rebuild the pattern memory with
 `python -m app.market.candlestick_intelligence.memory` (from `backend/`).
 
+### SPARKZ Unified Market Intelligence (SUMI)
+The "Unified intelligence" page runs every engine (validated daily strategy, quantitative, candlestick, momentum, chart
+pattern, market structure, economic news, cross-market, historical) on ONE market snapshot, groups their evidence so the
+same price move is counted once, and gives one deterministic BUY / SELL / WAIT / NO_TRADE. Only an eligible (validated)
+strategy can produce BUY / SELL; unvalidated engines' setups are recorded as shadow signals. The orchestrator never
+places orders; proposed plans go through a common dry-run risk authorisation. Decisions and snapshots are stored and can
+be replayed. Architecture, results and deployment: `docs/SUMI.md`.
+
 ### SPARKZ QUANT - quantitative market intelligence (SHADOW mode)
 The "SPARKZ Quant" page analyses markets from numbers only (no chart): data validation, volatility (ATR, realised,
 EWMA, Parkinson / Garman-Klass / Rogers-Satchell, instrument-relative percentiles), swings with left/right
