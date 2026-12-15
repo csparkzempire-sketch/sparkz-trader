@@ -209,7 +209,8 @@ def test_hybrid_selector_endpoints(client):
     st = client.get("/api/hybrid/status?symbol=XAUUSD&tf=1d").json()
     s = {x["strategy"]: x["status"] for x in st["strategies"]}
     assert s == {"TREND_FOLLOWING": "PROVISIONALLY_VALIDATED", "SCALPING": "DEMO_ONLY", "RANGE_STRATEGY": "SHADOW",
-                 "CANDLESTICK": "SHADOW", "POSITION_INCREASING": "RESEARCH_ONLY"}
+                 "CANDLESTICK": "SHADOW", "CHART_PATTERN": "SHADOW",
+                 "POSITION_INCREASING": "RESEARCH_ONLY"}
     assert not any(x["live_eligible"] for x in st["strategies"])
     assert st["regime_filter_test"]["verdict"]["with_regime"] == "NOT ADOPTED"
     assert client.get("/api/hybrid/status?symbol=EURUSD&tf=1d").json()["strategies"][0]["status"] == "SHADOW"
@@ -232,3 +233,16 @@ def test_candlestick_intelligence_endpoints(client, tmp_path, monkeypatch):
     cat = client.get("/api/candles/patterns").json()
     assert len(cat["patterns"]) >= 44 and len(cat["price_action"]) >= 20
     assert client.get("/api/candles/signals").status_code == 200
+
+
+def test_chart_pattern_intelligence_endpoints(client, tmp_path, monkeypatch):
+    from app.api import chart_patterns
+    from app.market.candlestick_intelligence.signals import Register
+    monkeypatch.setattr(chart_patterns, "REGISTER", Register(tmp_path / "cp_signals.json"))
+    r = client.get("/api/chart-patterns/intelligence?symbol=XAUUSD")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "SHADOW_MODE" and d["decision"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and d["explanation"]
+    assert d["signal"]["mode"] == "SHADOW_MODE" and "data_freshness" in d["signal"]
+    cat = client.get("/api/chart-patterns/catalogue").json()
+    assert len(cat["patterns"]) == 18 and "BREAKOUT_PENDING" in cat["states"]

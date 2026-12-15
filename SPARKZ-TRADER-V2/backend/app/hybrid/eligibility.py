@@ -259,6 +259,10 @@ def registry(symbol: str = "XAUUSD", timeframe: str = "1d") -> list[dict]:
          "status": "SHADOW", "evidence": {"trades": 0, "passed": False, "failed": [
              "SHADOW_MODE by design: decisions are shown and recorded only; the local gold history scan "
              "(reports/studies/candlestick_patterns.json) shows no pattern with a reliably positive result after costs"]}},
+        {"strategy": "CHART_PATTERN", "engine": "chart pattern intelligence (formations + breakout / retest, 15m setup)",
+         "status": "SHADOW", "evidence": {"trades": 0, "passed": False, "failed": [
+             "SHADOW_MODE by design until independently validated; history scan in "
+             "reports/studies/chart_patterns.json (aggressive and conservative entries tested separately)"]}},
         {"strategy": "POSITION_INCREASING", "engine": "press / ladder / grid / video-style lot escalation",
          "status": "RESEARCH_ONLY", "evidence": {"passed": False, "failed": [
              "lost in every test and blew small accounts (report sections 20 and 26); never on a real account"]}},

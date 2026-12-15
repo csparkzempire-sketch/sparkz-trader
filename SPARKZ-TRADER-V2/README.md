@@ -314,6 +314,15 @@ selector and the risk manager are unchanged. The gold history backtest found no 
 after costs. Details: `docs/CANDLESTICK_INTELLIGENCE.md`. Rebuild the pattern memory with
 `python -m app.market.candlestick_intelligence.memory` (from `backend/`).
 
+### Chart pattern intelligence (SHADOW mode)
+The "Chart patterns" page finds 18 chart formations (double top / bottom, head and shoulders and inverse, rising /
+falling wedges, bullish / bearish flags, pennants and rectangles, ascending / descending / symmetrical triangles,
+ascending / descending / horizontal channels) from confirmed swings only, tracks each one as PROVISIONAL, DEVELOPING,
+BREAKOUT_PENDING, CONFIRMED, FAILED or EXPIRED, draws its boundaries on the chart and combines it with the candlestick
+engine, market structure and H4 / H1 / M5 into one BUY / SELL / WAIT / NO_TRADE with entry, structural stop, measured
+targets and expiry. Entry style: `CHART_ENTRY_STYLE=CONSERVATIVE` (breakout + retest, default) or `AGGRESSIVE`.
+Registered as SHADOW: nothing is executed. Details and the gold backtest: `docs/CHART_PATTERNS.md`.
+
 ### AI news intelligence (Economic news page)
 
 `backend/app/news/intel/` reads a release with its economic meaning (CPI: headline and core together), takes official
