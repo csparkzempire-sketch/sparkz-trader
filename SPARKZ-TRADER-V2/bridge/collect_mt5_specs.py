@@ -47,6 +47,7 @@ FIELDS = {  # payload name: MT5 symbol_info attribute
     "swap_rollover3days": "swap_rollover3days", "contract_size": "trade_contract_size", "point": "point",
     "digits": "digits", "tick_value": "trade_tick_value", "tick_size": "trade_tick_size",
     "currency_profit": "currency_profit", "currency_margin": "currency_margin", "spread_points": "spread",
+    "volume_min": "volume_min", "volume_step": "volume_step", "volume_max": "volume_max",
     "trade_calc_mode": "trade_calc_mode", "bid": "bid", "ask": "ask",
 }
 REQUIRED = ("swap_long", "swap_short", "swap_mode", "swap_rollover3days", "contract_size", "point", "digits")

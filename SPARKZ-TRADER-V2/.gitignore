@@ -36,3 +36,4 @@ backend/.sparkz-requirements
 data/candlestick/
 backend/data/candlestick/
 data/chart_patterns/
+data/quant/

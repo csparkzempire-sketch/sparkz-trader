@@ -314,6 +314,15 @@ selector and the risk manager are unchanged. The gold history backtest found no 
 after costs. Details: `docs/CANDLESTICK_INTELLIGENCE.md`. Rebuild the pattern memory with
 `python -m app.market.candlestick_intelligence.memory` (from `backend/`).
 
+### SPARKZ QUANT - quantitative market intelligence (SHADOW mode)
+The "SPARKZ Quant" page analyses markets from numbers only (no chart): data validation, volatility (ATR, realised,
+EWMA, Parkinson / Garman-Klass / Rogers-Satchell, instrument-relative percentiles), swings with left/right
+confirmation, regression slopes, z-scores, autocorrelation, regimes, historical analogues and a BUY / SELL / WAIT /
+NO_TRADE assessment with a structural plan and broker-spec position sizing, plus a consolidated view of all engines.
+Probabilities are shown only for models that passed out-of-sample validation AND were approved by the owner;
+otherwise "PROBABILITY NOT YET VALIDATED". Research: `python -m app.quant.research` (7 min). Results and the
+comparison with the technical engines: `docs/SPARKZ_QUANT.md`.
+
 ### Chart pattern intelligence (SHADOW mode)
 The "Chart patterns" page finds 18 chart formations (double top / bottom, head and shoulders and inverse, rising /
 falling wedges, bullish / bearish flags, pennants and rectangles, ascending / descending / symmetrical triangles,

@@ -50,6 +50,9 @@ class SpecIn(BaseModel):
     currency_margin: str | None = None
     spread_points: float | None = Field(default=None, ge=0)
     trade_calc_mode: int | None = Field(default=None, ge=0, le=100)
+    volume_min: float | None = Field(default=None, gt=0)            # broker lot limits (optional; older collectors omit)
+    volume_step: float | None = Field(default=None, gt=0)
+    volume_max: float | None = Field(default=None, gt=0)
     bid: float | None = Field(default=None, ge=0)
     ask: float | None = Field(default=None, ge=0)
 

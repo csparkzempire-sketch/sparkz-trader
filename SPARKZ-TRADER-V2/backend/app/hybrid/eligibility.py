@@ -263,6 +263,10 @@ def registry(symbol: str = "XAUUSD", timeframe: str = "1d") -> list[dict]:
          "status": "SHADOW", "evidence": {"trades": 0, "passed": False, "failed": [
              "SHADOW_MODE by design until independently validated; history scan in "
              "reports/studies/chart_patterns.json (aggressive and conservative entries tested separately)"]}},
+        {"strategy": "QUANT", "engine": "SPARKZ QUANT (quantitative market intelligence, 1h)",
+         "status": "SHADOW", "evidence": {"trades": 0, "passed": False, "failed": [
+             "SHADOW_MODE by design: no forecast model passed out-of-sample validation (reports/quant/study.json); "
+             "models need owner approval before any probability is shown"]}},
         {"strategy": "POSITION_INCREASING", "engine": "press / ladder / grid / video-style lot escalation",
          "status": "RESEARCH_ONLY", "evidence": {"passed": False, "failed": [
              "lost in every test and blew small accounts (report sections 20 and 26); never on a real account"]}},

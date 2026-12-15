@@ -209,7 +209,7 @@ def test_hybrid_selector_endpoints(client):
     st = client.get("/api/hybrid/status?symbol=XAUUSD&tf=1d").json()
     s = {x["strategy"]: x["status"] for x in st["strategies"]}
     assert s == {"TREND_FOLLOWING": "PROVISIONALLY_VALIDATED", "SCALPING": "DEMO_ONLY", "RANGE_STRATEGY": "SHADOW",
-                 "CANDLESTICK": "SHADOW", "CHART_PATTERN": "SHADOW",
+                 "CANDLESTICK": "SHADOW", "CHART_PATTERN": "SHADOW", "QUANT": "SHADOW",
                  "POSITION_INCREASING": "RESEARCH_ONLY"}
     assert not any(x["live_eligible"] for x in st["strategies"])
     assert st["regime_filter_test"]["verdict"]["with_regime"] == "NOT ADOPTED"
@@ -246,3 +246,16 @@ def test_chart_pattern_intelligence_endpoints(client, tmp_path, monkeypatch):
     assert d["signal"]["mode"] == "SHADOW_MODE" and "data_freshness" in d["signal"]
     cat = client.get("/api/chart-patterns/catalogue").json()
     assert len(cat["patterns"]) == 18 and "BREAKOUT_PENDING" in cat["states"]
+
+
+def test_quant_endpoints(client, tmp_path, monkeypatch):
+    from app.quant import store
+    monkeypatch.setattr(store, "PATH", tmp_path / "obs.jsonl")
+    r = client.get("/api/quant/intelligence?symbol=XAUUSD")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["status"] == "SHADOW_MODE" and d["decision"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and d["explanation"]
+    assert d["chart_required"] is False and d["governance"]["live"] == "locked"
+    c = client.get("/api/quant/consolidated?symbol=XAUUSD").json()
+    assert c["final"] in ("BUY", "SELL", "WAIT", "NO_TRADE") and len(c["engines"]) == 5
+    assert client.get("/api/quant/models").status_code == 200
