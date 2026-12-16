@@ -23,6 +23,7 @@ class AppState:
         self.jobs: dict[str, dict] = {}
         self.lock = threading.Lock()
         self.approvals = None          # app.approvals.manager.ApprovalManager
+        self.forward = None            # app.forward.runner.ForwardTest (demo forward test; FORWARD_TEST=on)
         self.approval_bot = None       # app.approvals.telegram_bot.TelegramApprovals
         self.portfolio = None          # app.risk.portfolio.PortfolioRisk (total risk limit)
         self.guard = None              # app.risk.guard.TradeGuard (BUY/SELL-only mode, margin level)
@@ -275,6 +276,14 @@ class AppState:
     async def start_loop(self) -> None:
         if self.runner and (self.task is None or self.task.done()):
             self.task = asyncio.create_task(self.runner.run())
+        if self.forward is None:
+            from app.execution.mt5_executor import ORDERS
+            from app.forward.runner import ForwardTest
+            self.forward = ForwardTest(book=ORDERS)
+            if self.approval_bot is not None:
+                self.forward.notify = self.approval_bot.message
+        if os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
+            self.forward.start()                  # does nothing unless FORWARD_TEST=on
         if self.approvals is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             self.approvals.start()
             if self.approval_bot is not None:
@@ -301,6 +310,8 @@ class AppState:
             self.news_intel.stop()
         if self.guard is not None:
             self.guard.stop()
+        if self.forward is not None:
+            self.forward.stop()
         if self.approvals is not None:
             self.approvals.stop()
         if self.approval_bot is not None:

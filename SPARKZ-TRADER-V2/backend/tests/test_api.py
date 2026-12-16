@@ -276,3 +276,11 @@ def test_sumi_endpoints(client, tmp_path, monkeypatch):
         rep = client.get(f"/api/sumi/replay/{h['decisions'][0]['id']}").json()
         assert rep["found"]
     assert "sumi_decisions" in client.get("/api/sumi/catalogue").json()
+
+
+def test_forward_test_endpoints(client):
+    d = client.get("/api/forward").json()
+    assert d["enabled"] is False and "FORWARD_TEST=on" in d["how_to_turn_on"]
+    assert {r["strategy"] for r in d["strategies"]} >= {"TREND_FOLLOWING", "QUANT"}
+    h = client.get("/api/forward/historical").json()
+    assert h["strategies"] and h["strategies"][0]["expectancy_r"] >= h["strategies"][-1]["expectancy_r"]
