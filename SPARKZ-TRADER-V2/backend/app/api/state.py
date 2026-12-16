@@ -284,6 +284,10 @@ class AppState:
                 self.forward.notify = self.approval_bot.message
         if os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             self.forward.start()                  # does nothing unless FORWARD_TEST=on
+            from app.desk.scanner import DESK
+            if self.approval_bot is not None:
+                DESK.notify = self.approval_bot.message
+            DESK.start()                          # analysis desk (read-only); DESK=off turns it off
         if self.approvals is not None and os.getenv("SPARKZ_NO_APPROVAL_LOOP") != "1":
             self.approvals.start()
             if self.approval_bot is not None:
@@ -312,6 +316,8 @@ class AppState:
             self.guard.stop()
         if self.forward is not None:
             self.forward.stop()
+        from app.desk.scanner import DESK
+        DESK.stop()
         if self.approvals is not None:
             self.approvals.stop()
         if self.approval_bot is not None:

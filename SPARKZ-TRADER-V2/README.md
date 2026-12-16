@@ -314,6 +314,14 @@ selector and the risk manager are unchanged. The gold history backtest found no 
 after costs. Details: `docs/CANDLESTICK_INTELLIGENCE.md`. Rebuild the pattern memory with
 `python -m app.market.candlestick_intelligence.memory` (from `backend/`).
 
+### Analysis desk (manual trading)
+"Analysis desk" analyses every market the MT5 bridge watches every 2 minutes and tells you the direction (from H1+M15
+structure, H1 quant trend and the daily strategy bias) and only the setups with evidence behind them: the daily
+trend-following setup on gold, BTC and ETH (PROVEN in testing) and the 1-hour gold triangle breakout (PROMISING). Each
+setup has entry, stop, targets, lot size for your MT5 account, expiry and what cancels it, and is drawn on the
+dashboard chart and, with the SPARKZ_Desk expert (`INSTALL_MT5_DESK.bat`), on your MT5 charts. It never places an
+order: you place the trade yourself. New ACTIVE setups are also sent to Telegram. Details: `docs/ANALYSIS_DESK.md`.
+
 ### Demo forward test
 "Demo forward test" trades every strategy (daily trend-following, chart patterns, quant, candlesticks) side by side on
 the MT5 DEMO account and on paper, with a scoreboard per strategy next to its historical result. Off by default
