@@ -314,6 +314,11 @@ selector and the risk manager are unchanged. The gold history backtest found no 
 after costs. Details: `docs/CANDLESTICK_INTELLIGENCE.md`. Rebuild the pattern memory with
 `python -m app.market.candlestick_intelligence.memory` (from `backend/`).
 
+### Demo forward test
+"Demo forward test" trades every strategy (daily trend-following, chart patterns, quant, candlesticks) side by side on
+the MT5 DEMO account and on paper, with a scoreboard per strategy next to its historical result. Off by default
+(`FORWARD_TEST=on` in .env); a real account is always refused. Details: `docs/FORWARD_TEST.md`.
+
 ### SPARKZ Unified Market Intelligence (SUMI)
 The "Unified intelligence" page runs every engine (validated daily strategy, quantitative, candlestick, momentum, chart
 pattern, market structure, economic news, cross-market, historical) on ONE market snapshot, groups their evidence so the
