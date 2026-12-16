@@ -73,7 +73,10 @@ def build(symbol: str, frames: dict[str, pd.DataFrame | None], now: datetime, *,
         df = df.tail(KEEP[tf]).reset_index(drop=True)
         ts = pd.to_datetime(df["timestamp"], utc=True)
         df = df[(ts + pd.Timedelta(minutes=TF_MIN[tf])) <= now].reset_index(drop=True)   # closed candles only
-        q = validate(df, tf, now=now.to_pydatetime(), symbol=symbol, feed_symbol=broker_symbol or symbol)
+        # the feed's broker symbol is recorded by the MT5 watch (an exact mapping, e.g. XAUUSD <- XAUUSDm): the data
+        # is validated as that broker symbol; a different broker symbol would be a different snapshot
+        bs = broker_symbol or symbol
+        q = validate(df, tf, now=now.to_pydatetime(), symbol=bs, feed_symbol=bs)
         quality[tf] = {k: q.get(k) for k in ("ok", "quality", "problems", "warnings", "age_seconds", "missing_candles",
                                               "last", "rows")}
         if len(df):
@@ -193,6 +196,7 @@ def live(symbol: str, source: str = "auto") -> dict:
         broker = WATCH.broker_symbol(symbol) or symbol
     except Exception:
         pass
-    return build(symbol, frames, now, broker_symbol=broker, quote=quote, spread=spread, spec=exact_spec(symbol),
+    return build(symbol, frames, now, broker_symbol=broker, quote=quote, spread=spread,
+                 spec=exact_spec(broker) or (exact_spec(symbol) if broker.upper() == symbol else None),
                  account=acc, stopped=STATE._intel_stopped(), guard_problem=STATE._intel_guard(), news=news,
                  recent_events=recent, upcoming=upcoming, intel=intel, dxy=dxy, feed=feed)

@@ -55,16 +55,22 @@ def run(symbol: str, source: str = "auto") -> dict:
         comm = float(STATE.runner.s.execution.commission_per_lot_side) if STATE.runner else 0.0
     except AttributeError:
         comm = 0.0
+    try:
+        from app.market.watch import WATCH
+        broker = WATCH.broker_symbol(symbol) or symbol
+    except Exception:
+        broker = symbol
+    spec = exact_spec(broker)                          # the broker's own name (XAUUSDm), never a guess
     a = analyse(frames, now, symbol=symbol, feed_symbol=symbol, quote=quote, spread=spread,
                 stopped=STATE._intel_stopped(), guard_problem=STATE._intel_guard(), news=news,
                 equity=acc.get("equity"), free_margin=acc.get("margin_free"), leverage=acc.get("leverage") or None,
-                risk_percent=rp, max_risk_percent=mrp, spec=exact_spec(symbol), slippage=inst.slippage if inst else 0.0,
+                risk_percent=rp, max_risk_percent=mrp, spec=spec, slippage=inst.slippage if inst else 0.0,
                 commission=comm)
     a["feed"] = feed
     a["news"] = {"mode": news.get("mode"), "reason": news.get("reason")}
     a["quote"] = quote
-    a["broker_spec"] = "MT5 spec for this exact symbol" if exact_spec(symbol) else (
-        f"no MT5 spec reported for exactly {symbol} (run bridge/collect_mt5_specs.py); sizing not available")
+    a["broker_spec"] = f"MT5 spec for {broker}" if spec else (
+        f"no MT5 spec reported for {broker} (run COLLECT_MT5_SPECS.bat); sizing not available")
     a["governance"] = {"mode": "SHADOW_MODE", "execution": "Nothing is executed: research assessment only",
                        "eligibility": "QUANT strategy registered as SHADOW; it may not execute on any account",
                        "risk_manager": "unchanged: the risk manager keeps final authority over every order",
