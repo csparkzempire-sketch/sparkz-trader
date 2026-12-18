@@ -15,9 +15,10 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -30,6 +31,7 @@ from app.api.state import STATE
 from app.auth import client_ip, get_auth
 from app.config import load_env_file
 from app.utils.logging import setup as log_setup
+from app import web
 
 load_env_file()
 log_setup(os.getenv("LOG_LEVEL", "INFO"))
@@ -80,9 +82,19 @@ async def _dashboard_guard(request, call_next):
     return await call_next(request)
 
 
+async def _web(request, call_next):
+    """https redirect behind a public proxy, security headers, long caching of the hashed dashboard files (app/web.py)."""
+    to_https = web.https_redirect(request)
+    if to_https is not None:
+        return to_https
+    return web.add_headers(request, await call_next(request))
+
+
 app.add_middleware(BaseHTTPMiddleware, dispatch=_dashboard_guard)       # inside CORS: a 401 still gets CORS headers
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
                    allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(BaseHTTPMiddleware, dispatch=_web)
+app.add_middleware(GZipMiddleware, minimum_size=1000)                  # outermost: compresses pages, scripts and JSON
 for r in (market.router, bot.router, mobile.router, scalper.router, strategy.router, baskets.router, account.router, backtest.router, system.router,
           bridge.router, assistant.router, execution.router, chart.router, trades.router, approvals.router, weekly.router,
           control.router, auth_api.router, settings_api.router, live_api.router, positions.router, news_intel.router, news_perf.router, news.router, hybrid.router, costs.router, candles.router, chart_patterns.router, quant.router, sumi.router, forward.router, desk.router):
@@ -145,20 +157,55 @@ async def mobile_live(ws: WebSocket):
 
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots(request: Request):
+    return PlainTextResponse(web.robots_txt(request))
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap(request: Request):
+    return Response(web.sitemap_xml(request), media_type="application/xml")
+
+
+@app.get("/_vercel/insights/{rest:path}", include_in_schema=False)
+def no_vercel_analytics(rest: str):
+    """Vercel Web Analytics exists only on Vercel; here the consent banner's request gets an empty script."""
+    return Response("", media_type="application/javascript")
+
+
 if DIST.exists():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
     NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate"}
+    PAGES = {"privacy": "privacy.html", "terms": "terms.html"}      # public pages at clean addresses (/privacy)
+    # dashboard pages live at /#name; an old bookmark such as /approvals is sent there instead of to the 404 page
+    DASHBOARD_PAGES = {"live", "desk", "sumi", "forward", "chart", "candles", "patterns", "quant", "news", "approvals",
+                       "scalper", "trades", "assistant", "events", "assistant-backtest", "run", "stress", "walk-forward",
+                       "lab", "system"}
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
         if path == "app" or path.startswith("app/"):              # the phone app (installable, frontend/mobile.html)
             return FileResponse(DIST / "mobile.html", headers=NO_CACHE)
+        if path in ("", "index.html"):
+            # the page itself is never kept by the browser, so a new version of the dashboard shows at once
+            return FileResponse(DIST / "index.html", headers=NO_CACHE)
+        clean = path.rstrip("/")
+        if clean in DASHBOARD_PAGES:
+            return RedirectResponse(f"/#{clean}", status_code=307)
+        if clean in PAGES and (DIST / PAGES[clean]).is_file():
+            return FileResponse(DIST / PAGES[clean], headers={"Cache-Control": "no-cache"})
         f = (DIST / path).resolve()
         if path and f.is_file() and DIST.resolve() in f.parents and f.name not in ("index.html", "mobile.html"):
             if f.name in ("sw.js", "app-manifest.json"):
                 return FileResponse(f, headers=NO_CACHE, media_type="application/javascript" if f.suffix == ".js"
                                     else "application/manifest+json")
             return FileResponse(f)
-        # the page itself is never kept by the browser, so a new version of the dashboard shows at once
-        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+        if path.startswith("api/"):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        # anything else is a real 404 (a custom page, with the 404 status so search engines drop the address)
+        if (DIST / "404.html").is_file():
+            return FileResponse(DIST / "404.html", status_code=404, headers={"Cache-Control": "no-cache"})
+        return PlainTextResponse("Not Found", status_code=404)

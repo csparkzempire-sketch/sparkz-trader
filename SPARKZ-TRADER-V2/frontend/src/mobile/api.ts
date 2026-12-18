@@ -12,12 +12,13 @@ export function setKey(k: string): void {
 }
 
 /** Password -> login token (kept on this phone). Returns null, or why it failed (wrong password, locked ...). */
-export async function login(password: string): Promise<string | null> {
+export async function login(password: string, website = ""): Promise<string | null> {
+  if (!password.trim()) return "Enter the dashboard password.";
   const r = await fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }), cache: "no-store" });
+    body: JSON.stringify({ password, website }), cache: "no-store" });
   let j: any = {};
   try { j = await r.json(); } catch { /* empty */ }
-  if (!r.ok) return j.detail ?? "login failed";
+  if (!r.ok) return typeof j.detail === "string" ? j.detail : "login failed";
   setKey(j.token ?? "");
   return null;
 }

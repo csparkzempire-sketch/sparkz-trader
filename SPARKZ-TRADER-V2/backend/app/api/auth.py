@@ -12,6 +12,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 class LoginIn(BaseModel):
     password: str = Field(max_length=200)
+    # spam trap: the login forms have a hidden "website" field that people never see or fill in; bots that fill every
+    # field are refused before the password is even checked
+    website: str = Field(default="", max_length=200)
 
 
 @router.get("/status")
@@ -22,8 +25,12 @@ def status():
 @router.post("/login")
 def login(body: LoginIn, request: Request):
     a = get_auth()
+    if body.website.strip():
+        raise HTTPException(400, "login refused")
     if not a.enabled:
         return {"token": "", "login_required": False}
+    if not body.password.strip():
+        raise HTTPException(422, "enter the dashboard password")
     ok, why = a.check_password(body.password, client_ip(request.headers, request.client))
     if not ok:
         raise HTTPException(429 if why and "locked" in why else 401, why or "wrong password")

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /privacy
+Allow: /terms
+Allow: /og-image.png
+Allow: /site.css
+Allow: /favicon
+Disallow: /

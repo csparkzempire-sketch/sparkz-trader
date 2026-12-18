@@ -12,21 +12,45 @@ export function dashboardKey(): string {
   try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; }
 }
 
-/** Exchanges the password for a login token (POST /api/auth/login); the token is kept on this device. */
-async function login(): Promise<boolean> {
-  const pw = window.prompt("SPARKZ dashboard password:");
-  if (!pw) return false;
-  const r = await fetch(API_BASE + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: pw }) });
+/** Sends the password (and the hidden spam-trap field) to POST /api/auth/login; keeps the token on this device.
+ * Returns null when logged in, otherwise the reason to show. */
+export async function submitLogin(password: string, website = ""): Promise<string | null> {
+  if (!password.trim()) return "Enter the dashboard password.";
+  let r: Response;
+  try {
+    r = await fetch(API_BASE + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password, website }) });
+  } catch {
+    return "No connection to the SPARKZ server.";
+  }
   if (!r.ok) {
-    let msg = "wrong password";
-    try { msg = (await r.json()).detail ?? msg; } catch { /* plain */ }
-    window.alert(`Login failed: ${msg}`);
-    return false;
+    let msg = "Wrong password.";
+    try { const d = (await r.json()).detail; if (typeof d === "string") msg = d; } catch { /* plain */ }
+    return msg;
   }
   const { token } = await r.json();
   try { localStorage.setItem(KEY, token); } catch { /* private mode */ }
-  return true;
+  return null;
+}
+
+/** The dashboard registers its login dialog here (components/LoginDialog.tsx); it resolves true once logged in. */
+type LoginAsker = () => Promise<boolean>;
+let asker: LoginAsker | null = null;
+let pending: Promise<boolean> | null = null;
+export function setLoginAsker(f: LoginAsker | null) { asker = f; }
+
+/** One login at a time, however many requests got a 401 together. */
+function login(): Promise<boolean> {
+  if (pending) return pending;
+  const ask: LoginAsker = asker ?? (async () => {
+    const pw = window.prompt("SPARKZ dashboard password:");
+    if (!pw) return false;
+    const why = await submitLogin(pw);
+    if (why) window.alert(`Login failed: ${why}`);
+    return !why;
+  });
+  pending = ask().finally(() => { pending = null; });
+  return pending;
 }
 
 /** A server protected by a dashboard password answers 401: log in once, keep the token on this device. */

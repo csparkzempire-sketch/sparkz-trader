@@ -27,7 +27,7 @@ export function StatCard({
     <div className="panel p-3 md:p-4 min-w-0">
       <div className="stat-label">{label}</div>
       <div className={`stat-value mt-1 break-words ${toneClass}`}>{value}</div>
-      {hint && <div className="text-[11px] text-base-muted mt-1">{hint}</div>}
+      {hint && <div className="text-xs text-base-muted mt-1">{hint}</div>}
     </div>
   );
 }
@@ -54,6 +54,7 @@ export function SymbolTimeframePicker() {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <select
+        aria-label="Market"
         value={symbol}
         onChange={(e) => setSymbol(e.target.value)}
         className="bg-base-bg border border-base-border rounded px-2 py-1.5 text-sm text-base-text"
@@ -65,6 +66,7 @@ export function SymbolTimeframePicker() {
         <option value="ETH-USD">ETH/USD</option>
       </select>
       <select
+        aria-label="Timeframe"
         value={timeframe}
         onChange={(e) => setTimeframe(e.target.value)}
         className="bg-base-bg border border-base-border rounded px-2 py-1.5 text-sm text-base-text"
@@ -91,5 +93,5 @@ export function LoadingBlock({ label = "Loading…" }: { label?: string }) {
 }
 
 export function DisclaimerNote({ children }: { children: React.ReactNode }) {
-  return <p className="text-[11px] text-base-muted mt-2 leading-relaxed">{children}</p>;
+  return <p className="text-xs text-base-muted mt-2 leading-relaxed">{children}</p>;
 }

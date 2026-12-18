@@ -17,7 +17,7 @@ export default function EventsPage({ live }: { live: Dict | null }) {
       <Page>
         <Panel title={`${shown.length} of ${events.length} events`} right={
           <span className="flex gap-2">
-            <select className={`${inputCls} w-48`} value={type} onChange={(e) => setType(e.target.value)}>
+            <select aria-label="Event type" className={`${inputCls} w-48`} value={type} onChange={(e) => setType(e.target.value)}>
               <option value="">all types</option>{types.map((t) => <option key={t}>{t}</option>)}
             </select>
             <input className={`${inputCls} w-56`} placeholder="search" value={q} onChange={(e) => setQ(e.target.value)} />

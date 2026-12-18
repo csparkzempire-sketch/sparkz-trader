@@ -72,7 +72,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <img className="logo" src="/icons/icon-192.png" alt="" />
+        <img className="logo" src="/icons/icon-192.png" alt="SPARKZ Trader logo" width={34} height={34} />
         <div className="brand">SPARKZ TRADER<small>{s?.symbol ?? "XAUUSD"} · AI</small></div>
         <div className="grow" />
         {type && <span className={`badge ${type === "REAL" ? "real" : ""}`}>{type}</span>}
@@ -108,25 +108,34 @@ export default function App() {
 
 function Login({ onDone }: { onDone: () => void }) {
   const [k, setK] = useState("");
+  const [trap, setTrap] = useState("");          // spam trap: hidden field only bots fill in
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
+    if (!k.trim()) { setErr("Enter the dashboard password."); return; }
     setBusy(true);
-    const why = await login(k).catch(() => "no connection to SPARKZ");
+    const why = await login(k, trap).catch(() => "no connection to SPARKZ");
     setBusy(false);
     if (why) { setErr(why); setK(""); } else onDone();
   };
   return (
     <div className="app login">
-      <img src="/icons/icon-512.png" alt="" />
-      <div className="brand" style={{ fontSize: 24 }}>SPARKZ TRADER</div>
+      <img src="/icons/icon-192.png" alt="SPARKZ Trader logo" width={92} height={92} />
+      <h1 className="brand" style={{ fontSize: 24, margin: 0 }}>SPARKZ TRADER</h1>
       <p className="muted" style={{ margin: "8px 0 22px" }}>Enter your SPARKZ dashboard password.</p>
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <input className="field" type="password" autoComplete="current-password" placeholder="Password" value={k} onChange={(e) => setK(e.target.value)} autoFocus />
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+        <label htmlFor="m-password" className="sr-only">Password</label>
+        <input id="m-password" className="field" type="password" autoComplete="current-password" placeholder="Password" required maxLength={200}
+          value={k} onChange={(e) => { setK(e.target.value); if (err) setErr(null); }} aria-invalid={!!err} autoFocus />
+        <div aria-hidden="true" style={{ position: "absolute", left: -10000, width: 1, height: 1, overflow: "hidden" }}>
+          <label htmlFor="m-website">Website</label>
+          <input id="m-website" type="text" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} />
+        </div>
         {err && <div className="banner" role="alert">{err}</div>}
-        <button className="btn gold" type="submit" disabled={busy || !k}>{busy ? "Checking…" : "Unlock"}</button>
+        <button className="btn gold" type="submit" disabled={busy}>{busy ? "Checking…" : "Unlock"}</button>
       </form>
       <p className="muted" style={{ fontSize: 12, marginTop: 18 }}>5 wrong passwords lock this device for 15 minutes, and you get a Telegram alert.</p>
+      <p className="muted" style={{ fontSize: 12 }}><a href="/privacy" className="gold">Privacy</a> · <a href="/terms" className="gold">Terms</a></p>
     </div>
   );
 }

@@ -30,7 +30,7 @@ export default function RiskPage() {
             />
           </div>
         )}
-        <p className="text-[11px] text-base-muted mt-4 leading-relaxed">
+        <p className="text-xs text-base-muted mt-4 leading-relaxed">
           Risk limits (max drawdown, max daily loss, max exposure, cooldown) are enforced during simulation by the
           risk engine — a rejected trade simply doesn't appear in the trade log. These figures describe the backtest
           that just ran, not a live paper or real account.

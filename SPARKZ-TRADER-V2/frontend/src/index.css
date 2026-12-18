@@ -34,6 +34,7 @@
     font-size: 15px;
     /* The dark overlay keeps text readable over the brightest red lines of the image. */
     background-image: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), url("./assets/background.jpg");
+    background-image: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), image-set(url("./assets/background.webp") type("image/webp"), url("./assets/background.jpg") type("image/jpeg"));
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -43,6 +44,7 @@
   @media (orientation: landscape) {
     body {
       background-image: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), url("./assets/background-wide.jpg");
+      background-image: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), image-set(url("./assets/background-wide.webp") type("image/webp"), url("./assets/background-wide.jpg") type("image/jpeg"));
     }
   }
   h1, h2, h3 {

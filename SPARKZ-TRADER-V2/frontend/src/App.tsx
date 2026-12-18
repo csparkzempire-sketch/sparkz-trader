@@ -1,22 +1,25 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ErrorBox } from "./components/ui";
-import AssistantPage from "./pages/AssistantPage";
-import ChartPage from "./pages/ChartPage";
-import CandlesPage from "./pages/CandlesPage";
-import ChartPatternsPage from "./pages/ChartPatternsPage";
-import QuantPage from "./pages/QuantPage";
-import SumiPage from "./pages/SumiPage";
-import ForwardPage from "./pages/ForwardPage";
-import DeskPage from "./pages/DeskPage";
-import NewsPage from "./pages/NewsPage";
-import TradesPage from "./pages/TradesPage";
-import ApprovalsPage from "./pages/ApprovalsPage";
-import ScalperPage from "./pages/ScalperPage";
-import AssistantBacktestPage from "./pages/AssistantBacktestPage";
-import EventsPage from "./pages/EventsPage";
+import LoginDialog from "./components/LoginDialog";
 import LivePage, { StatusWord } from "./pages/LivePage";
-import ResearchPage, { Kind } from "./pages/ResearchPage";
-import SystemPage from "./pages/SystemPage";
+import type { Kind } from "./pages/ResearchPage";
+// every other page loads on first visit, so the dashboard opens faster (the Live page is the start page)
+const AssistantPage = lazy(() => import("./pages/AssistantPage"));
+const ChartPage = lazy(() => import("./pages/ChartPage"));
+const CandlesPage = lazy(() => import("./pages/CandlesPage"));
+const ChartPatternsPage = lazy(() => import("./pages/ChartPatternsPage"));
+const QuantPage = lazy(() => import("./pages/QuantPage"));
+const SumiPage = lazy(() => import("./pages/SumiPage"));
+const ForwardPage = lazy(() => import("./pages/ForwardPage"));
+const DeskPage = lazy(() => import("./pages/DeskPage"));
+const NewsPage = lazy(() => import("./pages/NewsPage"));
+const TradesPage = lazy(() => import("./pages/TradesPage"));
+const ApprovalsPage = lazy(() => import("./pages/ApprovalsPage"));
+const ScalperPage = lazy(() => import("./pages/ScalperPage"));
+const AssistantBacktestPage = lazy(() => import("./pages/AssistantBacktestPage"));
+const EventsPage = lazy(() => import("./pages/EventsPage"));
+const ResearchPage = lazy(() => import("./pages/ResearchPage"));
+const SystemPage = lazy(() => import("./pages/SystemPage"));
 import { useLive } from "./hooks/useLive";
 import { get, post } from "./services/api";
 
@@ -36,7 +39,7 @@ function StopButton({ stopped, onDone }: { stopped: boolean; onDone: (e: string 
   return stopped ? (
     <button onClick={act} disabled={busy} className="px-4 py-2 border border-base-border text-sm font-semibold hover:bg-base-tint">RESUME TRADING</button>
   ) : (
-    <button onClick={act} disabled={busy} className="px-5 py-2.5 bg-accent-down text-white text-sm font-bold tracking-[0.12em] shadow-lg hover:opacity-90">PAUSE ALL TRADING</button>
+    <button onClick={act} disabled={busy} className="px-5 py-2.5 bg-[#b3261e] text-white text-sm font-bold tracking-[0.12em] shadow-lg hover:bg-[#9a1f18]">PAUSE ALL TRADING</button>
   );
 }
 
@@ -57,11 +60,37 @@ function Version() {
   return <div className="mb-2 text-base-muted break-all" title={v.folder}>Version {v.commit ?? "?"}<br />{v.folder}</div>;
 }
 
+/** Privacy, terms and the cookie choice: in the sidebar (desktop) and at the bottom of the page (phones). */
+function SiteLinks() {
+  return (
+    <nav aria-label="Site" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-base-muted">
+      <a href="/privacy" className="hover:text-base-text underline-offset-2 hover:underline">Privacy</a>
+      <a href="/terms" className="hover:text-base-text underline-offset-2 hover:underline">Terms</a>
+      <button type="button" data-cookie-settings className="hover:text-base-text underline-offset-2 hover:underline">Cookie settings</button>
+    </nav>
+  );
+}
+
+/** An address like #something-old that is not a dashboard page: say so and offer the way back. */
+function UnknownPage() {
+  return (
+    <div className="px-4 md:px-6 py-10 max-w-xl">
+      <h1 className="text-3xl mb-2">Page not found</h1>
+      <p className="text-base-muted mb-5">This dashboard page doesn't exist or has moved.</p>
+      <a href="#live" className="inline-block px-5 py-2.5 bg-accent-brand text-white font-bold">Go to the Live page</a>
+    </div>
+  );
+}
+
 export default function App() {
   const [page, setPage] = useState(() => location.hash.slice(1) || "live");
   const { data, conn, lastUpdate } = useLive();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { const f = () => setPage(location.hash.slice(1) || "live"); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => {          // each dashboard page gets its own browser-tab title
+    const name = NAV.find(([id]) => id === page)?.[1] ?? "Page not found";
+    document.title = `${name} | SPARKZ Trader`;
+  }, [page]);
   const stopped = !!(data?.emergency_stop || data?.halted);
   return (
     <div className="min-h-full md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
@@ -78,6 +107,7 @@ export default function App() {
         <div className="hidden md:block px-4 py-3 border-t border-base-border text-[10px]">
           <Version />
           <a href="https://csparkz-empire.vercel.app" target="_blank" rel="noopener noreferrer" className="block font-semibold tracking-wide text-base-muted hover:text-base-text">Powered by C-SPARKZ EMPIRE</a>
+          <SiteLinks />
         </div>
       </aside>
       <main className="min-w-0">
@@ -92,6 +122,7 @@ export default function App() {
           <span className="ml-auto"><StopButton stopped={stopped} onDone={setErr} /></span>
         </div>
         {err && <div className="px-4 md:px-6 pt-3"><ErrorBox error={err} /></div>}
+        <Suspense fallback={<div className="px-4 md:px-6 py-8 text-sm text-base-muted" role="status">Loading…</div>}>
         {page === "live" && <LivePage d={data} />}
         {page === "chart" && <ChartPage />}
         {page === "candles" && <CandlesPage />}
@@ -109,7 +140,11 @@ export default function App() {
         {page === "events" && <EventsPage live={data} />}
         {(["run", "stress", "walk-forward", "lab"] as Kind[]).includes(page as Kind) && <ResearchPage key={page} kind={page as Kind} />}
         {page === "system" && <SystemPage live={data} />}
+        {!NAV.some(([id]) => id === page) && <UnknownPage />}
+        </Suspense>
+        <footer className="md:hidden px-4 py-4 mt-6 border-t border-base-border text-xs"><SiteLinks /></footer>
       </main>
+      <LoginDialog />
     </div>
   );
 }

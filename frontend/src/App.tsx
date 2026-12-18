@@ -1,18 +1,52 @@
-import { useEffect, useState } from "react";
-import { HashRouter, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import OverviewPage from "./pages/OverviewPage";
-import MarketPage from "./pages/MarketPage";
-import PredictionPage from "./pages/PredictionPage";
-import BacktestPage from "./pages/BacktestPage";
-import TradesPage from "./pages/TradesPage";
-import PaperTradingPage from "./pages/PaperTradingPage";
-import RiskPage from "./pages/RiskPage";
-import ResearchPage from "./pages/ResearchPage";
-import ModelLabPage from "./pages/ModelLabPage";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import LandingPage from "./pages/LandingPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import { AppStateProvider } from "./hooks/useAppState";
+// each desk page loads on first visit, so the landing page opens fast
+const OverviewPage = lazy(() => import("./pages/OverviewPage"));
+const MarketPage = lazy(() => import("./pages/MarketPage"));
+const PredictionPage = lazy(() => import("./pages/PredictionPage"));
+const BacktestPage = lazy(() => import("./pages/BacktestPage"));
+const TradesPage = lazy(() => import("./pages/TradesPage"));
+const PaperTradingPage = lazy(() => import("./pages/PaperTradingPage"));
+const RiskPage = lazy(() => import("./pages/RiskPage"));
+const ResearchPage = lazy(() => import("./pages/ResearchPage"));
+const ModelLabPage = lazy(() => import("./pages/ModelLabPage"));
+
+/** Browser-tab title and search description for every page (the static index.html carries the defaults). */
+const META: Record<string, [string, string]> = {
+  "/": ["Sparkz Trader | Honest FX research, backtesting and paper trading",
+    "Test FX strategies honestly before risking money: market data, AI probability estimates, cost-aware backtests and paper trading."],
+  "/overview": ["Overview | Sparkz Trader", "Latest price, market regime, your last model and backtest, and the paper account at a glance."],
+  "/market": ["Market data and indicators | Sparkz Trader", "Candlestick charts with moving averages, RSI, MACD and Bollinger Bands for FX and crypto."],
+  "/prediction": ["AI prediction | Sparkz Trader", "Model probability estimates for the next move, framed honestly as probabilities, not certainties."],
+  "/backtest": ["Backtesting | Sparkz Trader", "Cost-aware backtests with spread, commission and slippage, and the full equity curve."],
+  "/trades": ["Trades | Sparkz Trader", "Every simulated trade from the backtests and paper accounts."],
+  "/paper": ["Paper trading | Sparkz Trader", "Paper-trading accounts that follow the strategy with no real money at risk."],
+  "/research": ["Research | Sparkz Trader", "Research reports and studies behind the strategies."],
+  "/risk": ["Risk | Sparkz Trader", "Drawdown, exposure and risk limits for the paper desk."],
+  "/model-lab": ["Model Lab | Sparkz Trader", "Train, evaluate and compare classification models."],
+};
+
+function usePageMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const [title, desc] = META[pathname] ?? ["Page not found | Sparkz Trader", "This page doesn't exist."];
+    document.title = title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", desc);
+  }, [pathname]);
+}
+
+/** Old addresses used "#/market"; send them to "/market". */
+function LegacyHashRedirect() {
+  const h = typeof window !== "undefined" ? window.location.hash : "";
+  if (h.startsWith("#/")) return <Navigate to={h.slice(1)} replace />;
+  return null;
+}
 
 const NAV_ITEMS = [
-  { to: "/", label: "Overview", exact: true },
+  { to: "/overview", label: "Overview", exact: true },
   { to: "/market", label: "Market" },
   { to: "/prediction", label: "AI Prediction" },
   { to: "/backtest", label: "Backtesting" },
@@ -26,8 +60,8 @@ const NAV_ITEMS = [
 function Brand() {
   return (
     <div>
-      <div className="font-display text-[1.35rem] leading-tight text-base-text">Sparkz Trader</div>
-      <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-accent-brass mt-1">Paper desk · research</div>
+      <Link to="/" className="font-display text-[1.35rem] leading-tight text-base-text">Sparkz Trader</Link>
+      <div className="text-xs font-semibold uppercase tracking-[0.12em] text-accent-brass mt-1">Paper desk · research</div>
       <div className="mt-4 h-[5px] border-t-2 border-b border-base-text" aria-hidden="true" />
     </div>
   );
@@ -80,10 +114,15 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
             </NavLink>
           ))}
         </nav>
-        <div className="px-4 py-3 border-t border-base-border text-[10px] text-base-muted leading-relaxed">
+        <div className="px-4 py-3 border-t border-base-border text-xs text-base-muted leading-relaxed">
           Paper trading only. No real-money orders are placed. Historical performance does not guarantee future
           results.
           <a href="https://csparkz-empire.vercel.app" target="_blank" rel="noopener noreferrer" className="mt-2 block font-semibold tracking-wide text-base-muted hover:text-base-text">Powered by C-SPARKZ EMPIRE</a>
+          <nav aria-label="Site" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+            <a href="/privacy" className="hover:text-base-text hover:underline">Privacy</a>
+            <a href="/terms" className="hover:text-base-text hover:underline">Terms</a>
+            <button type="button" data-cookie-settings className="hover:text-base-text hover:underline">Cookie settings</button>
+          </nav>
         </div>
       </aside>
     </>
@@ -128,28 +167,42 @@ function Shell() {
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <main className="flex-1 min-w-0 overflow-y-auto">
         <TopBar onMenu={() => setMenuOpen(true)} />
-        <Routes>
-          <Route path="/" element={<OverviewPage />} />
-          <Route path="/market" element={<MarketPage />} />
-          <Route path="/prediction" element={<PredictionPage />} />
-          <Route path="/backtest" element={<BacktestPage />} />
-          <Route path="/trades" element={<TradesPage />} />
-          <Route path="/paper" element={<PaperTradingPage />} />
-          <Route path="/research" element={<ResearchPage />} />
-          <Route path="/risk" element={<RiskPage />} />
-          <Route path="/model-lab" element={<ModelLabPage />} />
-        </Routes>
+        <Suspense fallback={<div className="px-4 md:px-6 py-8 text-sm text-base-muted" role="status">Loading…</div>}>
+          <Routes>
+            <Route path="/overview" element={<OverviewPage />} />
+            <Route path="/market" element={<MarketPage />} />
+            <Route path="/prediction" element={<PredictionPage />} />
+            <Route path="/backtest" element={<BacktestPage />} />
+            <Route path="/trades" element={<TradesPage />} />
+            <Route path="/paper" element={<PaperTradingPage />} />
+            <Route path="/research" element={<ResearchPage />} />
+            <Route path="/risk" element={<RiskPage />} />
+            <Route path="/model-lab" element={<ModelLabPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
+  );
+}
+
+function Root() {
+  usePageMeta();
+  const { pathname } = useLocation();
+  return (
+    <>
+      <LegacyHashRedirect />
+      {pathname === "/" ? <LandingPage /> : <Shell />}
+    </>
   );
 }
 
 export default function App() {
   return (
     <AppStateProvider>
-      <HashRouter>
-        <Shell />
-      </HashRouter>
+      <BrowserRouter>
+        <Root />
+      </BrowserRouter>
     </AppStateProvider>
   );
 }

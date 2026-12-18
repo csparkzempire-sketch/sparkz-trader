@@ -63,3 +63,4 @@ jobs:
           cache-dependency-path: ${{ matrix.project }}/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run build          # type-checks (tsc -b) and bundles
+      - run: python3 "$GITHUB_WORKSPACE/scripts/check_frontend_secrets.py" .   # no API keys or tokens in the public bundle

@@ -162,7 +162,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-[11px] uppercase tracking-wider text-base-muted">{label}</span>
+      <span className="text-xs uppercase tracking-wider text-base-muted">{label}</span>
       <input
         type="number"
         value={value}
