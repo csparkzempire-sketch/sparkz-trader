@@ -45,6 +45,9 @@ you need roughly $11,000 of equity. Run `COLLECT_MT5_SPECS.bat` once so the spec
 
 1. Run `INSTALL_MT5_DESK.bat`. It copies `SPARKZ_Desk.mq5` into every MT5 terminal and saves your bridge token for it
    (`Common\Files\sparkz_desk.txt`; the token is never printed).
+   It lists every MT5 it installed into. If yours is not listed (a portable MT5, or SPARKZ_Desk doesn't appear in
+   MetaEditor), open MT5 → File → Open Data Folder, copy that folder's path, and run
+   `INSTALL_MT5_DESK.bat "that folder"` from Command Prompt. In MetaEditor, right-click Experts → Refresh.
 2. In MT5 press **F4** (MetaEditor), open `Experts\SPARKZ_Desk.mq5`, press **F7** (compile).
 3. MT5 → Tools → Options → Expert Advisors → tick **Allow WebRequest for listed URL** and add `http://127.0.0.1:8010`.
 4. Drag **SPARKZ_Desk** from the Navigator onto each chart (for example `XAUUSDm`). Allow Algo Trading isn't needed.
