@@ -52,7 +52,7 @@ export function Panel({ title, right, children, className = "" }: { title?: stri
 export function Table({ head, rows, align, empty = "Nothing yet." }: { head: string[]; rows: React.ReactNode[][]; align?: ("l" | "r")[]; empty?: string }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <div className="overflow-x-auto -mx-1">
+    <div className="overflow-x-auto -mx-1" tabIndex={0} role="region" aria-label={`Table: ${head.filter(Boolean).slice(0, 3).join(", ")}`}>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-base-border text-left text-base-muted text-[11px] uppercase tracking-wider">

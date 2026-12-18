@@ -154,9 +154,10 @@ def test_dashboard_page_is_never_cached(client):
     from app.main import DIST
     if not (DIST / "index.html").exists():
         pytest.skip("dashboard not built")
-    r = client.get("/approvals")
+    r = client.get("/")
     assert r.status_code == 200 and "no-store" in r.headers.get("cache-control", "")
-    assert "no-store" in client.get("/").headers.get("cache-control", "")
+    old = client.get("/approvals", follow_redirects=False)          # an old bookmark: sent to the dashboard page
+    assert old.status_code == 307 and old.headers["location"] == "/#approvals"
 
 
 def test_positions_endpoint_and_direction_setting(client):

@@ -80,14 +80,14 @@ function MarketsSection({ rows, traded }: { rows: ResearchMarketRow[]; traded: R
                 <tr key={`${first.symbol}${first.timeframe}`} className="border-b border-base-border/50 font-mono-nums">
                   <td className="px-3 py-2 font-sans">
                     {first.market} <span className="text-base-muted">· {TF_LABEL[first.timeframe]}</span>
-                    <span className="block font-mono-nums text-[11px] text-base-muted">
+                    <span className="block font-mono-nums text-xs text-base-muted">
                       {first.start} → {first.end}
                     </span>
                   </td>
                   {(["buy", "both", "sell"] as const).map((side) => (
                     <td key={side} className="px-3 py-2 text-right">
                       <span className={toneClass(by[side].full.return_pct)}>{pct(by[side].full.return_pct, 0)}</span>
-                      <span className="block text-[11px] text-base-muted">
+                      <span className="block text-xs text-base-muted">
                         PF {by[side].full.profit_factor?.toFixed(2) ?? "—"} · {by[side].full.trades} trades
                       </span>
                     </td>
@@ -95,7 +95,7 @@ function MarketsSection({ rows, traded }: { rows: ResearchMarketRow[]; traded: R
                   <td className={`px-3 py-2 text-right ${toneClass(first.hold_pct)}`}>{pct(first.hold_pct, 0)}</td>
                   <td className="px-3 py-2 text-right">
                     {by.buy.periods.profitable}/{by.buy.periods.count}
-                    <span className="block text-[11px] text-base-muted">per {by.buy.periods.kind}</span>
+                    <span className="block text-xs text-base-muted">per {by.buy.periods.kind}</span>
                   </td>
                   <td className="px-3 py-2">
                     {tradedHere ? (
@@ -112,7 +112,7 @@ function MarketsSection({ rows, traded }: { rows: ResearchMarketRow[]; traded: R
           </tbody>
         </table>
       </div>
-      <p className="px-4 py-3 text-[11px] text-base-muted border-t border-base-border">
+      <p className="px-4 py-3 text-xs text-base-muted border-t border-base-border">
         PF = profit factor (gross profit ÷ gross loss). Profitable periods counts {`six-week windows (hourly)`} or calendar
         years (daily) in which buy-only made money; those counts shift noticeably with where the windows start, so read
         the full-period results first.
@@ -172,7 +172,7 @@ function SensitivitySection({ rows }: { rows: ResearchSensitivity[] }) {
                         style={{ left: `${x(r.default.return_pct)}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-[10px] text-base-muted">
+                    <div className="flex justify-between text-xs text-base-muted">
                       <span>{pct(r.min_pct, 0)}</span>
                       <span>{pct(r.max_pct, 0)}</span>
                     </div>
@@ -185,7 +185,7 @@ function SensitivitySection({ rows }: { rows: ResearchSensitivity[] }) {
             </tbody>
           </table>
         </div>
-        <p className="text-[11px] text-base-muted">
+        <p className="text-xs text-base-muted">
           Rank 1 is the best of the {(rows[0]?.count ?? 0) + 1} settings tried. A mid-table rank means the current
           settings were not picked because they happened to do best on this data. All results are on the same period
           of history, so this shows the strategy is not fragile, not that it will keep working.

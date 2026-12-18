@@ -185,8 +185,15 @@ function ManualActuals({ sid, onDone }: { sid: string; onDone: () => void }) {
   const [v, setV] = useState<Dict>({ source: "bls.gov CPI news release" });
   const [msg, setMsg] = useState<string | null>(null);
   const send = async () => {
-    const body: Dict = { source: v.source };
-    for (const [k] of FIG) if (v[k] !== undefined && v[k] !== "") body[k] = Number(v[k]);
+    const body: Dict = { source: String(v.source ?? "").trim() };
+    if (!body.source) { setMsg("enter where the figures come from"); return; }
+    for (const [k, n] of FIG) {
+      if (v[k] === undefined || String(v[k]).trim() === "") continue;
+      const x = Number(String(v[k]).replace(",", "."));
+      if (!Number.isFinite(x) || Math.abs(x) > 50) { setMsg(`${n}: type a percentage such as 0.3 or -0.1`); return; }
+      body[k] = x;
+    }
+    if (Object.keys(body).length === 1) { setMsg("enter at least one figure"); return; }
     try { await post(`/api/news/intel/${sid}/actuals`, body); setMsg("saved: labelled as entered by you"); onDone(); } catch (e) { setMsg((e as Error).message); }
   };
   return (

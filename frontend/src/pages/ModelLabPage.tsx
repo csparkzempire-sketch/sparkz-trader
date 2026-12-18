@@ -44,6 +44,7 @@ export default function ModelLabPage() {
       <div className="px-4 md:px-6 pb-6 flex flex-wrap items-center gap-3 md:gap-4">
         <SymbolTimeframePicker />
         <select
+          aria-label="Model type"
           value={modelType}
           onChange={(e) => setModelType(e.target.value)}
           className="bg-base-bg border border-base-border rounded px-2 py-1.5 text-sm text-base-text"
@@ -120,7 +121,7 @@ export default function ModelLabPage() {
                     </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-base-muted mt-3">
+                <p className="text-xs text-base-muted mt-3">
                   Feature importance reflects the model's internal weighting, not causal influence on price.
                 </p>
               </div>

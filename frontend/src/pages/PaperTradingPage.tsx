@@ -261,8 +261,8 @@ function EvaluationSection({ evaluation: e, accountName }: { evaluation: PaperEv
     <Section title="Paper vs Backtest">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span className={`text-sm font-semibold ${tone}`}>{e.verdict}</span>
-        {e.targets_source && <span className="text-[11px] text-base-muted">Targets fixed from {e.targets_source}</span>}
-        {e.targets_reset_reason && <span className="text-[11px] text-base-muted">Targets reset: {e.targets_reset_reason}</span>}
+        {e.targets_source && <span className="text-xs text-base-muted">Targets fixed from {e.targets_source}</span>}
+        {e.targets_reset_reason && <span className="text-xs text-base-muted">Targets reset: {e.targets_reset_reason}</span>}
       </div>
       <div className="h-1.5 bg-base-bg rounded overflow-hidden border border-base-border mb-3" title="Closed trades toward the evaluation point">
         <div className="h-full bg-accent-brand" style={{ width: `${progress}%` }} />
@@ -305,7 +305,7 @@ function ReadinessSection({ readiness: r }: { readiness: PaperReadiness }) {
     <Section title="Live-trading readiness">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span className={`text-sm font-semibold ${READY_STYLE[r.status]}`}>{r.label}</span>
-        {r.total > 0 && <span className="text-[11px] text-base-muted">{r.met} of {r.total} conditions met</span>}
+        {r.total > 0 && <span className="text-xs text-base-muted">{r.met} of {r.total} conditions met</span>}
       </div>
       {r.note && <p className="text-xs text-base-muted mb-2">{r.note}</p>}
       {r.items.length > 0 && (
@@ -318,7 +318,7 @@ function ReadinessSection({ readiness: r }: { readiness: PaperReadiness }) {
           ])}
         />
       )}
-      <p className="text-[11px] text-base-muted mt-2">
+      <p className="text-xs text-base-muted mt-2">
         A checklist only: nothing trades live from here. "Ready" means a candidate for a small, separately set-up live test.
       </p>
     </Section>
@@ -334,7 +334,7 @@ function NormsSection({ norms: n }: { norms: PaperNorms }) {
     <Section title="Normal-losses check">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span className={`text-sm font-semibold ${outside ? "text-accent-down" : "text-accent-up"}`}>{n.verdict}</span>
-        <span className="text-[11px] text-base-muted">
+        <span className="text-xs text-base-muted">
           Compared with the worst of {n.backtest_trades.toLocaleString()} backtest trades over {n.backtest_days.toLocaleString()} days
         </span>
       </div>
@@ -368,7 +368,7 @@ function NormsSection({ norms: n }: { norms: PaperNorms }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wider text-base-muted mb-2">{title}</div>
+      <div className="text-xs uppercase tracking-wider text-base-muted mb-2">{title}</div>
       {children}
     </div>
   );

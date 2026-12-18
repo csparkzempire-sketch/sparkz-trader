@@ -44,6 +44,7 @@ export default function PredictionPage() {
       <div className="px-4 md:px-6 pb-6 flex flex-wrap items-center gap-3 md:gap-4">
         <SymbolTimeframePicker />
         <select
+          aria-label="Model"
           value={selectedModel}
           onChange={(e) => setSelectedModel(e.target.value)}
           className="bg-base-bg border border-base-border rounded px-2 py-1.5 text-sm text-base-text w-full sm:w-auto sm:min-w-[240px]"

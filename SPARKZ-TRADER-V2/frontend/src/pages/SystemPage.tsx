@@ -46,7 +46,7 @@ export default function SystemPage({ live }: { live: Dict | null }) {
             rows={(cfg?.presets ?? []).map((p: Dict) => [p.name, p.grid, p.sizing, p.target, p.max_positions,
               <span>{p.high_risk.length > 0 && <HighRisk />}{p.video_style_mode && <span className="text-xs text-base-muted"> approximation of the video, not its algorithm</span>}</span>])} />
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <select className={`${inputCls} w-64`} value={preset} onChange={(e) => setPreset(e.target.value)}>
+            <select aria-label="Preset" className={`${inputCls} w-64`} value={preset} onChange={(e) => setPreset(e.target.value)}>
               <option value="">default</option>{(cfg?.presets ?? []).map((p: Dict) => <option key={p.name}>{p.name}</option>)}
             </select>
             <Button kind="ghost" onClick={restart}>Start a new paper session</Button>
