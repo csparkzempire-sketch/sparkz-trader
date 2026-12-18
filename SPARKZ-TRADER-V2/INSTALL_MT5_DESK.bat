@@ -12,24 +12,40 @@ if not exist ".env" (
   echo No .env yet: run SETUP_SPARKZ.bat once first.
   goto :end
 )
-set "MQ=%APPDATA%\MetaQuotes\Terminal"
-if not exist "%MQ%" (
-  echo MT5 was not found for this Windows user. Open MT5 once, then run this again.
+set "SRC=%~dp0bridge\mt5\SPARKZ_Desk.mq5"
+if not exist "%SRC%" (
+  echo SPARKZ_Desk.mq5 is not in bridge\mt5: this copy of SPARKZ is older than the analysis desk.
+  echo Run "git pull" in this folder, then run INSTALL_MT5_DESK.bat again.
   goto :end
 )
 
 set "COPIED="
-for /d %%D in ("%MQ%\*") do (
-  if exist "%%D\MQL5\Experts" (
-    copy /Y "bridge\mt5\SPARKZ_Desk.mq5" "%%D\MQL5\Experts\SPARKZ_Desk.mq5" >nul
-    echo Copied to %%D\MQL5\Experts
-    set "COPIED=1"
+rem an MT5 data folder given by hand (portable MT5, or an MT5 not listed below):
+rem   INSTALL_MT5_DESK.bat "the folder that File, Open Data Folder shows in MT5"
+if not "%~1"=="" (
+  if exist "%~1\MQL5\Experts" (
+    call :copyto "%~1"
+  ) else (
+    echo "%~1" has no MQL5\Experts folder. In MT5 use File ^> Open Data Folder and give that folder.
+  )
+)
+
+set "MQ=%APPDATA%\MetaQuotes\Terminal"
+if exist "%MQ%" (
+  for /d %%D in ("%MQ%\*") do (
+    if exist "%%D\MQL5\Experts" call :copyto "%%D"
   )
 )
 if not defined COPIED (
-  echo No MT5 data folder with MQL5\Experts was found. In MT5: File ^> Open Data Folder, then copy
-  echo bridge\mt5\SPARKZ_Desk.mq5 into MQL5\Experts yourself.
+  echo SPARKZ_Desk was NOT installed: no MT5 data folder was found.
+  echo In MT5: File ^> Open Data Folder, open MQL5\Experts, and copy this file into it:
+  echo   %SRC%
+  echo Or run: INSTALL_MT5_DESK.bat "the data folder MT5 opened"
+  goto :end
 )
+echo.
+echo If your MT5 is not in the list above, it keeps its files elsewhere: in MT5 use File ^> Open Data Folder and run
+echo   INSTALL_MT5_DESK.bat "that folder"
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0bridge\mt5\save_desk_token.ps1" -EnvFile "%~dp0.env"
 
@@ -42,3 +58,20 @@ echo SPARKZ must be running (START_SPARKZ.bat). The lines update every minute.
 :end
 echo.
 pause
+exit /b
+
+:copyto
+copy /Y "%SRC%" "%~1\MQL5\Experts\SPARKZ_Desk.mq5" >nul 2>nul
+if exist "%~1\MQL5\Experts\SPARKZ_Desk.mq5" (
+  fc /b "%SRC%" "%~1\MQL5\Experts\SPARKZ_Desk.mq5" >nul 2>nul
+  if not errorlevel 1 (
+    echo Installed in %~1\MQL5\Experts
+    if exist "%~1\origin.txt" (
+      for /f "usebackq delims=" %%O in (`type "%~1\origin.txt"`) do echo   ^(this is the MT5 at %%O^)
+    )
+    set "COPIED=1"
+    exit /b
+  )
+)
+echo Could NOT copy into %~1\MQL5\Experts ^(is MetaEditor holding the file open? close it and run this again^)
+exit /b
