@@ -51,3 +51,20 @@ def test_one_release_number_everywhere():
     assert f'version="{top}"' in (ROOT / "backend" / "app" / "main.py").read_text()
     assert f'version="{top}"' in (ROOT / "SPARKZ-TRADER-V2" / "backend" / "app" / "main.py").read_text()
     assert (ROOT / "LICENSE").read_text().startswith("SPARKZ Trader\nCopyright (c) 2026 C-SPARKZ EMPIRE. All rights reserved.")
+
+
+def test_vercel_serves_every_page():
+    """Every research-site page (App.tsx routes) and the public pages have a Vercel rewrite to a real file.
+    cleanUrls stays off: with it, rewrites to /index.html answered 404 on the live site."""
+    import json
+    import re as _re
+    cfg = json.loads((ROOT / "vercel.json").read_text())
+    assert not cfg.get("cleanUrls")
+    rewrites = {r["source"]: r["destination"] for r in cfg["rewrites"]}
+    app = (ROOT / "frontend" / "src" / "App.tsx").read_text()
+    routes = set(_re.findall(r'<Route path="(/[a-z-]+)"', app))
+    assert routes and all(rewrites.get(r) == "/index.html" for r in routes), routes - set(rewrites)
+    assert rewrites["/privacy"] == "/privacy.html" and rewrites["/terms"] == "/terms.html"
+    v2 = json.loads((ROOT / "SPARKZ-TRADER-V2" / "frontend" / "vercel.json").read_text())
+    assert not v2.get("cleanUrls")
+    assert {r["source"]: r["destination"] for r in v2["rewrites"]}["/app"] == "/mobile.html"
