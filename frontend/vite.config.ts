@@ -30,6 +30,7 @@ function seoFiles(): Plugin {
 
 export default defineConfig({
   plugins: [react(), seoFiles()],
+  define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? "") },
   server: {
     port: 5173,
     proxy: {

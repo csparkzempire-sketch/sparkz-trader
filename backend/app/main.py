@@ -33,7 +33,7 @@ app = FastAPI(
         "not guarantee future results. Paper trading only — no real-money "
         "trading is enabled by default."
     ),
-    version="0.1.0",
+    version="1.0.0",
     lifespan=lifespan,
 )
 

@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/csparkzempire-sketch/sparkz-trader/actions/workflows/ci.yml/badge.svg)](https://github.com/csparkzempire-sketch/sparkz-trader/actions/workflows/ci.yml)
 
+**Version 1.0.0** (19 December 2026) · [Changelog](CHANGELOG.md) · Proprietary: all rights reserved, see [LICENSE](LICENSE)
+
 A quantitative research, backtesting, and paper-trading platform for FX (starting
 with EUR/USD). Built for C-Sparkz Empire.
 
@@ -569,3 +571,8 @@ the backtested trading metrics, not just accuracy/F1/ROC-AUC.
    actions, exchange sessions and holidays).
 3. Download real history for GBP/USD, USD/JPY, BTC and ETH and check the
    default spread/slippage figures against your actual broker's quotes.
+
+## Licence
+
+Copyright (c) 2026 C-SPARKZ EMPIRE. All rights reserved. This repository is public so it can be viewed, but no
+licence is granted to use, copy, modify or distribute it without written permission. See [LICENSE](LICENSE).
