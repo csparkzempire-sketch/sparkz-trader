@@ -37,3 +37,17 @@ def test_consent_banner_never_loads_analytics_without_a_yes():
     # loadAnalytics is called only after the stored choice is "yes" or the Accept button is clicked
     assert js.count("loadAnalytics()") - js.count("function loadAnalytics()") == 2
     assert 'if (v === "yes") loadAnalytics();' in js and 'save("yes"); close(el); loadAnalytics();' in js
+
+
+def test_one_release_number_everywhere():
+    """CHANGELOG.md's latest version is the version of both dashboards, the dashboard server and the research API."""
+    import json
+    import re as _re
+    from app.api.system import RELEASE
+    top = _re.search(r"^## \[(\d+\.\d+\.\d+)\]", (ROOT / "CHANGELOG.md").read_text(), _re.M).group(1)
+    assert RELEASE == top
+    for pkg in (ROOT / "frontend" / "package.json", ROOT / "SPARKZ-TRADER-V2" / "frontend" / "package.json"):
+        assert json.loads(pkg.read_text())["version"] == top, pkg
+    assert f'version="{top}"' in (ROOT / "backend" / "app" / "main.py").read_text()
+    assert f'version="{top}"' in (ROOT / "SPARKZ-TRADER-V2" / "backend" / "app" / "main.py").read_text()
+    assert (ROOT / "LICENSE").read_text().startswith("SPARKZ Trader\nCopyright (c) 2026 C-SPARKZ EMPIRE. All rights reserved.")

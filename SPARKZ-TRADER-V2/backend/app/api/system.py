@@ -21,6 +21,9 @@ class RestartBody(BaseModel):
     overrides: dict | None = None
 
 
+RELEASE = "1.0.0"          # SPARKZ Trader release (CHANGELOG.md); bump together with the package.json versions
+
+
 def _version() -> dict:
     """The code this server runs: git commit and folder, so an old copy still running is easy to spot."""
     import subprocess
@@ -37,7 +40,7 @@ def _version() -> dict:
     if idx.exists():
         from datetime import datetime, timezone
         built = datetime.fromtimestamp(idx.stat().st_mtime, timezone.utc).isoformat(timespec="seconds")
-    return {"commit": commit, "folder": str(root), "dashboard_built": built, "features": ["chart_scan"]}
+    return {"version": RELEASE, "commit": commit, "folder": str(root), "dashboard_built": built, "features": ["chart_scan"]}
 
 
 VERSION = _version()

@@ -1,5 +1,7 @@
 # SPARKZ TRADER V2
 
+**SPARKZ Trader 1.0.0** · [Changelog](../CHANGELOG.md) · All rights reserved, see [LICENSE](../LICENSE)
+
 **Broker-connected market data + adaptive grid & basket simulator.**
 
 Real (or synthetic) prices go in. A grid/basket strategy decides. Every order is **simulated** against a

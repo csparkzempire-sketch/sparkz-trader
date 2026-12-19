@@ -118,6 +118,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           Paper trading only. No real-money orders are placed. Historical performance does not guarantee future
           results.
           <a href="https://csparkz-empire.vercel.app" target="_blank" rel="noopener noreferrer" className="mt-2 block font-semibold tracking-wide text-base-muted hover:text-base-text">Powered by C-SPARKZ EMPIRE</a>
+          {__APP_VERSION__ && <div className="mt-1">Version {__APP_VERSION__}</div>}
           <nav aria-label="Site" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
             <a href="/privacy" className="hover:text-base-text hover:underline">Privacy</a>
             <a href="/terms" className="hover:text-base-text hover:underline">Terms</a>

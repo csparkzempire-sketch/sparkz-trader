@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI):
     await STATE.stop_loop()
 
 
-app = FastAPI(title="SPARKZ TRADER V2", description="Market data + adaptive grid & basket SIMULATOR. "
+app = FastAPI(title="SPARKZ TRADER V2", version="1.0.0", description="Market data + adaptive grid & basket SIMULATOR. "
               "No live trading.", lifespan=lifespan)
 def dashboard_key_ok(key: str | None, ip: str = "local") -> bool:
     """A login token or (older pages) the password itself; always true when no dashboard password is set (on your

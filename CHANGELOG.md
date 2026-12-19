@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to SPARKZ Trader. Versions follow [semantic versioning](https://semver.org): 1.x keeps the
+current setup working; a 2.0 would mean something you must change on your side.
+
+## [1.0.0] - 2026-12-19
+
+The first official release. It brings together everything built since September 2026 (pull requests #1 to #78).
+
+### Research site (`frontend/`, `backend/`, live at sparkz-trader.vercel.app)
+- FX and crypto market data, indicators, market regimes, ML probability estimates, cost-aware backtests with
+  look-ahead checks, walk-forward tests and stress tests (#1, #2, #14, #17).
+- Paper-trading accounts with fixed targets, drawdown halts, live-trading readiness checklist and hourly updates
+  from the `paper-trading` branch (#3, #4, #7, #8, #15, #16, #18, #20).
+- Research results page and hosted Paper Desk (#9, #10, #11, #12, #19).
+- Landing page with one call to action, privacy policy, terms, cookie consent, consent-gated Vercel Web
+  Analytics, SEO, social preview image and accessibility fixes (#78).
+
+### SPARKZ dashboard, robot and phone app (`SPARKZ-TRADER-V2/`)
+- Market data from MOCK, Yahoo, OANDA, Dukascopy and MetaTrader 5; candle archives and downloaders (#21, #23, #24, #25).
+- Adaptive grid and basket simulator, market structure, structure setups and walk-forward filters (#21, #26, #27).
+- MT5 bridge: live quotes, demo execution, real-account execution behind explicit switches, real stop loss and
+  take profit, safer execution (stale price, order check, never twice, reconnect) (#27, #30, #31, #48, #57).
+- Market assistant across timeframes and strategies, chart page with scans and price-action map (#29, #39-#42, #65, #67, #69).
+- Multi-market robot with Off / Ask me / Automatic, trade approvals, total risk limit, direction switch, margin
+  guard, account guard on MT5 equity (#44, #48, #50, #62, #70, #72).
+- Telegram alerts, weekly report and pause / resume / status commands (#37, #51, #56).
+- Economic news centre, news filter, news intelligence and news performance engines (#54, #71, #74).
+- Hybrid strategy selector with validation review and provisional status; read-only MT5 specification collector (#73).
+- Candlestick, chart-pattern and SPARKZ Quant engines, and SUMI unified market intelligence, all in shadow mode (#74).
+- Demo forward test of every strategy side by side on the MT5 demo account (#75).
+- Analysis desk: manual-trading setups for every watched market, drawn on the dashboard and in MT5 with the
+  drawing-only `SPARKZ_Desk` expert (#76, #77).
+- Installable phone app (PWA) with secure login, live updates and remote controls (#60, #61, #64).
+- One-click Windows start, auto-start on a VPS, phone access through a Cloudflare tunnel (#43, #46, #47, #54, #56, #68).
+- Login dialog with spam trap, HTTPS behind a public proxy, security headers, compression, real 404 page (#78).
+
+### Research and studies
+- Edge searches on gold, EURUSD, GBPUSD, USDJPY, crypto, yen crosses, US indices and oil; lot-escalation,
+  compounding, break-even and split-exit studies. Published results include the strategies that failed (#32-#36, #38, #52, #53, #66, #70).
+- The recommended setup (daily trend-following on gold, BTC and ETH) is the only strategy family with a positive
+  record after costs; everything else stays in shadow or demo.
+
+### Safety defaults in 1.0.0
+- Real-money trading stays locked unless it is switched on deliberately on the PC; the demo forward test only
+  trades demo accounts; new engines run in shadow mode; the risk manager is the final authority.
+
+### Licence
+- SPARKZ Trader is proprietary: all rights reserved by C-SPARKZ EMPIRE (see `LICENSE`).
+
+[1.0.0]: https://github.com/csparkzempire-sketch/sparkz-trader/releases/tag/v1.0.0
