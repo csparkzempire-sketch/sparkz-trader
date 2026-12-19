@@ -589,6 +589,8 @@ It is a PWA built from `frontend/mobile.html` and `frontend/src/mobile`, served 
 restart. Other Telegram commands: **/status** (robots, open trades, total risk, MT5 balance), **/link**, **/help**.
 Only `TELEGRAM_CHAT_ID` is obeyed.
 
+**Permanent address and sparkz-trader.vercel.app**: `SETUP_FIXED_ADDRESS.bat` gives SPARKZ a fixed https address on your own domain, and the Vercel site opens it. See `docs/FIXED_ADDRESS.md`.
+
 **Dashboard on your phone from anywhere** (`phone/phone_access.py`): with `PHONE_ACCESS=on` (SETUP_SPARKZ.bat asks),
 START_SPARKZ.bat opens a free Cloudflare quick tunnel to the dashboard (window "SPARKZ 3 - phone access") and sends
 its https address to Telegram; **/link** gives it any time (it changes at each start). It refuses to run without

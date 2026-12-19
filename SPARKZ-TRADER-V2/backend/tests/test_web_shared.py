@@ -54,17 +54,38 @@ def test_one_release_number_everywhere():
 
 
 def test_vercel_serves_every_page():
-    """Every research-site page (App.tsx routes) and the public pages have a Vercel rewrite to a real file.
-    cleanUrls stays off: with it, rewrites to /index.html answered 404 on the live site."""
+    """sparkz-trader.vercel.app is the SPARKZ front door (site/ + web-shared/): it serves its pages, sends the old
+    research-site addresses home, and cleanUrls stays off (with it, rewrites to .html files answered 404)."""
     import json
-    import re as _re
     cfg = json.loads((ROOT / "vercel.json").read_text())
     assert not cfg.get("cleanUrls")
+    assert cfg["buildCommand"] == "node scripts/build_site.mjs" and cfg["outputDirectory"] == "site-dist"
     rewrites = {r["source"]: r["destination"] for r in cfg["rewrites"]}
-    app = (ROOT / "frontend" / "src" / "App.tsx").read_text()
-    routes = set(_re.findall(r'<Route path="(/[a-z-]+)"', app))
-    assert routes and all(rewrites.get(r) == "/index.html" for r in routes), routes - set(rewrites)
-    assert rewrites["/privacy"] == "/privacy.html" and rewrites["/terms"] == "/terms.html"
+    assert rewrites == {"/privacy": "/privacy.html", "/terms": "/terms.html"}
+    redirects = {r["source"]: r["destination"] for r in cfg["redirects"]}
+    assert redirects["/overview"] == "/" and redirects["/api/(.*)"] == "/"
+    page = (ROOT / "site" / "index.html").read_text()
+    for ref in ("/config.js", "/launcher.js", "/consent.js", "/site.css", "/privacy", "/terms", "/og-image.png"):
+        assert ref in page
     v2 = json.loads((ROOT / "SPARKZ-TRADER-V2" / "frontend" / "vercel.json").read_text())
     assert not v2.get("cleanUrls")
     assert {r["source"]: r["destination"] for r in v2["rewrites"]}["/app"] == "/mobile.html"
+
+
+def test_front_door_build(tmp_path):
+    """scripts/build_site.mjs puts the pages, icons and a config.js with a clean https address into site-dist/."""
+    import os
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    env = dict(os.environ, SPARKZ_SERVER_URL="https://Sparkz.Example.com/", SITE_URL="https://front.example.com")
+    subprocess.run(["node", str(ROOT / "scripts" / "build_site.mjs")], check=True, env=env, capture_output=True)
+    out = ROOT / "site-dist"
+    assert (out / "config.js").read_text() == 'window.SPARKZ_SERVER = "https://sparkz.example.com";\n'
+    for name in ("index.html", "launcher.js", "privacy.html", "terms.html", "404.html", "consent.js", "og-image.png"):
+        assert (out / name).is_file(), name
+    assert "<loc>https://front.example.com/privacy</loc>" in (out / "sitemap.xml").read_text()
+    env["SPARKZ_SERVER_URL"] = "javascript:alert(1)"                  # anything but an https address is ignored
+    subprocess.run(["node", str(ROOT / "scripts" / "build_site.mjs")], check=True, env=env, capture_output=True)
+    assert (out / "config.js").read_text() == 'window.SPARKZ_SERVER = "";\n'

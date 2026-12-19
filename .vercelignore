@@ -5,3 +5,10 @@ models/
 backend/tests/
 frontend/node_modules/
 frontend/dist/
+# The website is now only the SPARKZ front door (site/ + web-shared/ + scripts/build_site.mjs, see vercel.json):
+# the old research site's API and the rest of the repository are not uploaded to Vercel.
+/api
+/backend/
+/data/
+/frontend/
+/SPARKZ-TRADER-V2/

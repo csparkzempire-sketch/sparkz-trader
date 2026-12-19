@@ -3,6 +3,18 @@
 All notable changes to SPARKZ Trader. Versions follow [semantic versioning](https://semver.org): 1.x keeps the
 current setup working; a 2.0 would mean something you must change on your side.
 
+## [Unreleased]
+
+### Changed
+- sparkz-trader.vercel.app is now the SPARKZ front door: it checks that your SPARKZ is online and opens the current
+  dashboard (or the phone app on phones). The old research site is retired from Vercel, and its addresses redirect.
+### Added
+- `SETUP_FIXED_ADDRESS.bat`: a permanent https address for SPARKZ through a named Cloudflare tunnel. START_SPARKZ
+  opens it at every start, and setup works again on a second machine such as a VPS (`docs/FIXED_ADDRESS.md`).
+- `/api/ping`: a login-free "is SPARKZ online" check for the front door.
+### Fixed
+- The research site's pages answered 404 on Vercel (#80).
+
 ## [1.0.0] - 2026-12-19
 
 The first official release. It brings together everything built since September 2026 (pull requests #1 to #78).

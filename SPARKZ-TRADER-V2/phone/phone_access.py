@@ -3,9 +3,14 @@ Phone access: your SPARKZ dashboard on your phone from anywhere, through a free 
 
   python phone/phone_access.py        (START_SPARKZ.bat runs it when .env has PHONE_ACCESS=on)
 
-It starts `cloudflared tunnel --url http://127.0.0.1:8010` (a Cloudflare "quick tunnel": no account, no router
-settings), reads the https://....trycloudflare.com address it prints, saves it in data/phone_link.txt and sends it
-to your Telegram. The address changes at every start; Telegram /link always gives the current one.
+Two modes:
+  * fixed address (after SETUP_FIXED_ADDRESS.bat; .env has PUBLIC_HOSTNAME=sparkz.yourdomain.com): it runs your
+    named Cloudflare tunnel, so SPARKZ is always at https://sparkz.yourdomain.com, and sparkz-trader.vercel.app
+    can open it. See docs/FIXED_ADDRESS.md.
+  * quick tunnel (no PUBLIC_HOSTNAME): `cloudflared tunnel --url http://127.0.0.1:8010` (no account, no router
+    settings); it reads the https://....trycloudflare.com address cloudflared prints. That address changes at every
+    start; Telegram /link always gives the current one.
+Either way the address is saved in data/phone_link.txt and sent to your Telegram.
 
 Safety: it refuses to start unless a dashboard password is set (SPARKZ_DASHBOARD_PASSWORD_HASH from the setup, or
 an older plain SPARKZ_DASHBOARD_PASSWORD of at least 10 characters): on the internet every
@@ -151,6 +156,39 @@ def clear_link() -> None:
         pass
 
 
+TUNNEL_NAME = "sparkz"
+HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+CONNECTED = re.compile(r"Registered tunnel connection|Connection [0-9a-f-]+ registered", re.I)
+
+
+def fixed_hostname(environ=os.environ) -> str | None:
+    """PUBLIC_HOSTNAME from .env (set by SETUP_FIXED_ADDRESS.bat), lower-cased, or None for quick-tunnel mode."""
+    h = environ.get("PUBLIC_HOSTNAME", "").strip().lower().removeprefix("https://").removeprefix("http://").rstrip("/")
+    if not h:
+        return None
+    if not HOST_RE.match(h):
+        raise SystemExit(f"PUBLIC_HOSTNAME={h!r} in .env is not a web address such as sparkz.yourdomain.com. "
+                         "Run SETUP_FIXED_ADDRESS.bat again.")
+    return h
+
+
+def tunnel_command(exe: str, port: str, hostname: str | None, environ=os.environ) -> list[str]:
+    if hostname:
+        name = environ.get("TUNNEL_NAME", TUNNEL_NAME).strip() or TUNNEL_NAME
+        return [exe, "tunnel", "--no-autoupdate", "run", "--url", f"http://127.0.0.1:{port}", name]
+    return [exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"]
+
+
+def watch_fixed(lines, hostname: str, on_link) -> str | None:
+    """A named tunnel prints no address: the link is the fixed one, once Cloudflare reports a connection."""
+    for line in lines:
+        if CONNECTED.search(line):
+            link = f"https://{hostname}"
+            on_link(link)
+            return link
+    return None
+
+
 def watch(lines, on_link) -> str | None:
     """Reads cloudflared's output until its address appears; returns it (and keeps nothing else)."""
     for line in lines:
@@ -166,11 +204,12 @@ def main() -> None:
     why = check_password()
     if why:
         raise SystemExit(why)
+    hostname = fixed_hostname()
     exe = find_cloudflared()
     port = os.environ.get("SPARKZ_PORT", "8010")
-    print(f"Opening phone access to http://127.0.0.1:{port} ...")
+    print(f"Opening {'your fixed address https://' + hostname if hostname else 'phone access'} to http://127.0.0.1:{port} ...")
     try:
-        proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+        proc = subprocess.Popen(tunnel_command(exe, port, hostname),
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
                                 encoding="utf-8", errors="replace")
     except OSError as e:
@@ -180,12 +219,19 @@ def main() -> None:
         save_link(link)
         print(f"\nThe SPARKZ phone app: {link}/app   (full dashboard: {link})\n(it asks for your dashboard "
               "password; Telegram /link gives this address any time)\n")
-        telegram(f"📱 SPARKZ phone app: {link}/app\nFull dashboard: {link}\nIt asks for your dashboard password. "
-                 "Open the app link and choose \"Install app\" / \"Add to Home Screen\". The address changes each "
-                 "time SPARKZ starts: send /link for the current one.")
+        if hostname:
+            telegram(f"🌐 SPARKZ is online at its fixed address: {link}\nPhone app: {link}/app\n"
+                     "sparkz-trader.vercel.app opens it too. It asks for your dashboard password.")
+        else:
+            telegram(f"📱 SPARKZ phone app: {link}/app\nFull dashboard: {link}\nIt asks for your dashboard password. "
+                     "Open the app link and choose \"Install app\" / \"Add to Home Screen\". The address changes each "
+                     "time SPARKZ starts: send /link for the current one.")
     try:
-        if watch(proc.stdout, found) is None:
-            print("cloudflared stopped before giving an address.")
+        got = watch_fixed(proc.stdout, hostname, found) if hostname else watch(proc.stdout, found)
+        if got is None:
+            print("cloudflared stopped before connecting." + (
+                " If it says the tunnel or its credentials were not found, run SETUP_FIXED_ADDRESS.bat again."
+                if hostname else ""))
         for _ in proc.stdout:                         # keep the tunnel's output flowing while it runs
             pass
         proc.wait()

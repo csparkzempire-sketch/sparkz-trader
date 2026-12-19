@@ -493,28 +493,14 @@ full API smoke-test suite.
 
 ## Hosting on Vercel
 
-The repo is set up to deploy as one Vercel project: `vercel.json` builds the dashboard
-(`frontend/`) as a static site and serves the FastAPI backend as a Python function
-(`api/index.py`) under `/api`, the same path the dashboard uses locally.
+Since December 2026, `sparkz-trader.vercel.app` is the **SPARKZ front door**, not this research site. `vercel.json`
+builds `site/` (plus the shared pages in `web-shared/`) with `node scripts/build_site.mjs`. The page checks that the
+SPARKZ on your PC or VPS is online (`/api/ping`) and opens it: the dashboard on a computer, the phone app on a phone.
+Set the Vercel environment variable `SPARKZ_SERVER_URL` to your SPARKZ address and redeploy. Setup:
+`SPARKZ-TRADER-V2/docs/FIXED_ADDRESS.md`.
 
-1. On vercel.com, **Add New → Project**, import this GitHub repository and keep the
-   settings from `vercel.json` (leave Root Directory empty; no environment variables needed).
-2. That's it: the live paper accounts appear without further setup. The repo's
-   `paper-trading` branch holds them, and the hourly paper run updates it. The function
-   fetches the latest copies from GitHub on `/api/paper` requests (at most every 5 minutes),
-   whichever branch the site was deployed from. To read another repo or branch, set
-   `SPARKZ_PAPER_REPO` / `SPARKZ_PAPER_BRANCH`. Setting `SPARKZ_PAPER_REPO=""` turns the sync off.
-
-Limits of the serverless setup:
-- Functions can only write to `/tmp`, which is cleared when the function goes cold. Market
-  data, trained models, reports and the SQLite database live there, so they're rebuilt as
-  needed and nothing created through the hosted API is kept.
-- Paper accounts are shown read-only, synced from the `paper-trading` branch; the hourly
-  routine, not the site, advances them. The background paper feed (`/paper/feed/start`) doesn't run on Vercel.
-- Requests stop after 300 seconds (`maxDuration`). A backtest or model training on a year of
-  hourly bars takes a few seconds.
-- The function installs the root `requirements.txt`, which omits pyarrow to stay under
-  Vercel's bundle size limit; the data cache then uses pickle files instead of parquet.
+This research site (`frontend/`, `backend/`, `api/index.py`) is retired from Vercel. Its code stays here and still
+runs locally (see "Running it"); the old addresses such as `/overview` redirect to the front door.
 
 ## Risk warnings (read this)
 
