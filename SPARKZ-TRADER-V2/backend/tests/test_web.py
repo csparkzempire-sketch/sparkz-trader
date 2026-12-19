@@ -109,3 +109,11 @@ def test_old_page_bookmarks_match_the_dashboard_menu():
     if not m.DIST.exists():
         pytest.skip("dashboard not built")
     assert ids and ids == m.DASHBOARD_PAGES
+
+
+def test_ping_is_open_to_the_front_door_even_with_a_password(monkeypatch, client):
+    monkeypatch.setenv("SPARKZ_DASHBOARD_PASSWORD_HASH", hash_password("correct horse battery"))
+    r = client.get("/api/ping", headers={"origin": "https://sparkz-trader.vercel.app"})
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["version"]
+    assert r.headers["access-control-allow-origin"] == "*"
+    assert client.get("/api/execution/alerts").status_code == 401          # everything else still needs the login

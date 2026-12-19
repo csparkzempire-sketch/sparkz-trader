@@ -59,7 +59,7 @@ def dashboard_key_ok(key: str | None, ip: str = "local") -> bool:
     return get_auth().request_ok(None, key, ip)            # a token, or (older pages) the password
 
 
-OPEN_PATHS = ("/api/auth/login", "/api/auth/status")
+OPEN_PATHS = ("/api/auth/login", "/api/auth/status", "/api/ping")
 # machine endpoints that check SPARKZ_BRIDGE_TOKEN themselves instead of the dashboard login
 BRIDGE_TOKEN_ROUTES = {("POST", "/api/costs/swaps/report")}
 
@@ -157,6 +157,15 @@ async def mobile_live(ws: WebSocket):
 
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+
+@app.get("/api/ping", include_in_schema=False)
+def ping():
+    """Is SPARKZ online? Answered without a login and to any website (the Vercel front door asks before it sends
+    you here). It says nothing but yes and the release number."""
+    from app.api.system import RELEASE
+    return JSONResponse({"ok": True, "app": "SPARKZ", "version": RELEASE},
+                        headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"})
 
 
 @app.get("/robots.txt", include_in_schema=False)
