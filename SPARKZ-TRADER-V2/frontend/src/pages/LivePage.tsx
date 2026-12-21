@@ -1,4 +1,5 @@
 import { EquityChart, PriceChart } from "../charts/Charts";
+import SessionBadge from "../components/SessionBadge";
 import { label, money, num, pct, price, signedMoney, tone, when } from "../components/format";
 import { Direction, Empty, ErrorBox, KeyValues, Page, PageHeader, Panel, Regime, StatCard, StatGrid, Table } from "../components/ui";
 import { useEffect, useState } from "react";
@@ -213,11 +214,12 @@ function Mt5Execution({ x }: { x: Dict }) {
 }
 
 export default function LivePage({ d }: { d: Dict | null }) {
-  if (!d) return <Page><PageHeader title="Live" /><Empty>Connecting to the robot…</Empty></Page>;
+  if (!d) return <Page><PageHeader title="Live" /><SessionBadge /><Empty>Connecting to the robot…</Empty></Page>;
   return (
     <>
       <PageHeader title="Live" subtitle={`${d.market?.symbol ?? ""} ${d.preset} · ${d.execution?.kind?.startsWith("MT5") ? `orders go to your MT5 ${d.execution.account_type === "REAL" ? "REAL" : "DEMO"} account via ${d.provider?.name ?? "the bridge"}.` : `paper trading on ${d.provider?.name ?? "?"}. Every order is simulated.`}`} />
       <Page>
+        <SessionBadge />
         <div className="grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-5">
           <Market d={d} />
           <Robot d={d} />
