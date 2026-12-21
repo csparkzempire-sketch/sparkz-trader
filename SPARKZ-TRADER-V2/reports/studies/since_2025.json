@@ -1,0 +1,620 @@
+{
+ "cut": "2025-01-20",
+ "seed": 2025,
+ "caveat": "The strategies were chosen on history that includes these years: this compares two periods of the same backtest, it is not a true future test. The demo forward test is (docs/FORWARD_TEST.md).",
+ "trend_following": {
+  "XAUUSD": {
+   "first_trade": "2008-12-31",
+   "last_trade": "2026-10-23",
+   "before": {
+    "trades": 448,
+    "win_rate_pct": 44.9,
+    "avg_r": 0.126,
+    "avg_r_ci95": [
+     0.015,
+     0.239
+    ],
+    "total_r": 56.5,
+    "profit_factor": 1.27,
+    "max_drawdown_r": -10.6,
+    "max_losing_streak": 7
+   },
+   "since": {
+    "trades": 39,
+    "win_rate_pct": 51.3,
+    "avg_r": 0.171,
+    "avg_r_ci95": [
+     -0.18,
+     0.532
+    ],
+    "total_r": 6.7,
+    "profit_factor": 1.42,
+    "max_drawdown_r": -5.3,
+    "max_losing_streak": 7
+   },
+   "p_value_changed": 0.827,
+   "by_direction": {
+    "BUY": {
+     "before": {
+      "trades": 239,
+      "win_rate_pct": 47.7,
+      "avg_r": 0.213,
+      "avg_r_ci95": [
+       0.058,
+       0.371
+      ],
+      "total_r": 50.9,
+      "profit_factor": 1.49,
+      "max_drawdown_r": -13.8,
+      "max_losing_streak": 7
+     },
+     "since": {
+      "trades": 22,
+      "win_rate_pct": 54.5,
+      "avg_r": 0.195,
+      "avg_r_ci95": [
+       -0.262,
+       0.663
+      ],
+      "total_r": 4.3,
+      "profit_factor": 1.49,
+      "max_drawdown_r": -3.4,
+      "max_losing_streak": 3
+     }
+    },
+    "SELL": {
+     "before": {
+      "trades": 209,
+      "win_rate_pct": 41.6,
+      "avg_r": 0.027,
+      "avg_r_ci95": [
+       -0.13,
+       0.192
+      ],
+      "total_r": 5.6,
+      "profit_factor": 1.05,
+      "max_drawdown_r": -18.5,
+      "max_losing_streak": 10
+     },
+     "since": {
+      "trades": 17,
+      "win_rate_pct": 47.1,
+      "avg_r": 0.141,
+      "avg_r_ci95": [
+       -0.382,
+       0.682
+      ],
+      "total_r": 2.4,
+      "profit_factor": 1.33,
+      "max_drawdown_r": -3.2,
+      "max_losing_streak": 5
+     }
+    }
+   },
+   "since_by_half_year": {
+    "2025H1": {
+     "trades": 8,
+     "avg_r": -0.182,
+     "total_r": -1.5
+    },
+    "2025H2": {
+     "trades": 10,
+     "avg_r": 0.5,
+     "total_r": 5.0
+    },
+    "2026H1": {
+     "trades": 10,
+     "avg_r": 0.304,
+     "total_r": 3.0
+    },
+    "2026H2": {
+     "trades": 11,
+     "avg_r": 0.009,
+     "total_r": 0.1
+    }
+   },
+   "verdict": "HOLDING_UP"
+  },
+  "BTCUSD": {
+   "first_trade": "2018-05-07",
+   "last_trade": "2026-10-30",
+   "before": {
+    "trades": 187,
+    "win_rate_pct": 45.5,
+    "avg_r": 0.224,
+    "avg_r_ci95": [
+     0.043,
+     0.403
+    ],
+    "total_r": 41.9,
+    "profit_factor": 1.5,
+    "max_drawdown_r": -8.8,
+    "max_losing_streak": 8
+   },
+   "since": {
+    "trades": 45,
+    "win_rate_pct": 60.0,
+    "avg_r": 0.379,
+    "avg_r_ci95": [
+     0.034,
+     0.729
+    ],
+    "total_r": 17.0,
+    "profit_factor": 2.12,
+    "max_drawdown_r": -2.5,
+    "max_losing_streak": 3
+   },
+   "p_value_changed": 0.449,
+   "by_direction": {
+    "BUY": {
+     "before": {
+      "trades": 104,
+      "win_rate_pct": 50.0,
+      "avg_r": 0.346,
+      "avg_r_ci95": [
+       0.109,
+       0.585
+      ],
+      "total_r": 36.0,
+      "profit_factor": 1.83,
+      "max_drawdown_r": -5.0,
+      "max_losing_streak": 5
+     },
+     "since": {
+      "trades": 19,
+      "win_rate_pct": 57.9,
+      "avg_r": 0.393,
+      "avg_r_ci95": [
+       -0.193,
+       0.969
+      ],
+      "total_r": 7.5,
+      "profit_factor": 2.03,
+      "max_drawdown_r": -2.0,
+      "max_losing_streak": 2
+     }
+    },
+    "SELL": {
+     "before": {
+      "trades": 83,
+      "win_rate_pct": 39.8,
+      "avg_r": 0.071,
+      "avg_r_ci95": [
+       -0.176,
+       0.327
+      ],
+      "total_r": 5.9,
+      "profit_factor": 1.15,
+      "max_drawdown_r": -8.7,
+      "max_losing_streak": 9
+     },
+     "since": {
+      "trades": 26,
+      "win_rate_pct": 61.5,
+      "avg_r": 0.368,
+      "avg_r_ci95": [
+       -0.057,
+       0.818
+      ],
+      "total_r": 9.6,
+      "profit_factor": 2.21,
+      "max_drawdown_r": -2.9,
+      "max_losing_streak": 2
+     }
+    }
+   },
+   "since_by_half_year": {
+    "2025H1": {
+     "trades": 9,
+     "avg_r": 0.436,
+     "total_r": 3.9
+    },
+    "2025H2": {
+     "trades": 10,
+     "avg_r": 0.413,
+     "total_r": 4.1
+    },
+    "2026H1": {
+     "trades": 16,
+     "avg_r": 0.552,
+     "total_r": 8.8
+    },
+    "2026H2": {
+     "trades": 10,
+     "avg_r": 0.015,
+     "total_r": 0.2
+    }
+   },
+   "verdict": "HOLDING_UP"
+  },
+  "ETHUSD": {
+   "first_trade": "2018-12-11",
+   "last_trade": "2026-10-16",
+   "before": {
+    "trades": 163,
+    "win_rate_pct": 49.1,
+    "avg_r": 0.252,
+    "avg_r_ci95": [
+     0.064,
+     0.436
+    ],
+    "total_r": 41.1,
+    "profit_factor": 1.59,
+    "max_drawdown_r": -5.1,
+    "max_losing_streak": 5
+   },
+   "since": {
+    "trades": 43,
+    "win_rate_pct": 55.8,
+    "avg_r": 0.327,
+    "avg_r_ci95": [
+     -0.014,
+     0.669
+    ],
+    "total_r": 14.0,
+    "profit_factor": 1.92,
+    "max_drawdown_r": -5.2,
+    "max_losing_streak": 4
+   },
+   "p_value_changed": 0.725,
+   "by_direction": {
+    "BUY": {
+     "before": {
+      "trades": 92,
+      "win_rate_pct": 54.3,
+      "avg_r": 0.394,
+      "avg_r_ci95": [
+       0.139,
+       0.652
+      ],
+      "total_r": 36.2,
+      "profit_factor": 2.03,
+      "max_drawdown_r": -6.1,
+      "max_losing_streak": 5
+     },
+     "since": {
+      "trades": 19,
+      "win_rate_pct": 63.2,
+      "avg_r": 0.412,
+      "avg_r_ci95": [
+       -0.116,
+       0.939
+      ],
+      "total_r": 7.8,
+      "profit_factor": 2.25,
+      "max_drawdown_r": -4.6,
+      "max_losing_streak": 2
+     }
+    },
+    "SELL": {
+     "before": {
+      "trades": 71,
+      "win_rate_pct": 42.3,
+      "avg_r": 0.068,
+      "avg_r_ci95": [
+       -0.204,
+       0.358
+      ],
+      "total_r": 4.9,
+      "profit_factor": 1.14,
+      "max_drawdown_r": -7.2,
+      "max_losing_streak": 6
+     },
+     "since": {
+      "trades": 24,
+      "win_rate_pct": 50.0,
+      "avg_r": 0.259,
+      "avg_r_ci95": [
+       -0.183,
+       0.725
+      ],
+      "total_r": 6.2,
+      "profit_factor": 1.68,
+      "max_drawdown_r": -3.2,
+      "max_losing_streak": 4
+     }
+    }
+   },
+   "since_by_half_year": {
+    "2025H1": {
+     "trades": 11,
+     "avg_r": 0.498,
+     "total_r": 5.5
+    },
+    "2025H2": {
+     "trades": 12,
+     "avg_r": 0.399,
+     "total_r": 4.8
+    },
+    "2026H1": {
+     "trades": 14,
+     "avg_r": 0.031,
+     "total_r": 0.4
+    },
+    "2026H2": {
+     "trades": 6,
+     "avg_r": 0.557,
+     "total_r": 3.3
+    }
+   },
+   "verdict": "HOLDING_UP"
+  }
+ },
+ "assistant": {
+  "XAUUSD": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 446,
+    "avg_r": 0.118,
+    "win_rate_pct": 44.6,
+    "avg_r_ci95": [
+     0.018,
+     0.219
+    ],
+    "quarters": 65
+   },
+   "since": {
+    "trades": 42,
+    "avg_r": 0.264,
+    "win_rate_pct": 54.8,
+    "avg_r_ci95": [
+     -0.039,
+     0.586
+    ],
+    "quarters": 8
+   },
+   "verdict": "HOLDING_UP",
+   "last_data": "2026-10-31"
+  },
+  "EURUSD": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 457,
+    "avg_r": 0.047,
+    "win_rate_pct": 40.7,
+    "avg_r_ci95": [
+     -0.051,
+     0.15
+    ],
+    "quarters": 64
+   },
+   "since": {
+    "trades": 64,
+    "avg_r": 0.092,
+    "win_rate_pct": 42.2,
+    "avg_r_ci95": [
+     -0.101,
+     0.297
+    ],
+    "quarters": 8
+   },
+   "verdict": "HOLDING_UP",
+   "last_data": "2026-10-31"
+  },
+  "GBPUSD": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 479,
+    "avg_r": -0.059,
+    "win_rate_pct": 38.6,
+    "avg_r_ci95": [
+     -0.151,
+     0.039
+    ],
+    "quarters": 64
+   },
+   "since": {
+    "trades": 55,
+    "avg_r": -0.082,
+    "win_rate_pct": 38.2,
+    "avg_r_ci95": [
+     -0.222,
+     0.03
+    ],
+    "quarters": 8
+   },
+   "verdict": "WEAKER",
+   "last_data": "2026-10-31"
+  },
+  "USDJPY": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 478,
+    "avg_r": 0.001,
+    "win_rate_pct": 40.6,
+    "avg_r_ci95": [
+     -0.104,
+     0.116
+    ],
+    "quarters": 64
+   },
+   "since": {
+    "trades": 49,
+    "avg_r": 0.046,
+    "win_rate_pct": 46.9,
+    "avg_r_ci95": [
+     -0.245,
+     0.301
+    ],
+    "quarters": 8
+   },
+   "verdict": "HOLDING_UP",
+   "last_data": "2026-10-31"
+  },
+  "EURJPY": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 498,
+    "avg_r": -0.029,
+    "win_rate_pct": 37.1,
+    "avg_r_ci95": [
+     -0.121,
+     0.068
+    ],
+    "quarters": 65
+   },
+   "since": {
+    "trades": 51,
+    "avg_r": -0.164,
+    "win_rate_pct": 37.3,
+    "avg_r_ci95": [
+     -0.391,
+     0.058
+    ],
+    "quarters": 8
+   },
+   "verdict": "WEAKER",
+   "last_data": "2026-10-31"
+  },
+  "GBPJPY": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 466,
+    "avg_r": 0.008,
+    "win_rate_pct": 40.1,
+    "avg_r_ci95": [
+     -0.096,
+     0.115
+    ],
+    "quarters": 65
+   },
+   "since": {
+    "trades": 63,
+    "avg_r": -0.226,
+    "win_rate_pct": 33.3,
+    "avg_r_ci95": [
+     -0.498,
+     0.035
+    ],
+    "quarters": 8
+   },
+   "verdict": "WEAKER",
+   "last_data": "2026-10-31"
+  },
+  "USOIL": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 340,
+    "avg_r": 0.07,
+    "win_rate_pct": 44.4,
+    "avg_r_ci95": [
+     -0.047,
+     0.185
+    ],
+    "quarters": 50
+   },
+   "since": {
+    "trades": 70,
+    "avg_r": -0.191,
+    "win_rate_pct": 30.0,
+    "avg_r_ci95": [
+     -0.409,
+     0.117
+    ],
+    "quarters": 8
+   },
+   "verdict": "WEAKER",
+   "last_data": "2026-12-01"
+  },
+  "US500": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 318,
+    "avg_r": -0.029,
+    "win_rate_pct": 41.8,
+    "avg_r_ci95": [
+     -0.142,
+     0.086
+    ],
+    "quarters": 48
+   },
+   "since": {
+    "trades": 47,
+    "avg_r": -0.173,
+    "win_rate_pct": 36.2,
+    "avg_r_ci95": [
+     -0.577,
+     0.311
+    ],
+    "quarters": 8
+   },
+   "verdict": "WEAKER",
+   "last_data": "2026-10-31"
+  },
+  "US100": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 282,
+    "avg_r": 0.031,
+    "win_rate_pct": 46.5,
+    "avg_r_ci95": [
+     -0.14,
+     0.178
+    ],
+    "quarters": 48
+   },
+   "since": {
+    "trades": 46,
+    "avg_r": 0.07,
+    "win_rate_pct": 41.3,
+    "avg_r_ci95": [
+     -0.296,
+     0.437
+    ],
+    "quarters": 8
+   },
+   "verdict": "HOLDING_UP",
+   "last_data": "2026-10-31"
+  },
+  "BTCUSD": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 186,
+    "avg_r": 0.222,
+    "win_rate_pct": 45.2,
+    "avg_r_ci95": [
+     0.032,
+     0.43
+    ],
+    "quarters": 27
+   },
+   "since": {
+    "trades": 46,
+    "avg_r": 0.385,
+    "win_rate_pct": 60.9,
+    "avg_r_ci95": [
+     0.181,
+     0.608
+    ],
+    "quarters": 8
+   },
+   "verdict": "HOLDING_UP",
+   "last_data": "2026-11-01"
+  },
+  "ETHUSD": {
+   "split_quarter": "2025Q1",
+   "before": {
+    "trades": 161,
+    "avg_r": 0.252,
+    "win_rate_pct": 48.5,
+    "avg_r_ci95": [
+     0.113,
+     0.384
+    ],
+    "quarters": 25
+   },
+   "since": {
+    "trades": 45,
+    "avg_r": 0.308,
+    "win_rate_pct": 55.5,
+    "avg_r_ci95": [
+     0.045,
+     0.556
+    ],
+    "quarters": 8
+   },
+   "verdict": "HOLDING_UP",
+   "last_data": "2026-11-01"
+  }
+ }
+}
