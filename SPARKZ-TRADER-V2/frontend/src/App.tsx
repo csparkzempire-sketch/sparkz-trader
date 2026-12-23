@@ -54,10 +54,10 @@ function ModeBadge({ kind, accountType }: { kind?: string; accountType?: string 
 }
 
 function Version() {
-  const [v, setV] = useState<{ version?: string; commit?: string; folder?: string } | null>(null);
+  const [v, setV] = useState<{ version?: string; commit?: string; folder?: string; dashboard_built?: string } | null>(null);
   useEffect(() => { get("/api/system/version").then(setV).catch(() => setV(null)); }, []);
   if (!v) return null;
-  return <div className="mb-2 text-base-muted break-all" title={v.folder}>SPARKZ Trader {v.version ?? ""} · {v.commit ?? "?"}<br />{v.folder}</div>;
+  return <div className="mb-2 text-base-muted break-all" title={v.folder}>SPARKZ Trader {v.version ?? ""} · {v.commit ?? "?"}<br />{v.dashboard_built && <>dashboard built {new Date(v.dashboard_built).toLocaleString("en-GB", { timeZone: "Africa/Lagos", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}<br /></>}{v.folder}</div>;
 }
 
 /** Privacy, terms and the cookie choice: in the sidebar (desktop) and at the bottom of the page (phones). */

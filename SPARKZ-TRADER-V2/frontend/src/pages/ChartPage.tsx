@@ -8,7 +8,7 @@ import { Dict, get } from "../services/api";
 
 const TFS = ["5m", "15m", "1h", "4h", "1d"];
 const C = { up: "#5cc488", down: "#ff7068", muted: "#aa9898", line: "#4a2628", grid: "rgba(74,38,40,0.35)",
-  entry: "#78bed2", warn: "#e0a64a", bg: "#120d0e", gold: "#e8c15a", level: "#9b8f8f" };
+  entry: "#78bed2", warn: "#e0a64a", bg: "#120d0e", gold: "#e8c15a", level: "#9b8f8f", zone: "#f08a3c" };
 const STATE_TONE: Record<string, string> = { BULLISH: "text-accent-up", BEARISH: "text-accent-down", CONSOLIDATING: "text-accent-warn" };
 // lightweight-charts draws times as UTC: shift them so the axis shows this computer's local time
 const SHIFT = -new Date().getTimezoneOffset() * 60;
@@ -122,7 +122,8 @@ export default function ChartPage() {
     const d: Dict | undefined = scan?.draw;
     // keep the entry, stop, target and the drawn path on screen
     const keep: number[] = !d ? [] : [scan?.decision?.entry, scan?.decision?.stop, scan?.decision?.target,
-      scan?.decision?.trigger, d.path?.p25, d.path?.p75]
+      scan?.decision?.trigger, d.path?.p25, d.path?.p75, scan?.pullback?.zone?.from, scan?.pullback?.zone?.to,
+      scan?.pullback?.resume_trigger, scan?.pullback?.invalidation]
       .filter((v): v is number => typeof v === "number");
     s.applyOptions({ autoscaleInfoProvider: (base: () => any) => {
       const r = base();
@@ -170,6 +171,18 @@ export default function ChartPage() {
       seg(ahead(p.from_time, p.from_price, p.to_time, p.p50), C.gold, LineStyle.Solid, 2);
       seg(ahead(p.from_time, p.from_price, p.to_time, p.p25), C.gold, LineStyle.Dashed);
     }
+    const pb: Dict | undefined = scan?.pullback;          // the pullback map: zone, trigger, invalidation
+    if (pb?.zone && pb?.leg) {
+      const step: number = pb.timing?.seconds_per_candle ?? 3600;
+      const end = Math.max(pb.timing?.pullback_ends_to ?? 0, (scan!.scanned_at as number) + n * step);
+      const start = pb.leg.extreme_time as number, last = scan!.scanned_at as number;
+      for (const v of [pb.zone.from, pb.zone.to]) seg([[start, v], ...ahead(last, v, end, v)], C.zone, LineStyle.Solid, 2);
+      seg([[start, pb.zone.middle], ...ahead(last, pb.zone.middle, end, pb.zone.middle)], C.zone, LineStyle.Dotted);
+    }
+    if (pb?.resume_trigger != null && pb.phase === "PULLBACK")
+      hline(pb.resume_trigger, C.up, `pullback over on a close ${pb.trend === "UP" ? "above" : "below"}`, LineStyle.Dashed, 2);
+    if (pb?.invalidation != null && pb.phase !== "NO_TREND")
+      hline(pb.invalidation, C.down, "trend breaks here", LineStyle.Dashed);
     const dec: Dict | undefined = scan?.decision;
     if (dec?.entry != null) {
       hline(dec.entry, C.entry, `ENTRY ${dec.action}`, LineStyle.Solid, 2);
@@ -300,12 +313,62 @@ function Setups({ s, digits }: { s: Dict; digits: number }) {
   );
 }
 
+const PHASE: Record<string, [string, string]> = {
+  IMPULSE: ["moving with the trend", "border-accent-up"], PULLBACK: ["pullback in progress", "border-accent-warn"],
+  BROKEN: ["trend broken", "border-accent-down"], NO_TREND: ["no clear trend", "border-base-border"],
+};
+const lagosAt = (t?: number) => t == null ? "—" : new Date(t * 1000).toLocaleString("en-GB", { timeZone: "Africa/Lagos",
+  weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+/** Trend phase + where pullbacks on this chart usually stopped, how long they took, and how often the trend resumed. */
+function Pullback({ p, digits }: { p: Dict; digits: number }) {
+  const [phase, border] = PHASE[p.phase] ?? PHASE.NO_TREND;
+  const bull = p.trend === "UP";
+  const h: Dict | null = p.history ?? null, c: Dict | null = p.calibration ?? null, t: Dict | null = p.timing ?? null;
+  const word = p.trend === "UP" ? "BULLISH" : p.trend === "DOWN" ? "BEARISH" : "NO TREND";
+  return (
+    <Panel title="Trend and pullback map" right={<span className="text-xs text-base-muted">from this chart's own past pullbacks</span>}>
+      <div className={`border-l-4 ${border} pl-4`}>
+        <p className="text-2xl font-semibold"><span className={bull ? "text-accent-up" : p.trend === "DOWN" ? "text-accent-down" : ""}>{word}</span>
+          <span className="text-base-text"> · {phase}</span></p>
+        <p className="mt-1 text-base max-w-4xl">{p.summary}</p>
+      </div>
+      {p.leg && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mt-4 text-sm">
+        <div><p className="stat-label">Last leg</p><p className="font-mono-nums">{num(p.leg.start, digits)} → {num(p.leg.extreme, digits)}</p>
+          <p className="text-xs text-base-muted">{p.retracement_pct}% retraced now · deepest {p.deepest_so_far_pct}%</p></div>
+        <div><p className="stat-label">Usual pullback zone</p>{p.zone
+          ? <><p className="font-mono-nums text-accent-warn">{num(p.zone.from, digits)} – {num(p.zone.to, digits)}</p>
+              <p className="text-xs text-base-muted">{p.zone.depth_p25_pct}–{p.zone.depth_p75_pct}% of the leg · middle {num(p.zone.middle, digits)}</p></>
+          : <><p className="font-mono-nums">{num(p.fib?.["38.2"], digits)} – {num(p.fib?.["61.8"], digits)}</p>
+              <p className="text-xs text-base-muted">38.2–61.8% (not enough history for a zone)</p></>}</div>
+        <div><p className="stat-label">Pullback usually ends</p>{t
+          ? <><p className="font-mono-nums">{lagosAt(t.pullback_ends_from)} – {lagosAt(t.pullback_ends_to)}</p>
+              <p className="text-xs text-base-muted">{t.pullback_candles_p25}–{t.pullback_candles_p75} candles after the {bull ? "high" : "low"} · Lagos time</p></>
+          : <p className="text-base-muted">—</p>}</div>
+        <div><p className="stat-label">Trend resumes / breaks</p>
+          <p className="font-mono-nums">{p.resume_trigger != null ? <>close {bull ? "above" : "below"} <span className="text-accent-up">{num(p.resume_trigger, digits)}</span></> : "—"}</p>
+          <p className="font-mono-nums text-xs">breaks on a close {bull ? "below" : "above"} <span className="text-accent-down">{num(p.invalidation, digits)}</span></p></div>
+      </div>}
+      {h && <p className="text-sm mt-4">Backtest on this chart: <b>{h.episodes}</b> past {bull ? "bullish" : "bearish"} pullbacks. The trend made a new {bull ? "high" : "low"} afterwards in
+        {" "}<b className="font-mono-nums">{h.resume_pct}%</b> ({h.resumed}), the pullback broke the trend in {h.reversed}
+        {h.resume_candles_p50 != null && <>; when it resumed, the new {bull ? "high" : "low"} came a median <b>{h.resume_candles_p50}</b> candles after the pullback's {bull ? "low" : "high"}</>}.
+        {h.resume_pct < 60 && <span className="text-accent-warn"> Close to a coin flip: the zone shows where pullbacks usually end, not that the trend will continue.</span>}</p>}
+      {c && <p className="text-xs text-base-muted mt-2">Zone test (walk-forward, each pullback against a zone built only from earlier ones): the low landed inside the zone in
+        {" "}<b className="text-base-text">{c.inside_pct}%</b> of {c.tested} pullbacks (about 50% is right for a middle-half zone), stopped before it in {c.stopped_before_pct}%, went deeper in {c.went_deeper_pct}%.</p>}
+      <p className="text-xs text-base-muted mt-2">The trend here comes from market structure (the last break of a swing high or low); the market state in the box above uses
+        moving averages, so the two can differ for a while after a turn.</p>
+      <p className="text-xs text-base-muted mt-1">On the chart: orange band = the usual pullback zone (dotted = its middle) · green dashed = the close that ends the pullback · red dashed = where the trend breaks.</p>
+    </Panel>
+  );
+}
+
 function ScanResult({ s, digits }: { s: Dict; digits: number }) {
   const tr: Dict = s.track_record ?? {};
   const when = new Date((s.scanned_at as number) * 1000).toLocaleString();
   return (
     <div className="grid gap-5">
     <Decision s={s} digits={digits} />
+    {s.pullback && !s.pullback.error && <Pullback p={s.pullback} digits={digits} />}
     <Setups s={s} digits={digits} />
     <div className="grid gap-5 lg:grid-cols-2">
       <Panel title="The market's direction" right={<span className="text-xs text-base-muted">{s.symbol} {s.timeframe} · {s.candles_scanned} candles · last closed {when}</span>}>

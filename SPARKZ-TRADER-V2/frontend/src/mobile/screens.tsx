@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { nextChange, SESSIONS, sessionState, untilText } from "../components/sessions";
 import { buzz, Dict, get, post, setKey } from "./api";
 import { clock, Curve, day, Icon, isNum, money, px, Row, Sheet, signed, Stat, tone } from "./ui";
 
@@ -29,6 +30,7 @@ export function HomeScreen({ s, go }: Ctx & { go: (t: any) => void }) {
           <Stat l="Today" v={signed(a.daily)} cls={tone(a.daily)} />
         </div>
       </section>
+      <SessionCard />
       <section className="card" onClick={() => go("bot")} role="button">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div><h3 style={{ marginBottom: 6 }}>Robot</h3><StatePill state={s?.bot?.state} /></div>
@@ -539,6 +541,35 @@ function RulesCard({ r }: { r?: Dict }) {
       <Row k="Losing trades in a row" v={`${r.loss_streak} (pause at ${r.max_consecutive_losses || "off"})`} cls={r.paused_until ? "down" : ""} />
       {r.paused_until && <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>Paused after losses until {day(r.paused_until)}.</p>}
       <p className="muted" style={{ fontSize: 12.5, margin: "8px 0 0" }}>No martingale, no grid, no averaging down, never without a stop loss. Lots come only from your equity and the stop distance.</p>
+    </section>
+  );
+}
+
+/** The forex session on now (components/sessions.ts), the same as the dashboard's Live page badge. */
+function SessionCard() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(id); }, []);
+  const st = sessionState(now);
+  const next = nextChange(now);
+  const dot = { highest: "var(--up)", high: "var(--up)", moderate: "var(--gold)", quiet: "var(--muted)", closed: "var(--down)" }[st.activity];
+  const lagos = (t: Date) => t.toLocaleString("en-GB", { timeZone: "Africa/Lagos", weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <section className="card" aria-label="Trading session">
+      <h3>Session now</h3>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 16 }}>
+        <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 99, background: dot, display: "inline-block" }} />
+        {st.label}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
+        {SESSIONS.map((x) => {
+          const on = st.open.includes(x.name);
+          return <span key={x.name} style={{ fontSize: 12, padding: "3px 9px", borderRadius: 99, border: `1px solid ${on ? "rgba(61,220,151,0.5)" : "var(--line)"}`,
+            color: on ? "var(--up)" : "var(--muted)", fontWeight: on ? 700 : 500 }}>{x.name}</span>;
+        })}
+        {st.goldBreak && <span style={{ fontSize: 12, padding: "3px 9px", borderRadius: 99, border: "1px solid var(--gold)", color: "var(--gold)", fontWeight: 700 }}>Gold break</span>}
+      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>{st.note}</p>
+      {next && <p className="muted" style={{ margin: "6px 0 0", fontSize: 12.5 }}>Next: <span style={{ color: "var(--text)" }}>{next.text}</span> in {untilText(now, next.at)} ({lagos(next.at)} Lagos)</p>}
     </section>
   );
 }

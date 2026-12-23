@@ -356,6 +356,13 @@ def scan(frames: dict[str, pd.DataFrame], tf: str, spread: float, digits: int, c
                         "p25": r(close + mv["p25"] * atr), "p50": r(close + mv["p50"] * atr),
                         "p75": r(close + mv["p75"] * atr)}
 
+    # ---- the pullback map: trend phase, where pullbacks on this chart usually stopped, and when (pullback.py)
+    from app.assistant.pullback import analyse as pullback_map
+    try:
+        pullback = pullback_map(closed, step, digits)
+    except Exception as e:                                   # never let the extra map break the scan
+        pullback = {"error": f"pullback map unavailable ({type(e).__name__})"}
+
     agree = [h for h in htf if h["state"] == name]
     from app.assistant.setups import scan_setups
     su = scan_setups(ctx, state, spread, digits, fit)
@@ -366,6 +373,7 @@ def scan(frames: dict[str, pd.DataFrame], tf: str, spread: float, digits: int, c
         "higher_timeframes": htf,
         "higher_timeframes_agree": f"{len(agree)} of {len(htf)}" if htf else "no higher timeframe loaded",
         "track_record": track, "strategy": strategy, "plan": plan_out, "assistant": assistant, "draw": draw,
+        "pullback": pullback,
         "notes": [
             "Every number is measured on this chart's own candles, with only the candles known at the time.",
             "The track record is the past, not a promise: markets change, and a 60% reading still loses 4 times in 10.",
