@@ -33,6 +33,10 @@
   ol { padding-left: 22px; } li { margin: 6px 0; }
   .lead { font-size: 18px; color: #e8ddd8; margin: 10px 0 0; }
   [hidden] { display: none !important; }
+  /* the four states share one spot, sized to the tallest: switching between them never moves the page */
+  .states { display: grid; margin-top: 22px; }
+  .states > .card { grid-area: 1 / 1; margin-top: 0; }
+  .states > .card[hidden] { display: block !important; visibility: hidden; }
 </style>
 <script src="/config.js"></script>
 <script src="/consent.js" defer></script>
@@ -45,6 +49,7 @@
   <p class="lead">Analysis desk, charts, economic news, SPARKZ Quant and the trading robot, from the SPARKZ running on
   your own PC or VPS next to MetaTrader 5.</p>
 
+  <div class="states">
   <section class="card" id="checking" aria-live="polite">
     <p class="state"><span class="dot" aria-hidden="true"></span>Checking your SPARKZ…</p>
     <p class="muted">Looking for your SPARKZ server.</p>
@@ -81,6 +86,7 @@
     </ol>
     <p class="muted">Step-by-step guide: <a href="https://github.com/csparkzempire-sketch/sparkz-trader/blob/main/SPARKZ-TRADER-V2/docs/FIXED_ADDRESS.md" rel="noopener">FIXED_ADDRESS.md</a></p>
   </section>
+  </div>
 
   <p class="muted" style="margin-top:26px">SPARKZ is analysis and trading software, not investment advice. Trading carries a high risk of loss.</p>
 </main>

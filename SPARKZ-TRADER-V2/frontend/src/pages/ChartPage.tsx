@@ -286,7 +286,7 @@ function Setups({ s, digits }: { s: Dict; digits: number }) {
   const rows: Dict[] = s.setups ?? [];
   return (
     <Panel title="Every strategy on this chart, right now">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Every strategy on this chart">
         <table className="w-full text-sm">
           <thead><tr className="text-left text-base-muted text-xs">
             <th className="py-1 pr-3">Strategy</th><th className="pr-3">Now</th><th className="pr-3">What to do</th><th className="pr-3 text-right">Its record on this chart</th>
