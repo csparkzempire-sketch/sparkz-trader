@@ -4,7 +4,8 @@ A study belongs to the exact strategy code and settings that produced it.
 The fingerprint is a SHA-256 over:
   - the strategy and study code (STRATEGY_FILES), each parsed into a Python syntax tree with comments, docstrings and
     plain string constants removed (so a reworded message or comment does not count as a change, but any change to
-    logic, numbers, conditions or names does);
+    logic, numbers, conditions or names does), written in a fixed form (canonical) that is identical on every Python
+    version, so the check gives the same answer on Python 3.11, 3.12 and 3.13;
   - the daily preset (config/presets/assistant_daily.yaml) parsed as YAML (layout and comments do not count);
   - the evidence trade files themselves (byte hash), so a replaced or edited study is caught too.
 reports/studies/provenance.json records the fingerprint the evidence was checked against and the commit it came from.
@@ -43,9 +44,32 @@ class _Strip(ast.NodeTransformer):
         return ast.copy_location(ast.Constant(value=""), node)
 
 
+def canonical(node) -> object:
+    """A plain-data form of a syntax tree that is the same on every Python version.
+
+    ast.dump's text changed between versions (3.13 leaves out empty and default fields, newer versions add fields such
+    as type_params), so hashing it made the same code look "changed" on another Python. Here each node is its type
+    name plus only the fields that hold something, in the node's field order: an empty list, None or a field a newer
+    Python added but this code does not use never enters the hash."""
+    if isinstance(node, ast.AST):
+        out = [type(node).__name__]
+        for field in node._fields:
+            value = getattr(node, field, None)
+            if value is None or value == []:
+                continue
+            out.append([field, canonical(value)])
+        return out
+    if isinstance(node, list):
+        return [canonical(v) for v in node]
+    if isinstance(node, (str, int, float, complex, bool, bytes)) or node is Ellipsis:
+        return [type(node).__name__, repr(node)]
+    return [type(node).__name__]
+
+
 def code_hash(source: str) -> str:
+    """SHA-256 of the code's syntax tree, without comments, docstrings or plain strings, the same on any Python."""
     tree = _Strip().visit(ast.parse(source))
-    return hashlib.sha256(ast.dump(tree, annotate_fields=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(canonical(tree), separators=(",", ":")).encode()).hexdigest()
 
 
 def preset_hash(text: str) -> str:

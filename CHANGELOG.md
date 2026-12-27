@@ -14,6 +14,10 @@ current setup working; a 2.0 would mean something you must change on your side.
 - `/api/ping`: a login-free "is SPARKZ online" check for the front door.
 ### Fixed
 - The research site's pages answered 404 on Vercel (#80).
+- The provenance check ("is the running strategy code the code the study tested?") hashed Python's ast.dump text,
+  which changed in Python 3.13, so unchanged code looked changed on Python 3.12/3.13. It now hashes a fixed,
+  version-independent form of the code; the record was re-made after confirming on Python 3.11 that the code is
+  unchanged since the study (evidence commit 694394e).
 
 ## [1.0.0] - 2026-12-19
 

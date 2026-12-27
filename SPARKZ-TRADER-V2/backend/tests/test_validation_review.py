@@ -48,6 +48,14 @@ def test_a_positive_average_alone_is_not_enough():
 
 
 # ---------------------------------------------------------------- provenance
+def test_code_hash_is_the_same_on_every_python_version():
+    """A fixed snippet's fingerprint, the same on Python 3.11, 3.12 and 3.13 (it used to differ: ast.dump's text
+    changed in 3.13, so unchanged strategy code looked changed on a newer Python)."""
+    snippet = 'def f(x, y=2):\n    """doc"""\n    return [i * y for i in range(x) if i > 1]  # c\n'
+    assert provenance.code_hash(snippet) == "0382f73ea88a85ae27d155d80acdada842d11480fd68a0e79be31989013c75e7"
+    assert provenance.code_hash(snippet.replace("i > 1", "i > 2")) != provenance.code_hash(snippet)
+
+
 def test_fingerprint_ignores_comments_but_not_logic():
     a = "def f(x):\n    '''doc'''\n    return x + 1  # note\n"
     b = "def f(x):\n    '''other doc'''\n    # a comment\n    return x + 1\n"
