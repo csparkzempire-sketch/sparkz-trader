@@ -8,7 +8,7 @@ APPROVAL_TELEGRAM_BUTTONS=off sends the proposals without buttons.
 
 Commands (only from that chat): /pause stops all new trades (both robots; open trades keep their stop loss and take
 profit in MT5), /resume, /status, /link (the phone dashboard address), /menu (buttons for all of these),
-/scalp_start and /scalp_stop (the demo scalping robot).
+/scalp_start and /scalp_stop (the demo scalping robot), /scalp_trial (its demo trial scorecard).
 """
 
 from __future__ import annotations
@@ -118,6 +118,9 @@ class TelegramApprovals:
             why = f"\nNot trading yet: {snap['problem']}" if snap.get("problem") and name == "scalp_start" else ""
             return (f"⚡ Scalper (DEMO) {'STARTED' if name == 'scalp_start' else 'STOPPED'}; next lot "
                     f"{snap['next_lot']:g}.{why}")
+        if name == "scalp_trial":
+            t = getattr(self.scalper, "trial", None) if self.scalper is not None else None
+            return t.summary_text() if t is not None else "The scalper demo trial is not available."
         if name == "status":
             return self.status_fn() if self.status_fn else "Status is not available."
         if name == "link":
@@ -127,6 +130,7 @@ class TelegramApprovals:
                     "📱 Phone access is not running: start SPARKZ with PHONE_ACCESS on (SETUP_SPARKZ.bat).")
         return ("SPARKZ commands:\n/pause - stop all new trades\n/resume - allow new trades again\n/status - robots, "
                 "open trades, risk\n/link - the dashboard on your phone\n/scalp_start, /scalp_stop - the demo scalper\n"
+                "/scalp_trial - the scalper's demo trial scorecard\n"
                 "/live_off - switch real money off\n/menu - buttons")
 
     def handle(self, update: dict) -> str | None:

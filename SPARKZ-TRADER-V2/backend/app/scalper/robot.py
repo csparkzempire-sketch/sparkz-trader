@@ -126,6 +126,9 @@ class ScalpRobot:
                  store=None, order_base: int = ORDER_BASE, tag: str = "SPARKZ-S", owner: str = "scalper"):
         self.order_base, self.tag, self.owner = order_base, tag, owner
         self.can_start = lambda: True             # set by ScalpManager: the limit of runs open together
+        self.trial_block = lambda: None           # set by ScalpManager: the demo trial's safety stops (why not)
+        self.lot_limit = lambda: None             # set by ScalpManager: the demo trial's lot cap
+        self.on_finish = None                     # set by ScalpManager: the demo trial's scorecard
         self.cfg = cfg or ScalpConfig.from_env()
         if store is None:
             from app.market.providers.bridge_provider import STORE as store
@@ -333,7 +336,7 @@ class ScalpRobot:
         side = "BUY" if d == 1 else "SELL"
         price = q["ask"] if d == 1 else q["bid"]
         press = self.cfg.mode == "press"
-        lot = round(self.cfg.lot_start if press else self.lot, 2)
+        lot = self._capped(round(self.cfg.lot_start if press else self.lot, 2))
         if press:
             tp_dist, risk = self.press_distances()
         else:
@@ -348,10 +351,14 @@ class ScalpRobot:
         self._say(f"{side} on {self.cfg.symbol}: {sig['reason']}. Opening {lot:g} lot (SL {self.cycle['stop']}, "
                   f"TP {self.cycle['tp']})", tell=True)
 
+    def _capped(self, lot: float) -> float:
+        cap = self.lot_limit()
+        return lot if cap is None else round(min(lot, cap), 2)
+
     def _add(self, lvl: float) -> None:
         c = self.cycle
         last = c["legs"][-1]["volume"] if c["legs"] else c["start_lot"]
-        vol = round(min(last * (2 if self.cfg.add_double else 1), self.cfg.lot_cap * 4), 2)
+        vol = self._capped(round(min(last * (2 if self.cfg.add_double else 1), self.cfg.lot_cap * 4), 2))
         new_sl = round(c["prev"], 3)
         c["adds"] += 1
         self._order("SCALP_OPEN", side=c["side"], volume=vol, sl=new_sl, tp=c["tp"], leg=c["adds"], move_sl=new_sl)
@@ -372,7 +379,7 @@ class ScalpRobot:
                 return
         price = q["ask"] if d == 1 else q["bid"]
         last = c["legs"][-1]["volume"] or c["start_lot"]
-        vol = round(min(last * (2 if self.cfg.win_double else 1), self.cfg.lot_cap), 2)
+        vol = self._capped(round(min(last * (2 if self.cfg.win_double else 1), self.cfg.lot_cap), 2))
         tp_d, sl_d = c.get("tp_dist", self.cfg.press_tp), c.get("sl_dist", self.cfg.press_sl)
         c["stop"], c["tp"] = round(price - d * sl_d, 6), round(price + d * tp_d, 6)
         c["adds"] += 1
@@ -411,6 +418,11 @@ class ScalpRobot:
         self.history.append(c)
         self.history = self.history[-300:]
         self.cycle = None
+        if self.on_finish is not None:
+            try:
+                self.on_finish(c)
+            except Exception as e:
+                self._say(f"demo trial could not record the run: {type(e).__name__}")
         self._say(f"cycle #{c['id']} {c['side']} closed ({c['close_reason']}): "
                   f"{'+' if win else ''}{c['profit'] if c['profit'] is not None else '?'}; next lot {self.lot:g}", tell=True)
 
@@ -460,6 +472,10 @@ class ScalpRobot:
             return False
         if not self.can_start():
             self._say(f"waiting: {self.cfg.max_markets} markets already have a run open (SCALP_MAX_MARKETS)")
+            return False
+        why = self.trial_block()
+        if why:
+            self._say(f"waiting: {why}")
             return False
         f = self.frames()
         slot = f["5m"]["timestamp"].iloc[-1] if len(f["5m"]) else None
@@ -663,6 +679,7 @@ class ScalpManager:
         self.robots: dict[str, ScalpRobot] = {}
         self.index: dict[str, int] = {}
         self._paused, self._news, self._guard, self._selector = False, None, None, None
+        self.trial = None                             # app.scalper.trial.ScalpTrial (the demo trial)
         self.running = False
         self._stop, self._thread = False, None
         self._load()
@@ -718,6 +735,9 @@ class ScalpManager:
                        order_base=ORDER_BASE + i * MARKET_BLOCK, tag="SPARKZ-S" if i == 0 else f"SPARKZ-S{sym[:7]}-",
                        owner="scalper" if i == 0 else f"scalper:{sym}")
         r.can_start = self._room
+        r.trial_block = lambda: self.trial.block() if self.trial is not None else None
+        r.lot_limit = lambda: self.trial.lot_limit() if self.trial is not None else None
+        r.on_finish = lambda c: self.trial.record(c) if self.trial is not None else None
         r.paused, r.news, r.guard, r.selector = self._paused, self._news, self._guard, self._selector
         self.robots[sym] = r
         return r
@@ -856,6 +876,10 @@ class ScalpManager:
     def tick(self) -> None:
         with self.lock:
             syms = self.symbols()
+        if self.trial is not None and self.trial.want_stop:
+            self.trial.want_stop = False
+            if self.running:
+                self.stop()
         for s in syms:
             r = self._robot(s)
             r.running = self.running
@@ -881,6 +905,8 @@ class ScalpManager:
                     "status": self.status, "next_lot": self.cfg.lot_start, "config": self.cfg.__dict__,
                     "problem": self.problem(), "cycle": open_[0] if open_ else None, "cycles_open": open_,
                     "analysis": self.analysis, "cooling_until": None, "markets": markets,
+                    "trial": None if self.trial is None else {
+                        k: v for k, v in self.trial.snapshot().items() if k in ("state", "progress", "verdict", "safety")},
                     "history": list(reversed(hist[-100:])), "activity": list(reversed(self.activity[-40:])),
                     "summary": {"cycles": len(done), "won": sum(c["profit"] > 0 for c in done),
                                 "net_profit": round(sum(c["profit"] for c in done), 2),

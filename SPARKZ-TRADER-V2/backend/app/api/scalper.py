@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 from app.api.state import STATE
 
@@ -34,5 +35,38 @@ def stop():
 def close():
     try:
         return _s().close_now()
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ------------------------------------------------------------------ the demo trial (app/scalper/trial.py)
+class TrialStart(BaseModel):
+    target_runs: int | None = None
+
+
+def _t():
+    t = _s().trial
+    if t is None:
+        raise HTTPException(503, "the demo trial is not available")
+    return t
+
+
+@router.get("/trial")
+def trial():
+    return _t().snapshot()
+
+
+@router.post("/trial/start")
+def trial_start(body: TrialStart | None = None):
+    try:
+        return _t().begin(body.target_runs if body else None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@router.post("/trial/end")
+def trial_end():
+    try:
+        return _t().end()
     except ValueError as e:
         raise HTTPException(400, str(e))

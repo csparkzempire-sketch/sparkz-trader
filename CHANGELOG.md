@@ -12,6 +12,9 @@ current setup working; a 2.0 would mean something you must change on your side.
 - `SETUP_FIXED_ADDRESS.bat`: a permanent https address for SPARKZ through a named Cloudflare tunnel. START_SPARKZ
   opens it at every start, and setup works again on a second machine such as a VPS (`docs/FIXED_ADDRESS.md`).
 - `/api/ping`: a login-free "is SPARKZ online" check for the front door.
+- The scalper's demo trial (dashboard > Scalper, Telegram `/scalp_trial`): every demo run recorded and compared with
+  the gold backtest of the same settings; safety stops (daily loss, losing streak, trial loss limit, lot cap); and a
+  finish line (300 runs: PASSED / FAILED / NOT PROVEN). DEMO only; a pass unlocks nothing (`docs/SCALPER_TRIAL.md`).
 ### Fixed
 - The research site's pages answered 404 on Vercel (#80).
 - The provenance check ("is the running strategy code the code the study tested?") hashed Python's ast.dump text,

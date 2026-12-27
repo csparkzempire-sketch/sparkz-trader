@@ -1,0 +1,228 @@
+"""The scalper's demo trial: scorecard, safety stops (daily loss, losing streak, trial loss), lot cap, finish line and
+verdict, the comparison with the backtest of the same settings, the robot hooks, the API and Telegram."""
+
+import json
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+
+from app.execution.mt5_executor import OrderBook
+from app.scalper.robot import ScalpConfig, ScalpManager
+from app.scalper.trial import ScalpTrial, TrialConfig, backtest_baseline, t_stat
+from tests.test_scalper import Clock, Ex, closed_leg, fill, patch, quote, report, watch_with
+
+
+def acc(demo=True, balance=1000.0):
+    return {"demo": demo, "trade_allowed": True, "features": ["approvals", "scalper"], "balance": balance,
+            "equity": balance, "scalp_positions": [], "scalp_closed": {}}
+
+
+@pytest.fixture
+def trial(tmp_path):
+    clock = Clock()
+    book = OrderBook(clock=clock)
+    book.set_account(acc())
+    t = ScalpTrial(TrialConfig(target_runs=40, daily_loss_pct=3, max_loss_pct=10, loss_streak=4,
+                               streak_pause_hours=2, lot_cap=0.08), book=book, clock=clock,
+                   path=tmp_path / "trial.json", scalp_cfg=ScalpConfig())
+    return SimpleNamespace(t=t, clock=clock, book=book, path=tmp_path / "trial.json")
+
+
+def run(e, profit, legs=(), symbol="XAUUSD", minutes=3):
+    e.clock.t += 60 * minutes
+    e.t.record({"symbol": symbol, "side": "BUY", "id": len(e.t.runs) + 1,
+                "opened_at": pd.Timestamp(e.clock.t - 120, unit="s", tz="UTC").isoformat(),
+                "profit": profit, "close_reason": "stop loss" if profit <= 0 else "take profit",
+                "legs": [{"volume": v, "profit": p} for v, p in legs] or [{"volume": 0.01, "profit": profit}]})
+
+
+def test_not_started_changes_nothing(trial):
+    e = trial
+    assert e.t.block() is None and e.t.lot_limit() is None
+    run(e, -5.0)
+    assert e.t.runs == [] and e.t.snapshot()["state"] == "NOT_STARTED"
+
+
+def test_scorecard_records_runs_and_legs_and_survives_a_restart(trial):
+    e = trial
+    e.t.begin()
+    assert e.t.start_balance == 1000.0 and e.t.lot_limit() == 0.08
+    run(e, 4.5, legs=[(0.01, 1.5), (0.02, 3.0)])
+    run(e, -3.3)
+    run(e, 1.2, symbol="EURUSD")
+    s = e.t.snapshot()
+    o = s["overall"]
+    assert (o["runs"], o["net_usd"], o["runs_won_pct"], o["trades"]) == (3, 2.4, 66.7, 4)
+    assert o["profit_factor"] == round(5.7 / 3.3, 2) and o["max_drawdown_usd"] == 3.3
+    assert {m["symbol"] for m in s["markets"]} == {"XAUUSD", "EURUSD"}
+    assert s["verdict"]["state"] == "TOO_EARLY"
+    again = ScalpTrial(book=e.book, clock=e.clock, path=e.path)
+    assert again.state == "RUNNING" and len(again.runs) == 3 and again.cfg.lot_cap == 0.08
+
+
+def test_a_run_opened_before_the_trial_is_not_counted(trial):
+    e = trial
+    e.t.begin()
+    e.t.record({"symbol": "XAUUSD", "opened_at": "2000-01-01T00:00:00+00:00", "profit": 9.0, "legs": []})
+    assert e.t.runs == []
+
+
+def test_daily_loss_limit_blocks_until_tomorrow(trial):
+    e = trial
+    e.t.begin()
+    run(e, -15.0)
+    assert e.t.block() is None
+    run(e, -16.0)                                          # 31 > 3 % of 1,000
+    assert "daily loss limit" in e.t.block()
+    e.clock.t += 24 * 3600                                 # the next Lagos day
+    assert e.t.block() is None
+
+
+def test_losing_streak_pauses_then_lets_it_go_on(trial):
+    e = trial
+    e.t.begin()
+    for _ in range(4):
+        run(e, -0.5)
+    assert "4 losing runs in a row" in e.t.block()
+    e.clock.t += 2 * 3600 + 1
+    assert e.t.block() is None
+
+
+def test_trial_loss_limit_fails_the_trial_and_stops_the_scalper(trial):
+    e = trial
+    e.t.begin()
+    for _ in range(4):
+        e.clock.t += 24 * 3600                             # spread over days: no daily stop
+        run(e, -26.0)
+    assert e.t.state == "FAILED" and "trial loss limit" in e.t.end_reason and e.t.want_stop
+    assert e.t.block() is None and e.t.lot_limit() is None  # the trial is over; the scalper's own switch decides
+    assert e.t.snapshot()["verdict"]["state"] == "FAILED"
+
+
+def test_finish_line_verdicts():
+    def finished(profits):
+        c = Clock()
+        b = OrderBook(clock=c)
+        b.set_account(acc(balance=100_000))
+        t = ScalpTrial(TrialConfig(target_runs=len(profits), loss_streak=1000), book=b, clock=c, path=None)
+        t.begin()
+        for p in profits:
+            c.t += 3600
+            t.record({"symbol": "XAUUSD", "opened_at": "9999", "profit": p, "legs": []})
+        return t
+    win = finished([2.0, -1.0, 1.5, 0.5] * 10)
+    assert win.state == "PASSED" and "Phase F" in win.end_reason and win.want_stop
+    assert finished([1.0, -1.0, -0.5] * 10).state == "FAILED"
+    lucky = finished([30.0] + [-0.5] * 39)
+    assert lucky.state == "NOT_PROVEN"
+    assert t_stat([1.0]) is None and t_stat([1.0, 1.0]) is None
+
+
+def test_ended_early_has_no_verdict_and_a_new_trial_starts_clean(trial):
+    e = trial
+    e.t.begin()
+    run(e, 5.0)
+    assert e.t.end()["verdict"]["state"] == "ENDED"
+    with pytest.raises(ValueError):
+        e.t.end()
+    assert e.t.begin(target_runs=50)["progress"] == {"runs": 0, "target": 50}
+
+
+def test_real_account_refused(trial):
+    e = trial
+    e.book.set_account(acc(demo=False))
+    with pytest.raises(ValueError, match="DEMO"):
+        e.t.begin()
+
+
+def test_waits_for_a_balance(tmp_path):
+    c = Clock()
+    b = OrderBook(clock=c)
+    t = ScalpTrial(book=b, clock=c, path=None)
+    t.begin()
+    assert "balance" in t.block()
+    b.set_account(acc(balance=500))
+    assert t.block() is None and t.start_balance == 500
+
+
+def test_backtest_baseline_matches_the_scalpers_settings(tmp_path):
+    b = backtest_baseline(ScalpConfig())                   # press TP 1.5, SL 3, doubling: the real study file
+    assert b["variant"] == "tp1.5_sl3_doubling" and b["runs"] > 0 and b["avg_run_usd"] < 0
+    assert backtest_baseline(ScalpConfig(press_tp=9.9)) is None
+    (tmp_path / "x.json").write_text(json.dumps({"variants": {}}))
+    assert backtest_baseline(ScalpConfig(), tmp_path / "x.json") is None
+
+
+# ------------------------------------------------------------------ hooked into the real scalper
+@pytest.fixture
+def manager(tmp_path):
+    clock = Clock()
+    book = OrderBook(clock=clock)
+    book.enabled = True
+    w = watch_with(1, clock)
+    ex = Ex()
+    a = acc()
+    book.set_account(a)
+    m = ScalpManager(ScalpConfig(markets="XAUUSD"), book=book, watch=w, executor_fn=lambda: ex, clock=clock,
+                     data_dir=tmp_path, store=SimpleNamespace(symbol=None))
+    m.trial = ScalpTrial(TrialConfig(target_runs=100, lot_cap=0.02, loss_streak=100), book=book, clock=clock,
+                         path=tmp_path / "trial.json", scalp_cfg=m.cfg)
+    r = m._robot("XAUUSD")
+    patch(r, clock, 1)
+    r.press_check = lambda d: None
+    r.m1_trend = lambda: 1
+    e = SimpleNamespace(clock=clock, book=book, w=w, ex=ex, sc=r, m=m, acc=a)
+    return e
+
+
+def test_press_run_is_recorded_lots_are_capped_and_the_trial_stops_new_runs(manager):
+    e = manager
+    e.m.trial.begin()
+    e.m.start()
+    e.m.tick()
+    fill(e, 2650.3, 0.01, 801)
+    e.sc.tick()
+    quote(e.w, 2652.0)
+    closed_leg(e, {"801": 1.5})
+    o2 = fill(e, 2652.3, 0.02, 802)
+    assert o2["volume"] == 0.02
+    e.sc.tick()
+    closed_leg(e, {"801": 1.5, "802": 3.0})
+    o3 = fill(e, 2652.3, 0.02, 803)
+    assert o3["volume"] == 0.02                              # would be 0.04: the trial's lot cap
+    e.sc.tick()
+    closed_leg(e, {"801": 1.5, "802": 3.0, "803": -6.0})
+    t = e.m.trial
+    assert len(t.runs) == 1 and t.runs[0]["profit"] == -1.5 and t.runs[0]["trades"] == 3
+    assert t.runs[0]["leg_profits"] == [1.5, 3.0, -6.0]
+    assert e.m.snapshot()["trial"]["progress"]["runs"] == 1
+    # a safety stop: the next run waits, with the reason on the robot
+    t.pause_until, t.pause_reason = e.clock.t + 3600, "test pause"
+    e.clock.t += 31 * 60
+    quote(e.w, 2650.0)
+    report(e)
+    e.m.tick()
+    assert "demo trial: test pause" in e.sc.status and not e.book.fetch()
+    # the trial ends itself (failed): the manager stops the scalper on its next tick
+    t.want_stop = True
+    e.m.tick()
+    assert e.m.running is False
+
+
+def test_api_and_telegram(manager, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.api.state import STATE
+    from app.approvals.telegram_bot import TelegramApprovals
+    from app.main import app
+    e = manager
+    monkeypatch.setattr(STATE, "scalper", e.m)
+    c = TestClient(app)
+    assert c.get("/api/scalper/trial").json()["state"] == "NOT_STARTED"
+    assert c.post("/api/scalper/trial/end").status_code == 400
+    j = c.post("/api/scalper/trial/start", json={"target_runs": 120}).json()
+    assert j["state"] == "RUNNING" and j["progress"]["target"] == 120
+    bot = TelegramApprovals("tok", "42", http=SimpleNamespace(post=lambda *a, **k: None))
+    bot.scalper = e.m
+    assert "RUNNING" in bot.command("scalp_trial") and "0 of 120 runs" in bot.command("scalp_trial")
+    assert c.post("/api/scalper/trial/end").json()["state"] == "ENDED"

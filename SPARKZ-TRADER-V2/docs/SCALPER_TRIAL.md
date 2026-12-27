@@ -1,0 +1,53 @@
+# The scalper's demo trial
+
+A measured test of the press scalper on a **demo** account. It gives your strategy a fair answer from real fills:
+real spreads, real slippage, real timing. A backtest can't give you that. The trial records every run, stops itself
+when losses pass set limits, and gives a verdict at a fixed finish line.
+
+The trial never trades by itself. **START / STOP** on the Scalper page (or `/scalp_start`) is still the switch.
+The scalper trades **demo accounts only**: the server and the MT5 bridge both refuse a real account. Real money
+stays behind `PHASE_F_CHECKLIST.md`.
+
+## How to run it
+1. Dashboard > **Scalper** > **Start the demo trial**. This records the demo account's balance as the starting balance.
+2. Press **START** on the same page, or send `/scalp_start` on Telegram.
+3. Check it on that page, or send `/scalp_trial` on Telegram. Telegram also tells you when a safety stop triggers
+   and when the trial ends.
+
+## What it records (the scorecard)
+Every run that closes while the trial is on is saved in `data/scalper_trial.json`. It keeps all runs, even after
+the scalper's own history is trimmed.
+- Totals: runs, runs won %, net, average per run, profit factor, worst drawdown, best and worst run.
+- The trades inside the runs: trades won %.
+- A breakdown per market and per closing reason.
+- **Gold vs the backtest of the same settings:** taken from `reports/studies/scalp_press.json`
+  (2025 gold, spread 0.24 + slippage 0.05, $1,000, start lot 0.01). For example, with the defaults
+  (TP $1.5, SL $3, doubling), the backtest won 16.8 % of runs at −$3.44 per run, and it wiped out that
+  $1,000 account in June 2025.
+  If your settings were never backtested, the page says so. Other markets have no backtest; only their demo
+  numbers count.
+
+## Safety stops
+| Stop | Default | What happens |
+|---|---|---|
+| Daily loss | 3 % of the starting balance (`SCALP_TRIAL_DAILY_LOSS_PCT`) | no new run until tomorrow (Lagos time, `SCALP_TRIAL_TZ`) |
+| Losing streak | 10 losing runs in a row (`SCALP_TRIAL_LOSS_STREAK`) | no new run for 2 hours (`SCALP_TRIAL_STREAK_PAUSE_HOURS`) |
+| Trial loss limit | 15 % of the starting balance (`SCALP_TRIAL_MAX_LOSS_PCT`) | the trial ends **FAILED** and the scalper is stopped |
+| Lot cap | 0.32 lots (`SCALP_TRIAL_LOT_CAP`) | the press doubling stops doubling at the cap |
+
+Each run already has its own stop loss in MT5. The robot checks these stops before every new run. A run that
+is already open keeps its own stop loss and take profit.
+
+## The finish line
+After `SCALP_TRIAL_RUNS` runs (default 300) the trial ends and the scalper is stopped. The verdict comes from the
+numbers. `t` is the average run result divided by its standard error.
+- **PASSED:** a net profit with t ≥ 2. The result probably isn't luck. This earns a review, not real money.
+- **FAILED:** a net loss, or the trial loss limit was reached.
+- **NOT PROVEN:** a net profit with t below 2. It could be luck.
+- Before 30 runs the page says "too early". After that it shows how things look so far, but the answer only comes
+  at the finish line. **End trial** stops early, keeps the runs, and gives no verdict.
+
+## API
+- `GET /api/scalper/trial`: the scorecard.
+- `POST /api/scalper/trial/start`: start a new trial. Optional body: `{"target_runs": 300}`.
+- `POST /api/scalper/trial/end`: end the trial early.
