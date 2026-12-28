@@ -20,7 +20,9 @@ export default function ScalperPage() {
   const cfg: Dict = d?.config ?? {};
   return (
     <>
-      <PageHeader title="Scalper (demo)" subtitle={cfg.mode === "press"
+      <PageHeader title="Scalper (demo)" subtitle={cfg.mode === "basket"
+        ? `Basket mode: follows the trend and opens ${cfg.basket_count ?? "—"} identical trades together with one take profit (${cfg.basket_tp ?? "—"} $) and one stop where all of them lose ${cfg.basket_stop_pct ?? "—"}% of equity. Lots grow with the balance. DEMO accounts only.`
+        : cfg.mode === "press"
         ? "Press mode: follows the trend (1h + 15m, 1-minute structure, last seconds), opens 0.01 lot with a small take profit, and after each profit opens again at double the lots, until a change of character, consolidation, a stop loss or 30 minutes. DEMO accounts only."
         : "Short gold scalps of minutes (30 at most). Follows the trend, waits in consolidation, enters on a pullback; doubling adds, next lot doubled after a win. DEMO accounts only."} right={<HighRisk>DEMO ONLY</HighRisk>} />
       <Page>

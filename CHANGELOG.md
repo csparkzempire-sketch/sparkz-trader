@@ -18,6 +18,8 @@ current setup working; a 2.0 would mean something you must change on your side.
 - The trial checks the two things lot doubling needs: an edge at a fixed 0.01 lot, and wins coming in streaks.
 - House-money doubling for the press scalper (`SCALP_SIZING=house`): a bigger trade risks only the run's winnings
   plus the first trade's risk; `SCALP_MAX_DOUBLINGS` banks a run after that many bigger trades.
+- Basket mode for the demo scalper (`SCALP_MODE=basket`): N identical trades with one take profit and one stop at a
+  set % of equity, lots growing with the balance; the trial counts each basket as one trade.
 ### Fixed
 - The research site's pages answered 404 on Vercel (#80).
 - The provenance check ("is the running strategy code the code the study tested?") hashed Python's ast.dump text,

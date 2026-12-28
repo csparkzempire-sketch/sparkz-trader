@@ -37,6 +37,12 @@ HOUSE MONEY (SCALP_SIZING=house; docs/SCALPER_TRIAL.md): the next, bigger trade 
   run's banked profit plus the first trade's risk (MT5's risk_at_stop), so a run never loses more than its first trade
   could. With a take profit smaller than the stop it can never double; with TP >= 2 x SL it can. SCALP_MAX_DOUBLINGS
   banks the run after that many bigger trades (0 = no limit).
+BASKET MODE (SCALP_MODE=basket; the stacked-trade robots of the owner's videos, with a stop): the same analysis
+  opens SCALP_BASKET_COUNT identical trades one after another, each with the same take profit (SCALP_BASKET_TP $
+  on gold) and the same stop in MT5, so they close together. Lots per trade grow with the balance (0.01 per
+  SCALP_BASKET_BALANCE_PER_001 $). The stop sits where all trades together lose SCALP_BASKET_STOP_PCT of equity;
+  if that is closer than 2 x the take profit (or SCALP_MIN_SL), the lots are cut, and with no room at 0.01 there is
+  no basket. Time limit and a 15m trend change close it. No doubling inside a basket.
 LADDER MODE (SCALP_MODE=ladder): the earlier version below (adds while holding, next cycle's lot doubled).
 
 START / STOP (dashboard, phone, Telegram /scalp_start, /scalp_stop): STOP ends new cycles; a cycle already open
@@ -98,6 +104,10 @@ class ScalpConfig:
     press_sl_atr: float = 0.8
     sizing: str = "double"          # press: "double" = 0.01, 0.02, 0.04 ...; "house" = risk only the run's winnings
     max_doublings: int = 0          # press: bank the run after this many bigger trades (0 = no limit)
+    basket_count: int = 5           # basket: identical trades opened together
+    basket_tp: float = 1.0          # basket: take profit distance, $ on gold (other markets: press_tp_atr x ATR)
+    basket_stop_pct: float = 5.0    # basket: all trades stopped together lose at most this % of equity
+    basket_per_001: float = 200.0   # basket: $ of balance per 0.01 lot per trade (the lots grow with the balance)
 
     @classmethod
     def from_env(cls, env=os.environ) -> "ScalpConfig":
@@ -118,14 +128,18 @@ class ScalpConfig:
                    lot_start=round(num("SCALP_LOT_START", 0.01, 0.01, 1.0), 2),
                    lot_cap=round(num("SCALP_LOT_CAP", 1.28, 0.01, 5.0), 2),
                    max_minutes=num("SCALP_MAX_MINUTES", 30, 1, 240),
-                   mode="ladder" if env.get("SCALP_MODE", "press").strip().lower() == "ladder" else "press",
+                   mode={"ladder": "ladder", "basket": "basket"}.get(env.get("SCALP_MODE", "press").strip().lower(),
+                                                                       "press"),
                    press_tp=num("SCALP_PRESS_TP", 1.5, 0.1, 50), press_sl=num("SCALP_PRESS_SL", 3.0, 0.2, 100),
                    seconds_window=num("SCALP_SECONDS_WINDOW", 30, 4, 600),
                    markets=(env.get("SCALP_MARKETS", "all").strip() or "all"),
                    max_markets=int(num("SCALP_MAX_MARKETS", 4, 1, 20)),
                    press_tp_atr=num("SCALP_PRESS_TP_ATR", 0.4, 0.05, 10), press_sl_atr=num("SCALP_PRESS_SL_ATR", 0.8, 0.05, 20),
                    sizing="house" if env.get("SCALP_SIZING", "double").strip().lower() == "house" else "double",
-                   max_doublings=int(num("SCALP_MAX_DOUBLINGS", 0, 0, 20)))
+                   max_doublings=int(num("SCALP_MAX_DOUBLINGS", 0, 0, 20)),
+                   basket_count=int(num("SCALP_BASKET_COUNT", 5, 1, 20)), basket_tp=num("SCALP_BASKET_TP", 1.0, 0.1, 50),
+                   basket_stop_pct=num("SCALP_BASKET_STOP_PCT", 5.0, 0.5, 50),
+                   basket_per_001=num("SCALP_BASKET_BALANCE_PER_001", 200.0, 1, 1_000_000))
 
 
 class ScalpRobot:
@@ -339,7 +353,61 @@ class ScalpRobot:
             raise ValueError("no 5-minute ATR yet")
         return self.cfg.press_tp_atr * a, self.cfg.press_sl_atr * a
 
+    def basket_plan(self) -> dict:
+        """Basket: lots per trade from the balance, the take profit distance, and the stop distance at which all the
+        trades together lose basket_stop_pct of equity. Raises ValueError when no safe basket fits."""
+        acc = self.book.account_report() or {}
+        balance = float(acc.get("balance") or 0)
+        equity = float(acc.get("equity") or balance)
+        if balance <= 0:
+            raise ValueError("no MT5 balance yet")
+        n = self.cfg.basket_count
+        lot = max(self.cfg.lot_start, int(balance / self.cfg.basket_per_001 + 1e-9) / 100)
+        lot = self._capped(round(min(lot, self.cfg.lot_cap), 2))
+        if self.cfg.symbol in GOLD:
+            tp_dist, per_lot = self.cfg.basket_tp, 100.0                   # 100 oz per lot: $100 per $1 per lot
+            stop_money = equity * self.cfg.basket_stop_pct / 100
+            min_sl = max(self.cfg.min_sl, 2 * tp_dist)
+            while True:
+                sl_dist = stop_money / (n * lot * per_lot)
+                if sl_dist >= min_sl or lot <= self.cfg.lot_start:
+                    break
+                lot = round(lot - 0.01, 2)                                 # smaller lots until the stop has room
+            if sl_dist < min_sl:
+                raise ValueError(f"basket stop would be {sl_dist:.2f} $ away (at least {min_sl:g} needed): "
+                                 f"{n} x {lot:g} lot is too big for {self.cfg.basket_stop_pct:g}% of {equity:.2f}")
+            sl_dist = min(sl_dist, self.cfg.max_sl * 4)
+        else:
+            tp_dist, sl_dist = self.press_distances()
+            stop_money = None
+        return {"count": n, "lot": lot, "tp_dist": tp_dist, "sl_dist": sl_dist, "stop_money": stop_money,
+                "balance": balance, "equity": equity}
+
+    def _open_basket(self, d: int, q: dict, sig: dict) -> None:
+        plan = self.basket_plan()
+        self.seq += 1
+        side = "BUY" if d == 1 else "SELL"
+        price = q["ask"] if d == 1 else q["bid"]
+        self.cycle = {"id": self.seq, "side": side, "d": d, "state": "OPENING", "opened_at": _iso(self.clock()),
+                      "t0": self.clock(), "first": price, "stop": round(price - d * plan["sl_dist"], 3),
+                      "tp": round(price + d * plan["tp_dist"], 3), "legs": [], "adds": 0, "start_lot": plan["lot"],
+                      "prev": price, "profit": None, "why": sig["reason"], "mode": "basket", "wins": 0,
+                      "symbol": self.cfg.symbol, "tp_dist": plan["tp_dist"], "sl_dist": plan["sl_dist"],
+                      "sizing": "basket", "basket": plan, "target": plan["count"]}
+        self._order("SCALP_OPEN", side=side, volume=plan["lot"], sl=self.cycle["stop"], tp=self.cycle["tp"], leg=0)
+        self._say(f"{side} basket on {self.cfg.symbol}: {sig['reason']}. Opening {plan['count']} x {plan['lot']:g} lot "
+                  f"(TP {self.cycle['tp']}, basket stop {self.cycle['stop']}"
+                  + (f" = -{plan['stop_money']:.2f}" if plan["stop_money"] else "") + ")", tell=True)
+
+    def _basket_next(self) -> None:
+        c = self.cycle
+        leg = len(c["legs"])
+        self._order("SCALP_OPEN", side=c["side"], volume=c["start_lot"], sl=c["stop"], tp=c["tp"], leg=leg)
+
     def _open_cycle(self, d: int, q: dict, sig: dict) -> None:
+        if self.cfg.mode == "basket":
+            self._open_basket(d, q, sig)
+            return
         self.seq += 1
         side = "BUY" if d == 1 else "SELL"
         price = q["ask"] if d == 1 else q["bid"]
@@ -466,6 +534,17 @@ class ScalpRobot:
             changed |= self._follow()
             if self.cycle is None:
                 changed |= self._maybe_open()
+            elif self.cycle["state"] == "OPEN" and self.inflight is None and self.cycle.get("mode") == "basket":
+                c = self.cycle
+                if self.clock() - c["t0"] >= self.cfg.max_minutes * 60:
+                    self._close(f"time limit ({self.cfg.max_minutes:g} min)")
+                    changed = True
+                elif self.trend_against(c["d"]):
+                    self._close("trend changed (the 15m structure turned against the basket)")
+                    changed = True
+                elif len(c["legs"]) < c.get("target", 1):
+                    self._basket_next()
+                    changed = True
             elif self.cycle["state"] == "OPEN" and self.inflight is None and self.cycle.get("mode") == "press":
                 self._quote()                                      # keep the seconds view fresh
                 c = self.cycle
@@ -581,6 +660,15 @@ class ScalpRobot:
                     self.history.append(c)
                     self.cycle = None
                     self._say(f"MT5 refused the trade: {msg}", tell=True)
+            elif o["kind"] == "SCALP_OPEN" and c.get("mode") == "basket":
+                if ok:
+                    c["legs"].append({"volume": r.get("volume"), "price": r.get("price"), "tickets": r.get("tickets"),
+                                      "risk_at_stop": r.get("risk_at_stop")})
+                    if len(c["legs"]) >= c.get("target", 1):
+                        self._say(f"basket complete: {len(c['legs'])} x {c['start_lot']:g} lot {c['side']}")
+                else:
+                    c["target"] = len(c["legs"])                 # no more trades for this basket
+                    self._say(f"basket stays at {len(c['legs'])} trade(s): MT5 refused the next ({r.get('message')})")
             elif o["kind"] == "SCALP_OPEN" and c.get("mode") == "press":
                 if ok:
                     c["legs"].append({"volume": r.get("volume"), "price": r.get("price"), "tickets": r.get("tickets"),
@@ -659,6 +747,9 @@ class ScalpRobot:
         if tickets and not tickets <= set(closed) and c["missing"] < 6:
             return False                                  # wait a few reports for MT5's deal history
         profit = sum(closed[t] for t in tickets if t in closed) if tickets & set(closed) else c.get("floating")
+        if c.get("mode") == "basket":
+            for leg in c["legs"]:
+                leg["profit"] = self._leg_profit(leg, closed)
         why = c.get("close_reason")
         if not why and profit is not None:
             why = "take profit" if profit > 0 else "stop loss"

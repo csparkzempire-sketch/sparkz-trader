@@ -295,3 +295,70 @@ def test_conditions_edge_and_streaks():
 def test_no_backtest_baseline_for_house_money():
     assert backtest_baseline(ScalpConfig(sizing="house")) is None
     assert backtest_baseline(ScalpConfig(max_doublings=3)) is None
+
+
+# ------------------------------------------------------------------ basket mode
+def basket_env(manager, balance=1000.0, **kw):
+    e = manager
+    e.book.set_account({**e.acc, "balance": balance, "equity": balance})
+    e.sc.cfg = ScalpConfig(markets="XAUUSD", mode="basket", **kw)
+    return e
+
+
+def test_basket_plan_sizes_from_the_balance_and_puts_the_stop_at_the_equity_limit(manager):
+    e = basket_env(manager, balance=1000.0, basket_count=5, basket_tp=1.0, basket_stop_pct=5, basket_per_001=200)
+    p = e.sc.basket_plan()                                      # no trial running: no trial lot cap
+    # 1000 / 200 = 0.05 lot per trade; 5 x 0.05 lot = $25 per $1; 5 % of 1000 = 50 -> stop 2 $ away
+    assert (p["lot"], p["sl_dist"], p["stop_money"]) == (0.05, 2.0, 50.0)
+    e.m.trial.begin()                                           # the trial's lot cap (0.02 in this fixture)
+    assert e.sc.basket_plan()["lot"] == 0.02
+    e.m.trial.end()
+    e.sc.cfg = ScalpConfig(markets="XAUUSD", mode="basket", basket_count=5, basket_tp=1.0, basket_stop_pct=5,
+                           basket_per_001=100)
+    e.book.set_account({**e.acc, "balance": 4000.0, "equity": 4000.0})
+    p = e.sc.basket_plan()                                      # 0.4 lot: stop 1 $ < 2 $ -> lots cut to 0.2
+    assert p["lot"] == 0.2 and p["sl_dist"] == 2.0
+    e.book.set_account({**e.acc, "balance": 10.0, "equity": 10.0})
+    with pytest.raises(ValueError, match="too big"):
+        e.sc.basket_plan()                                      # 5 x 0.01 lot cannot fit a 5 % stop on $10
+
+
+def test_basket_opens_n_identical_trades_and_books_them_as_one_run(manager):
+    e = basket_env(manager, balance=1000.0, basket_count=3, basket_tp=1.0, basket_stop_pct=6, basket_per_001=500)
+    e.m.trial.begin()
+    e.m.start()
+    e.m.tick()
+    sent = []
+    for i in range(3):
+        o = e.book.fetch()[0]
+        sent.append(o)
+        e.book.report({"id": o["id"], "status": "FILLED", "price": 2650.3, "volume": o["volume"], "tickets": [70 + i]})
+        e.sc.tick()
+    assert [o["leg"] for o in sent] == [0, 1, 2] and {o["volume"] for o in sent} == {0.02}
+    assert len({(o["sl"], o["tp"]) for o in sent}) == 1                         # same stop and take profit
+    assert sent[0]["tp"] == round(2650.3 + 1.0, 3) and sent[0]["sl"] == round(2650.3 - 10.0, 3)  # 60 / (3 x 0.02 x 100)
+    assert not e.book.fetch() and len(e.sc.cycle["legs"]) == 3
+    report(e, positions=[{"comment": "SPARKZ-S1", "profit": 1.0}])
+    e.sc.tick()
+    closed_leg(e, {"70": 1.9, "71": 1.9, "72": 1.8})                          # MT5 took the profit on all three
+    h = e.sc.history[-1]
+    assert e.sc.cycle is None and h["profit"] == 5.6 and h["mode"] == "basket"
+    row = e.m.trial.runs[-1]
+    assert row["sizing"] == "basket" and row["trades"] == 3 and row["leg_lots"] == [0.02, 0.02, 0.02]
+
+
+def test_basket_refused_leg_keeps_the_basket_smaller_and_conditions_count_it_once(manager):
+    e = basket_env(manager, balance=1000.0, basket_count=4, basket_per_001=1000, basket_stop_pct=5)
+    e.m.start()
+    e.m.tick()
+    o = e.book.fetch()[0]
+    e.book.report({"id": o["id"], "status": "FILLED", "price": 2650.3, "volume": 0.01, "tickets": [1]})
+    e.sc.tick()
+    o = e.book.fetch()[0]
+    e.book.report({"id": o["id"], "status": "REJECTED", "message": "price moved"})
+    e.sc.tick()
+    assert e.sc.cycle["target"] == 1 and not e.book.fetch()
+    from app.scalper.trial import conditions
+    rows = [{"sizing": "basket", "leg_profits": [1.0, 1.0], "leg_lots": [0.01, 0.01]}] * 40
+    c = conditions(rows)
+    assert c["fixed_lot_edge"]["trades"] == 40 and c["streaks"]["first_trades"] == 0

@@ -50,6 +50,39 @@ the first trade's risk (MT5's own `risk_at_stop`), so a run never loses more tha
 - Suggested trial settings: `SCALP_SIZING=house`, `SCALP_PRESS_TP=6`, `SCALP_PRESS_SL=3`, `SCALP_MAX_DOUBLINGS=3`.
   These were **never backtested**, so the page shows no backtest comparison for them, and only the demo counts.
 
+## Basket mode (`SCALP_MODE=basket`)
+This is the robot from the TikTok videos (Aureus EA, "HF AI Bot", "professor trader"), with one change: it
+has a stop.
+
+What those robots do:
+- open many identical gold trades at once;
+- close them together at a tiny profit;
+- grow the lots with the balance;
+- use very high leverage;
+- set **no stop loss**.
+
+In those videos, gold moving $5–15 against the stack would have wiped each account. The videos only show the ride up.
+
+What SPARKZ does:
+- **Same entries as the scalper.** The same trend and pullback analysis decides buy or sell.
+- **N identical trades.** It opens `SCALP_BASKET_COUNT` trades (default 5) one after another. Each has the same
+  take profit (`SCALP_BASKET_TP`, default $1 of gold price) and the same stop in MT5, so they close together.
+- **Lots grow with the balance.** Each trade gets 0.01 lot for every `SCALP_BASKET_BALANCE_PER_001` dollars
+  (default $200). The trial's lot cap still applies to each trade.
+- **The basket stop.** It sits where all the trades together lose `SCALP_BASKET_STOP_PCT` of equity
+  (default 5 %). If that would be closer than twice the take profit (or `SCALP_MIN_SL`), the lots are cut. If even
+  0.01 lot doesn't fit, there is no basket.
+- **It closes early on time or a turn.** The 30-minute time limit and a 15m trend change close the basket. There
+  is no doubling inside a basket.
+- **The trial counts each basket as one trade.** Its trades move together, so counting them separately would
+  inflate the numbers. Win streaks are measured only on press runs.
+
+One basket stop (5 %) is more than the trial's daily loss limit (3 %), so a stopped basket ends the day.
+That's on purpose.
+
+Numbers with the defaults on a $1,000 demo: 5 × 0.05 lot = $25 per $1 of gold, a take profit of +$25 at $1, and a
+stop of −$50 at $2. It needs to win about two out of three baskets, plus costs, just to break even.
+
 ## Safety stops
 | Stop | Default | What happens |
 |---|---|---|
