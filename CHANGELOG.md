@@ -24,6 +24,11 @@ current setup working; a 2.0 would mean something you must change on your side.
   which changed in Python 3.13, so unchanged code looked changed on Python 3.12/3.13. It now hashes a fixed,
   version-independent form of the code; the record was re-made after confirming on Python 3.11 that the code is
   unchanged since the study (evidence commit 694394e).
+- A second assistant backtest in the same server could crash ("single positional indexer is out-of-bounds") or use
+  the wrong candles: the study cached each context's close times by id(ctx), and Python reuses ids. The close times
+  now live on the context itself. Live robots were not affected (they do not use this cache). The provenance record
+  was re-made: only app/assistant/study.py changed, and a single study per process (how the evidence was made)
+  gives the same results either way.
 
 ## [1.0.0] - 2026-12-19
 
