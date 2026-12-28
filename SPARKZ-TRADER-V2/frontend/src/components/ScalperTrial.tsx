@@ -54,7 +54,9 @@ export default function ScalperTrial() {
         <KeyValues items={[
           ["1. Edge at a fixed 0.01 lot", `${cd.fixed_lot_edge?.state ?? "—"}: ${cd.fixed_lot_edge?.text ?? ""}`],
           ["2. Wins in streaks", `${cd.streaks?.state ?? "—"}: ${cd.streaks?.text ?? ""}`],
-          ["Sizing now", sz.mode === "house"
+          ["Sizing now", sz.mode === "basket"
+            ? `basket: ${sz.basket?.basket_count} identical trades, take profit ${sz.basket?.basket_tp} $, all stopped together at -${sz.basket?.basket_stop_pct}% of equity, 0.01 lot per ${sz.basket?.basket_per_001} $ of balance`
+            : sz.mode === "house"
             ? `house money: a bigger trade risks only the run's winnings + the first trade's risk${sz.max_doublings ? `; banked after ${sz.max_doublings} bigger trades` : ""}`
             : `doubling 0.01, 0.02, 0.04 …${sz.max_doublings ? `; banked after ${sz.max_doublings} bigger trades` : ""}`],
           ["Take profit / stop (gold, $)", `${sz.take_profit ?? "—"} / ${sz.stop_loss ?? "—"}`],

@@ -135,11 +135,19 @@ def _rate(xs: list[bool]) -> float | None:
 def conditions(rows: list[dict], min_n: int = 30) -> dict:
     """The two things lot doubling needs (docs/SCALPER_TRIAL.md):
     1. FIXED-LOT EDGE: every trade's result scaled to 0.01 lot, so the lot size cannot hide or inflate anything.
+    A BASKET (SCALP_MODE=basket) counts as one trade: its trades move together, so counting them apart would
+    inflate the sample.
     2. STREAKS: is a trade that follows a win (every bigger trade of a press run does) more often a win than the
        first trade of a run? Doubling after wins only adds value if it is, clearly (z >= 2)."""
     per001, first, after = [], [], []
     for r in rows:
         ps, ls = r.get("leg_profits") or [], r.get("leg_lots") or []
+        if r.get("sizing") == "basket":
+            # a basket's trades open and close together: one trade, scaled by its total lots; no streak data
+            lots = sum(float(x) for x in ls if x)
+            if ps and lots:
+                per001.append(sum(ps) * 0.01 / lots)
+            continue
         for i, p in enumerate(ps):
             lot = ls[i] if i < len(ls) and ls[i] else None
             if lot:
@@ -394,7 +402,11 @@ class ScalpTrial:
                     "end_reason": self.end_reason, "start_balance": self.start_balance, "settings": asdict(self.cfg),
                     "progress": {"runs": len(self.runs), "target": self.cfg.target_runs},
                     "verdict": self.verdict(), "overall": _stats(self.runs), "conditions": conditions(self.runs),
-                    "sizing": {"mode": getattr(self.scalp_cfg, "sizing", None),
+                    "sizing": {"mode": "basket" if getattr(self.scalp_cfg, "mode", "") == "basket"
+                               else getattr(self.scalp_cfg, "sizing", None),
+                               "basket": None if getattr(self.scalp_cfg, "mode", "") != "basket" else {
+                                   k: getattr(self.scalp_cfg, k) for k in ("basket_count", "basket_tp",
+                                                                           "basket_stop_pct", "basket_per_001")},
                                "max_doublings": getattr(self.scalp_cfg, "max_doublings", None),
                                "take_profit": getattr(self.scalp_cfg, "press_tp", None),
                                "stop_loss": getattr(self.scalp_cfg, "press_sl", None)},
