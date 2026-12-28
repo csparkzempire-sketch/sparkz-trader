@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { num, signedMoney, when } from "../components/format";
 import { Button, ErrorBox, HighRisk, KeyValues, Page, PageHeader, Panel, StatCard, StatGrid, Table } from "../components/ui";
 import { Dict, get, post } from "../services/api";
+import ScalperTrial from "../components/ScalperTrial";
 
 export default function ScalperPage() {
   const [d, setD] = useState<Dict | null>(null);
@@ -42,6 +43,7 @@ export default function ScalperPage() {
           {d?.cooling_until && <p className="mt-1 text-xs text-base-muted">Pause after a losing cycle until {when(d.cooling_until)}</p>}
           {d?.problem && <p className="mt-1 text-xs text-accent-down">Not trading: {d.problem}</p>}
         </Panel>
+        <ScalperTrial />
         <StatGrid cols={4}>
           <StatCard label="Next first lot" value={d ? num(d.next_lot, 2) : "—"} hint={`doubles after a win, up to ${cfg.lot_cap ?? "—"}`} />
           <StatCard label="Cycles" value={`${s.cycles ?? 0}`} hint={`${s.won ?? 0} won`} />

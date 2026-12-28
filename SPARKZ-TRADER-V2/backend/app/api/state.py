@@ -111,6 +111,8 @@ class AppState:
         self.scalper.news = self.news
         self.scalper.guard = self.guard
         self.scalper.selector = self.selector
+        from app.scalper.trial import ScalpTrial
+        self.scalper.trial = ScalpTrial(book=self.scalper.book, notify=self.approval_bot, scalp_cfg=self.scalper.cfg)
         self._build_weekly()
         from app.control import TradingPause
         self.control = TradingPause(lambda: self.runner.robot if self.runner else None, lambda: self.approvals,
@@ -232,6 +234,9 @@ class AppState:
                          f"{sc['summary']['cycles']} cycles, net {sc['summary']['net_profit']:+.2f}")
             if c:
                 lines.append(f"  cycle #{c['id']} {c['side']}: {len(c.get('legs') or [])} trades, floating {c.get('floating')}")
+            tr = sc.get("trial")
+            if tr and tr.get("state") != "NOT_STARTED":
+                lines.append(f"  demo trial {tr['state']}: {tr['verdict']['text']}")
         if self.live_switch is not None:
             ls = self.live_switch.status()
             lines.append("🔴 REAL MONEY ON (/live_off to stop)" if ls["live"] else
