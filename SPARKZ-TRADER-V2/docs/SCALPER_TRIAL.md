@@ -27,6 +27,29 @@ the scalper's own history is trimmed.
   If your settings were never backtested, the page says so. Other markets have no backtest; only their demo
   numbers count.
 
+## The two things lot doubling needs
+Lot sizing cannot create an edge. Each trade's expected result is its lot size times the expected result per lot,
+and the lot size only depends on trades that already happened. So the scorecard checks the two conditions that
+doubling needs:
+1. **Edge at a fixed 0.01 lot.** Every trade's result is scaled to 0.01 lot, so a big lot can't hide or inflate
+   anything. YES = positive with t ≥ 2. NO = zero or negative, and then no lot sizing can make money.
+2. **Wins in streaks.** Every bigger trade of a press run follows a win. Is it a win more often than a run's first
+   trade? YES = clearly (two-proportion z ≥ 2). NO = doubling after wins only adds risk.
+Each needs at least 30 trades before it says anything.
+
+## House-money doubling (`SCALP_SIZING=house`)
+The press doubling (0.01, 0.02, 0.04 …) with a take profit smaller than the stop has a problem: every run that ends
+on a stop loses more than all its wins combined. With TP $1.5 / SL $3, k wins then a stop is −(1.5 × 2^k + 1.5)
+dollars. **House money** fixes that rule. The next, bigger trade may risk at most the run's banked profit plus
+the first trade's risk (MT5's own `risk_at_stop`), so a run never loses more than its first trade could.
+- With TP < SL it can never double: after a $1.5 win, the next trade at 0.02 would risk $6 but only $4.5 is
+  allowed. That isn't a bug; it shows the maths.
+- With TP ≥ 2 × SL it can. For example, TP $6 / SL $3 goes 0.01 → 0.02 → 0.04, and a stop on the 0.04 trade
+  still ends the run at +$6.
+- `SCALP_MAX_DOUBLINGS=3` banks the run after three bigger trades (0.01 → 0.08), then restarts at 0.01.
+- Suggested trial settings: `SCALP_SIZING=house`, `SCALP_PRESS_TP=6`, `SCALP_PRESS_SL=3`, `SCALP_MAX_DOUBLINGS=3`.
+  These were **never backtested**, so the page shows no backtest comparison for them, and only the demo counts.
+
 ## Safety stops
 | Stop | Default | What happens |
 |---|---|---|

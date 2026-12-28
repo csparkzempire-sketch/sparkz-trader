@@ -226,3 +226,72 @@ def test_api_and_telegram(manager, monkeypatch):
     bot.scalper = e.m
     assert "RUNNING" in bot.command("scalp_trial") and "0 of 120 runs" in bot.command("scalp_trial")
     assert c.post("/api/scalper/trial/end").json()["state"] == "ENDED"
+
+
+# ------------------------------------------------------------------ house money and the two conditions
+def test_house_money_lots(tmp_path):
+    from app.scalper.robot import ScalpRobot
+    r = ScalpRobot(ScalpConfig(sizing="house", press_tp=6, press_sl=3), path=None, store=SimpleNamespace(symbol=None))
+    run_ = {"start_lot": 0.01, "sl_dist": 3.0, "legs": [{"volume": 0.01, "risk_at_stop": 3.0, "profit": 6.0}]}
+    assert r.house_lot(run_, 0.02)[0] == 0.02                  # budget 6 + 3 = 9 -> 0.03 allowed, 0.02 wanted
+    run_["legs"].append({"volume": 0.02, "risk_at_stop": 6.0, "profit": 12.0})
+    lot, how = r.house_lot(run_, 0.04)
+    assert lot == 0.04 and how["budget"] == 21.0               # a stop now costs 12: the run still ends +6
+    small = {"start_lot": 0.01, "sl_dist": 3.0, "legs": [{"volume": 0.01, "risk_at_stop": 3.0, "profit": 1.5}]}
+    assert r.house_lot(small, 0.02)[0] == 0.01                 # TP 1.5 < SL 3: it can never double
+    gold = {"start_lot": 0.01, "sl_dist": 3.0, "legs": [{"volume": 0.01, "profit": 6.0}]}
+    assert r.house_lot(gold, 0.02)[1]["risk_per_lot"] == 300.0  # no MT5 figure: gold's 100 oz per lot
+    other = ScalpRobot(ScalpConfig(sizing="house", symbol="EURUSD"), path=None, store=SimpleNamespace(symbol=None))
+    assert other.house_lot({"start_lot": 0.01, "legs": [{"volume": 0.01, "profit": 1}]}, 0.02)[0] == 0.01
+
+
+def test_house_money_run_and_max_doublings_through_the_robot(manager):
+    e = manager
+    r = e.sc
+    r.cfg = ScalpConfig(markets="XAUUSD", sizing="house", press_tp=6, press_sl=3, max_doublings=2)
+    e.m.trial.cfg.lot_cap = 1.0
+    e.m.trial.begin()
+    e.m.start()
+    e.m.tick()
+    o = e.book.fetch()[0]
+    e.book.report({"id": o["id"], "status": "FILLED", "price": 2650.3, "volume": 0.01, "tickets": [1], "risk_at_stop": 3.0})
+    r.tick()
+    quote(e.w, 2656.0)
+    closed_leg(e, {"1": 6.0})
+    o2 = e.book.fetch()[0]
+    assert o2["volume"] == 0.02 and r.cycle["house"]["budget"] == 9.0
+    e.book.report({"id": o2["id"], "status": "FILLED", "price": 2656.3, "volume": 0.02, "tickets": [2], "risk_at_stop": 6.0})
+    r.tick()
+    closed_leg(e, {"1": 6.0, "2": 12.0})
+    o3 = e.book.fetch()[0]
+    assert o3["volume"] == 0.04
+    e.book.report({"id": o3["id"], "status": "FILLED", "price": 2656.3, "volume": 0.04, "tickets": [3], "risk_at_stop": 12.0})
+    r.tick()
+    closed_leg(e, {"1": 6.0, "2": 12.0, "3": 24.0})
+    h = r.history[-1]
+    assert r.cycle is None and h["profit"] == 42.0 and "banked after 2" in h["close_reason"]
+    row = e.m.trial.runs[-1]
+    assert row["leg_lots"] == [0.01, 0.02, 0.04] and row["sizing"] == "house"
+
+
+def test_conditions_edge_and_streaks():
+    from app.scalper.trial import conditions
+    assert conditions([])["fixed_lot_edge"]["state"] == "TOO_EARLY"
+    # 40 runs: the first trade wins half the time; trades after a win win 90 %
+    rows = []
+    for i in range(40):
+        if i % 2:
+            rows.append({"leg_profits": [-3.0], "leg_lots": [0.01]})
+        else:
+            rows.append({"leg_profits": [1.5, 3.0 if i % 20 else -6.0], "leg_lots": [0.01, 0.02]})
+    c = conditions(rows, min_n=15)
+    assert c["streaks"]["first_won_pct"] == 50.0 and c["streaks"]["after_win_won_pct"] == 90.0
+    assert c["streaks"]["state"] == "YES"
+    assert c["fixed_lot_edge"]["state"] == "NO"                # 0.02 lot results are scaled to 0.01
+    flat = [{"leg_profits": [1.0, 1.0 if i % 2 else -1.0], "leg_lots": [0.01, 0.01]} for i in range(40)]
+    assert conditions(flat)["streaks"]["state"] == "NO"
+
+
+def test_no_backtest_baseline_for_house_money():
+    assert backtest_baseline(ScalpConfig(sizing="house")) is None
+    assert backtest_baseline(ScalpConfig(max_doublings=3)) is None

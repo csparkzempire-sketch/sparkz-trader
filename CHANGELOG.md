@@ -15,6 +15,9 @@ current setup working; a 2.0 would mean something you must change on your side.
 - The scalper's demo trial (dashboard > Scalper, Telegram `/scalp_trial`): every demo run recorded and compared with
   the gold backtest of the same settings; safety stops (daily loss, losing streak, trial loss limit, lot cap); and a
   finish line (300 runs: PASSED / FAILED / NOT PROVEN). DEMO only; a pass unlocks nothing (`docs/SCALPER_TRIAL.md`).
+- The trial checks the two things lot doubling needs: an edge at a fixed 0.01 lot, and wins coming in streaks.
+- House-money doubling for the press scalper (`SCALP_SIZING=house`): a bigger trade risks only the run's winnings
+  plus the first trade's risk; `SCALP_MAX_DOUBLINGS` banks a run after that many bigger trades.
 ### Fixed
 - The research site's pages answered 404 on Vercel (#80).
 - The provenance check ("is the running strategy code the code the study tested?") hashed Python's ast.dump text,

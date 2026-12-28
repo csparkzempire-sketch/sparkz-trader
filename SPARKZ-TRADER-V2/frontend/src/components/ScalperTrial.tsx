@@ -20,6 +20,8 @@ export default function ScalperTrial() {
   const sf: Dict = t.safety ?? {};
   const st: Dict = t.settings ?? {};
   const b: Dict | null = t.backtest?.gold ?? null;
+  const cd: Dict = t.conditions ?? {};
+  const sz: Dict = t.sizing ?? {};
   const g: Dict | null = t.backtest?.gold_live ?? null;
   const running = t.state === "RUNNING";
   const pct = t.progress?.target ? Math.min(100, (100 * t.progress.runs) / t.progress.target) : 0;
@@ -46,6 +48,18 @@ export default function ScalperTrial() {
           <StatCard label="Profit factor" value={o.profit_factor != null ? num(o.profit_factor, 2) : "—"} hint={o.t_stat != null ? `t ${o.t_stat} (needs 2 to pass)` : "t: needs more runs"} />
           <StatCard label="Worst drawdown" value={o.runs ? signedMoney(-o.max_drawdown_usd) : "—"} hint={o.worst_run_usd != null ? `worst run ${signedMoney(o.worst_run_usd)}` : undefined} />
         </StatGrid>
+      </div>
+      <div className="mt-3">
+        <h3 className="text-sm font-semibold mb-1">The two things lot doubling needs</h3>
+        <KeyValues items={[
+          ["1. Edge at a fixed 0.01 lot", `${cd.fixed_lot_edge?.state ?? "—"}: ${cd.fixed_lot_edge?.text ?? ""}`],
+          ["2. Wins in streaks", `${cd.streaks?.state ?? "—"}: ${cd.streaks?.text ?? ""}`],
+          ["Sizing now", sz.mode === "house"
+            ? `house money: a bigger trade risks only the run's winnings + the first trade's risk${sz.max_doublings ? `; banked after ${sz.max_doublings} bigger trades` : ""}`
+            : `doubling 0.01, 0.02, 0.04 …${sz.max_doublings ? `; banked after ${sz.max_doublings} bigger trades` : ""}`],
+          ["Take profit / stop (gold, $)", `${sz.take_profit ?? "—"} / ${sz.stop_loss ?? "—"}`],
+        ]} />
+        <p className="mt-1 text-xs text-base-muted">If 1 is NO, no lot sizing can make money. If 2 is NO, doubling after wins only adds risk.</p>
       </div>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div>

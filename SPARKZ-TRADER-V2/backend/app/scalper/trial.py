@@ -112,6 +112,8 @@ def backtest_baseline(cfg, path: Path | None = None) -> dict | None:
         d = json.loads(path.read_text())
     except Exception:
         return None
+    if getattr(cfg, "sizing", "double") != "double" or getattr(cfg, "max_doublings", 0):
+        return None                                  # house money / a capped ladder were never backtested
     key = f"tp{cfg.press_tp:g}_sl{cfg.press_sl:g}_{'doubling' if cfg.win_double else 'fixed_0.01'}"
     v = (d.get("variants") or {}).get(key)
     full = ((v or {}).get("$1000") or {}).get("full")
@@ -124,6 +126,53 @@ def backtest_baseline(cfg, path: Path | None = None) -> dict | None:
             **{k: full.get(k) for k in ("runs", "runs_won_pct", "trades", "trades_won_pct", "avg_run_usd",
                                         "worst_run_usd", "best_run_usd", "max_drawdown_pct", "final_balance",
                                         "blown_at")}}
+
+
+def _rate(xs: list[bool]) -> float | None:
+    return round(100 * sum(xs) / len(xs), 1) if xs else None
+
+
+def conditions(rows: list[dict], min_n: int = 30) -> dict:
+    """The two things lot doubling needs (docs/SCALPER_TRIAL.md):
+    1. FIXED-LOT EDGE: every trade's result scaled to 0.01 lot, so the lot size cannot hide or inflate anything.
+    2. STREAKS: is a trade that follows a win (every bigger trade of a press run does) more often a win than the
+       first trade of a run? Doubling after wins only adds value if it is, clearly (z >= 2)."""
+    per001, first, after = [], [], []
+    for r in rows:
+        ps, ls = r.get("leg_profits") or [], r.get("leg_lots") or []
+        for i, p in enumerate(ps):
+            lot = ls[i] if i < len(ls) and ls[i] else None
+            if lot:
+                per001.append(p * 0.01 / float(lot))
+            (first if i == 0 else after).append(p > 0)
+    t = t_stat(per001)
+    n = len(per001)
+    mean = round(sum(per001) / n, 3) if n else None
+    if n < min_n:
+        edge = {"state": "TOO_EARLY", "text": f"{n} trades with a known lot size: needs {min_n}"}
+    elif mean > 0 and t is not None and t >= PASS_T:
+        edge = {"state": "YES", "text": f"positive at a fixed 0.01 lot: {mean:+.3f} per trade, t {t}"}
+    elif mean <= 0:
+        edge = {"state": "NO", "text": f"no edge: {mean:+.3f} per trade at 0.01 lot. No lot sizing can fix this"}
+    else:
+        edge = {"state": "UNCLEAR", "text": f"{mean:+.3f} per trade at 0.01 lot, t {t}: could be luck"}
+    p1, p2 = _rate(first), _rate(after)
+    z = None
+    if first and after:
+        pool = (sum(first) + sum(after)) / (len(first) + len(after))
+        se = (pool * (1 - pool) * (1 / len(first) + 1 / len(after))) ** 0.5
+        z = round((sum(after) / len(after) - sum(first) / len(first)) / se, 2) if se > 0 else None
+    if len(first) < min_n or len(after) < min_n:
+        streak = {"state": "TOO_EARLY", "text": f"{len(first)} first trades and {len(after)} trades after a win: "
+                                                f"needs {min_n} of each"}
+    elif z is not None and z >= PASS_T:
+        streak = {"state": "YES", "text": f"wins come in streaks: {p2}% after a win vs {p1}% for a first trade, z {z}"}
+    else:
+        streak = {"state": "NO", "text": f"no streaks: {p2}% after a win vs {p1}% for a first trade, z {z}. "
+                                         "Doubling after wins only adds risk"}
+    return {"fixed_lot_edge": {**edge, "trades": n, "avg_per_001_lot": mean, "t_stat": t},
+            "streaks": {**streak, "first_trades": len(first), "first_won_pct": p1, "after_win_trades": len(after),
+                        "after_win_won_pct": p2, "z": z}}
 
 
 class ScalpTrial:
@@ -276,7 +325,9 @@ class ScalpTrial:
                    "day": self._day(now), "profit": round(float(cycle["profit"]), 2),
                    "minutes": cycle.get("minutes"), "reason": cycle.get("close_reason"),
                    "trades": len(legs), "max_lot": max((leg.get("volume") or 0 for leg in legs), default=None),
-                   "leg_profits": [leg["profit"] for leg in legs if leg.get("profit") is not None]}
+                   "leg_profits": [leg["profit"] for leg in legs if leg.get("profit") is not None],
+                   "leg_lots": [leg.get("volume") for leg in legs if leg.get("profit") is not None],
+                   "sizing": cycle.get("sizing")}
             self.runs.append(row)
             self._check(now)
             self._save()
@@ -342,7 +393,11 @@ class ScalpTrial:
             return {"state": self.state, "demo_only": True, "started_at": self.started_at, "ended_at": self.ended_at,
                     "end_reason": self.end_reason, "start_balance": self.start_balance, "settings": asdict(self.cfg),
                     "progress": {"runs": len(self.runs), "target": self.cfg.target_runs},
-                    "verdict": self.verdict(), "overall": _stats(self.runs),
+                    "verdict": self.verdict(), "overall": _stats(self.runs), "conditions": conditions(self.runs),
+                    "sizing": {"mode": getattr(self.scalp_cfg, "sizing", None),
+                               "max_doublings": getattr(self.scalp_cfg, "max_doublings", None),
+                               "take_profit": getattr(self.scalp_cfg, "press_tp", None),
+                               "stop_loss": getattr(self.scalp_cfg, "press_sl", None)},
                     "markets": [{"symbol": s, **_stats(rs)} for s, rs in sorted(by_market.items())],
                     "reasons": [{"reason": k, "runs": len(v), "net_usd": round(sum(r["profit"] for r in v), 2)}
                                 for k, v in sorted(by_reason.items(), key=lambda kv: -len(kv[1]))],
@@ -366,6 +421,9 @@ class ScalpTrial:
                  f"avg {o['avg_run_usd'] if o['avg_run_usd'] is not None else '-'}",
                  f"Today's loss {sf['today_loss']:.2f} of {sf['daily_limit'] or 0:.2f}; "
                  f"trial {sf['trial_net']:+.2f} (limit -{sf['trial_limit'] or 0:.2f})"]
+        cd = s["conditions"]
+        lines.append(f"1. Edge at 0.01 lot: {cd['fixed_lot_edge']['state']} - {cd['fixed_lot_edge']['text']}")
+        lines.append(f"2. Win streaks: {cd['streaks']['state']} - {cd['streaks']['text']}")
         b = s["backtest"]["gold"]
         if b:
             lines.append(f"Gold backtest of these settings: {b['runs_won_pct']}% runs won, avg {b['avg_run_usd']} per run")

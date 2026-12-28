@@ -33,6 +33,10 @@ MANY MARKETS (SCALP_MARKETS=all, the default: every market the MT5 bridge watche
   SCALP_MAX_MARKETS runs open at the same time. Gold's take profit / stop are in dollars (SCALP_PRESS_TP / _SL);
   every other market's are SCALP_PRESS_TP_ATR / SCALP_PRESS_SL_ATR x its 5-minute ATR (a dollar means nothing on
   EURUSD). Other markets have no 1-minute candles from the bridge: their fastest structure is the 5-minute one.
+HOUSE MONEY (SCALP_SIZING=house; docs/SCALPER_TRIAL.md): the next, bigger trade of a run may risk at most the
+  run's banked profit plus the first trade's risk (MT5's risk_at_stop), so a run never loses more than its first trade
+  could. With a take profit smaller than the stop it can never double; with TP >= 2 x SL it can. SCALP_MAX_DOUBLINGS
+  banks the run after that many bigger trades (0 = no limit).
 LADDER MODE (SCALP_MODE=ladder): the earlier version below (adds while holding, next cycle's lot doubled).
 
 START / STOP (dashboard, phone, Telegram /scalp_start, /scalp_stop): STOP ends new cycles; a cycle already open
@@ -92,6 +96,8 @@ class ScalpConfig:
     max_markets: int = 4
     press_tp_atr: float = 0.4
     press_sl_atr: float = 0.8
+    sizing: str = "double"          # press: "double" = 0.01, 0.02, 0.04 ...; "house" = risk only the run's winnings
+    max_doublings: int = 0          # press: bank the run after this many bigger trades (0 = no limit)
 
     @classmethod
     def from_env(cls, env=os.environ) -> "ScalpConfig":
@@ -117,7 +123,9 @@ class ScalpConfig:
                    seconds_window=num("SCALP_SECONDS_WINDOW", 30, 4, 600),
                    markets=(env.get("SCALP_MARKETS", "all").strip() or "all"),
                    max_markets=int(num("SCALP_MAX_MARKETS", 4, 1, 20)),
-                   press_tp_atr=num("SCALP_PRESS_TP_ATR", 0.4, 0.05, 10), press_sl_atr=num("SCALP_PRESS_SL_ATR", 0.8, 0.05, 20))
+                   press_tp_atr=num("SCALP_PRESS_TP_ATR", 0.4, 0.05, 10), press_sl_atr=num("SCALP_PRESS_SL_ATR", 0.8, 0.05, 20),
+                   sizing="house" if env.get("SCALP_SIZING", "double").strip().lower() == "house" else "double",
+                   max_doublings=int(num("SCALP_MAX_DOUBLINGS", 0, 0, 20)))
 
 
 class ScalpRobot:
@@ -346,10 +354,29 @@ class ScalpRobot:
                       "t0": self.clock(), "first": price, "stop": round(price - d * risk, 3),
                       "tp": round(price + d * tp_dist, 3), "legs": [], "adds": 0, "start_lot": lot,
                       "prev": price, "profit": None, "why": sig["reason"], "mode": self.cfg.mode, "wins": 0,
-                      "symbol": self.cfg.symbol, "tp_dist": tp_dist, "sl_dist": risk}
+                      "symbol": self.cfg.symbol, "tp_dist": tp_dist, "sl_dist": risk,
+                      "sizing": self.cfg.sizing if press else "ladder"}
         self._order("SCALP_OPEN", side=side, volume=lot, sl=self.cycle["stop"], tp=self.cycle["tp"], leg=0)
         self._say(f"{side} on {self.cfg.symbol}: {sig['reason']}. Opening {lot:g} lot (SL {self.cycle['stop']}, "
                   f"TP {self.cycle['tp']})", tell=True)
+
+    def house_lot(self, c: dict, wanted: float) -> tuple[float, dict]:
+        """House money: the next trade's stop loss may cost at most the run's banked profit plus the first trade's
+        risk, so a run never loses more than its first trade could. Returns (lots, how it was worked out)."""
+        first = c["legs"][0] if c["legs"] else {}
+        per_lot = None
+        if first.get("risk_at_stop") and first.get("volume"):
+            per_lot = float(first["risk_at_stop"]) / float(first["volume"])          # MT5's own money at the stop
+        elif self.cfg.symbol in GOLD:
+            per_lot = 100.0 * float(c.get("sl_dist", self.cfg.press_sl))               # 100 oz per lot
+        banked = sum(leg.get("profit") or 0.0 for leg in c["legs"])
+        if not per_lot or per_lot <= 0:
+            lot = c["start_lot"]
+            return lot, {"lot": lot, "why": "risk per lot unknown: next trade kept at the start lot"}
+        budget = max(0.0, banked) + per_lot * c["start_lot"]
+        lot = max(c["start_lot"], min(wanted, int(budget / per_lot * 100 + 1e-9) / 100))
+        return round(lot, 2), {"lot": round(lot, 2), "banked": round(banked, 2), "budget": round(budget, 2),
+                               "risk_per_lot": round(per_lot, 2), "wanted": wanted}
 
     def _capped(self, lot: float) -> float:
         cap = self.lot_limit()
@@ -377,9 +404,15 @@ class ScalpRobot:
             if why:
                 self._finish(self._run_profit(), f"run ended: {why}")
                 return
+        if self.cfg.max_doublings and c["adds"] >= self.cfg.max_doublings:
+            self._finish(self._run_profit(), f"{c['wins']} profits taken: banked after {c['adds']} bigger trade(s) "
+                                             f"(SCALP_MAX_DOUBLINGS)")
+            return
         price = q["ask"] if d == 1 else q["bid"]
         last = c["legs"][-1]["volume"] or c["start_lot"]
         vol = self._capped(round(min(last * (2 if self.cfg.win_double else 1), self.cfg.lot_cap), 2))
+        if self.cfg.sizing == "house":
+            vol, c["house"] = self.house_lot(c, vol)
         tp_d, sl_d = c.get("tp_dist", self.cfg.press_tp), c.get("sl_dist", self.cfg.press_sl)
         c["stop"], c["tp"] = round(price - d * sl_d, 6), round(price + d * tp_d, 6)
         c["adds"] += 1
