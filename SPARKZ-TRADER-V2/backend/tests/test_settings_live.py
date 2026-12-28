@@ -103,3 +103,15 @@ def test_telegram_live_off():
     assert "not available" in bot.command("live_off")
     bot.live_off = lambda: {"live": False}
     assert "OFF" in bot.command("live_off")
+
+
+def test_basket_mode_and_its_settings_can_be_chosen_and_reach_the_robots_and_the_trial(client):
+    c, S = client
+    r = c.post("/api/settings", json={"changes": {"SCALP_MODE": "basket", "SCALP_BASKET_COUNT": 4,
+                                                  "SCALP_BASKET_STOP_PCT": 3, "SCALP_SIZING": "house"}})
+    assert r.status_code == 200, r.text
+    assert (S.scalper.cfg.mode, S.scalper.cfg.basket_count, S.scalper.cfg.basket_stop_pct) == ("basket", 4, 3.0)
+    assert all(rb.cfg.mode == "basket" for rb in S.scalper.robots.values())
+    assert S.scalper.trial.scalp_cfg.mode == "basket"
+    item = next(i for g in c.get("/api/settings").json()["groups"] for i in g["items"] if i["key"] == "SCALP_MODE")
+    assert "basket" in item["choices"] and item["value"] == "basket" and item["changed"]

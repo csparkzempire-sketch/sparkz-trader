@@ -31,6 +31,9 @@ current setup working; a 2.0 would mean something you must change on your side.
   now live on the context itself. Live robots were not affected (they do not use this cache). The provenance record
   was re-made: only app/assistant/study.py changed, and a single study per process (how the evidence was made)
   gives the same results either way.
+- `SCALP_MODE=basket` in .env was overridden by a scalper setting saved earlier in the phone app's Settings: the
+  Mode choice there only offered press and ladder, and saved settings are kept over .env. Basket, house-money sizing
+  and the basket settings can now be chosen there, and the trial's scorecard follows the settings in use.
 
 ## [1.0.0] - 2026-12-19
 

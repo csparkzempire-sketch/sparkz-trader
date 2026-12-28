@@ -50,7 +50,19 @@ SPEC = [
          "float", 0, 50, help="No new trade from any robot once MT5 equity is this far below the day's start (UTC)."),
     Item("ACCOUNT_MAX_DRAWDOWN_PERCENT", "All robots", "Account guard: maximum drawdown (% below the high point, 0 = off)",
          "float", 0, 90, help="No new trade from any robot until you reset it on the Bot screen."),
-    Item("SCALP_MODE", "Scalper (demo)", "Mode", "choice", choices=("press", "ladder")),
+    Item("SCALP_MODE", "Scalper (demo)", "Mode", "choice", choices=("press", "basket", "ladder"),
+         help="press: one trade, small profit, then double. basket: N identical trades with one take profit and one "
+              "stop (docs/SCALPER_TRIAL.md). ladder: the earlier mode."),
+    Item("SCALP_SIZING", "Scalper (demo)", "Press: lot sizing", "choice", choices=("double", "house"),
+         help="double: 0.01, 0.02, 0.04 ... house: a bigger trade risks only the run's winnings."),
+    Item("SCALP_MAX_DOUBLINGS", "Scalper (demo)", "Press: bank the run after this many bigger trades (0 = no limit)",
+         "int", 0, 20),
+    Item("SCALP_BASKET_COUNT", "Scalper (demo)", "Basket: identical trades opened together", "int", 1, 20),
+    Item("SCALP_BASKET_TP", "Scalper (demo)", "Basket: take profit ($ of gold price)", "float", 0.1, 50),
+    Item("SCALP_BASKET_STOP_PCT", "Scalper (demo)", "Basket: stop for all trades together (% of equity)", "float",
+         0.5, 50),
+    Item("SCALP_BASKET_BALANCE_PER_001", "Scalper (demo)", "Basket: $ of balance per 0.01 lot per trade", "float",
+         1, 1_000_000),
     Item("SCALP_MARKETS", "Scalper (demo)", "Markets (all, or e.g. XAUUSD,EURUSD,BTCUSD)", "markets"),
     Item("SCALP_MAX_MARKETS", "Scalper (demo)", "Runs open at the same time", "int", 1, 20),
     Item("SCALP_PRESS_TP", "Scalper (demo)", "Gold: take profit per trade ($)", "float", 0.1, 50),
@@ -71,7 +83,10 @@ RISK_FIELDS = {"RISK_PERCENT": "risk_percent", "MAX_RISK_PERCENT": "max_risk_per
 SCALP_FIELDS = {"SCALP_MODE": "mode", "SCALP_MARKETS": "markets", "SCALP_MAX_MARKETS": "max_markets",
                 "SCALP_PRESS_TP": "press_tp", "SCALP_PRESS_SL": "press_sl", "SCALP_PRESS_TP_ATR": "press_tp_atr",
                 "SCALP_PRESS_SL_ATR": "press_sl_atr", "SCALP_LOT_CAP": "lot_cap", "SCALP_MAX_MINUTES": "max_minutes",
-                "SCALP_SECONDS_WINDOW": "seconds_window"}
+                "SCALP_SECONDS_WINDOW": "seconds_window", "SCALP_SIZING": "sizing",
+                "SCALP_MAX_DOUBLINGS": "max_doublings", "SCALP_BASKET_COUNT": "basket_count",
+                "SCALP_BASKET_TP": "basket_tp", "SCALP_BASKET_STOP_PCT": "basket_stop_pct",
+                "SCALP_BASKET_BALANCE_PER_001": "basket_per_001"}
 GUARD_FIELDS = {"TRADE_DIRECTION": "direction", "MARGIN_MIN_LEVEL": "min_level", "MARGIN_ALERT_LEVEL": "alert_level"}
 ACCOUNT_FIELDS = {"ACCOUNT_DAILY_LOSS_PERCENT": "daily_loss_pct", "ACCOUNT_MAX_DRAWDOWN_PERCENT": "max_drawdown_pct"}
 APPROVAL_FIELDS = {"APPROVAL_RISK_PERCENT": "risk_percent", "APPROVAL_RISK": "risk", "APPROVAL_MAX_OPEN": "max_open"}
@@ -207,6 +222,8 @@ class SettingsStore:
             S.scalper.cfg = new_scalp
             for r in S.scalper.robots.values():
                 r.cfg = replace(new_scalp, symbol=r.cfg.symbol)
+            if getattr(S.scalper, "trial", None) is not None:
+                S.scalper.trial.scalp_cfg = new_scalp           # the scorecard shows the settings in use
         if S.approvals is not None:
             for k, f in APPROVAL_FIELDS.items():
                 if k in vals:
