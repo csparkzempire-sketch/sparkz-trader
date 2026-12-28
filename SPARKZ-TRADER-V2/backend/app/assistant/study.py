@@ -48,15 +48,12 @@ def contexts(m1: pd.DataFrame, base_tf: str = "1m") -> dict:
     return ctx
 
 
-_CLOSES: dict[int, np.ndarray] = {}
-
-
 def index_at(ctx, t: pd.Timestamp) -> int:
-    """Last row whose candle has closed by time t."""
-    close = _CLOSES.get(id(ctx))
+    """Last row whose candle has closed by time t. The close times are kept on the context itself: a cache keyed
+    by id(ctx) could hand a new context the closes of a freed one (Python reuses ids)."""
+    close = getattr(ctx, "_closes", None)
     if close is None:
-        close = _CLOSES[id(ctx)] = (ctx.f["timestamp"].dt.tz_convert(None).to_numpy()
-                                    + np.timedelta64(ctx.minutes, "m"))
+        close = ctx._closes = ctx.f["timestamp"].dt.tz_convert(None).to_numpy() + np.timedelta64(ctx.minutes, "m")
     return int(np.searchsorted(close, t.tz_convert(None).to_datetime64(), side="right")) - 1
 
 
